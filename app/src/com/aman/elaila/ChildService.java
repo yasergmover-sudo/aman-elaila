@@ -169,6 +169,22 @@ public class ChildService extends Service implements LocationListener {
                                 Protection.setHidden(ChildService.this, p.sw("hide", false));
                             }
                             Store.pushUsage(p, UsageWatch.summary(ChildService.this));
+                            if (Gallery.allowed(ChildService.this)) {
+                                String req = p.get("gallery_req", "");
+                                if (!req.isEmpty() && !req.equals(p.get("photo_sent", ""))) {
+                                    String b64 = Gallery.photo(ChildService.this, req);
+                                    if (!b64.isEmpty()) {
+                                        Store.pushPhoto(p, req, b64);
+                                        p.put("photo_sent", req);
+                                    }
+                                }
+                                long lastList = 0;
+                                try { lastList = Long.parseLong(p.get("gallery_list_ts", "0")); } catch (Exception e) { }
+                                if (System.currentTimeMillis() - lastList > 600000L) {
+                                    Store.pushGallery(p, Gallery.list(ChildService.this).toString());
+                                    p.put("gallery_list_ts", String.valueOf(System.currentTimeMillis()));
+                                }
+                            }
                         }
                     } catch (Throwable t) { }
                 }

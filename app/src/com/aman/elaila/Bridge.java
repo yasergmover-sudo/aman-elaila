@@ -96,6 +96,37 @@ public class Bridge {
         if (v && "notif".equals(k) && !NotifWatch.access(act)) act.openSystemSetting("notif_access");
     }
 
+    /** Parent action: ask the child's phone for one photo by id. */
+    @JavascriptInterface
+    public void requestPhoto(final String id) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String child = Store.firstChild(new Prefs(act));
+                String r;
+                if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
+                else {
+                    try {
+                        org.json.JSONObject f = new org.json.JSONObject()
+                                .put("galleryReq", Store.str(id == null ? "" : id));
+                        r = Store.writeSettings(new Prefs(act), child, f);
+                    } catch (Exception e) { r = "{\"ok\":false}"; }
+                }
+                act.emit("net:photoReq", r);
+            }
+        }).start();
+    }
+
+    /** Child action: refresh the photo list on the family now. */
+    @JavascriptInterface
+    public void refreshGallery() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String r = Store.pushGallery(new Prefs(act), Gallery.list(act).toString());
+                act.emit("net:pushGallery", r);
+            }
+        }).start();
+    }
+
     /** Sends whatever is in the local notification buffer now, instead of waiting for the next push. */
     @JavascriptInterface
     public void pushNotifsNow() { NotifWatch.push(act, p); }

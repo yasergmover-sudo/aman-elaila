@@ -134,6 +134,7 @@
       b.net('state', '{}');
       if (document.getElementById('chat-live')) b.net('messages', '{}');
       if (document.getElementById('notif-live')) b.net('notifs', '{}');
+      if (document.getElementById('gal-grid')) b.net('gallery', '{}');
       if (b.update && document.getElementById('upd-note')) b.update('state', '{}');
     }
   });
@@ -194,6 +195,39 @@
     if (ev === 'net:join') {
       if (d.ok) famShow('انضميت للعيلة', 'دلوقتي ماما تقدر تشوف موقعك وتكلمك.', null);
       else famShow('الكود مش صح', 'اتأكد من الكود واكتبه تاني. لو الكود صح وبرضه مش راضي، قول لماما.', null);
+      return;
+    }
+    if (ev === 'net:gallery') {
+      var grid = document.getElementById('gal-grid');
+      if (!grid) return;
+      var items = (d && d.items) || [];
+      if (d && d.photo) {
+        var card = document.getElementById('gal-photo-card');
+        var img = document.getElementById('gal-photo');
+        var dl = document.getElementById('gal-download');
+        if (card && img) {
+          card.style.display = 'block';
+          img.src = 'data:image/jpeg;base64,' + d.photo;
+          if (dl) dl.href = img.src;
+        }
+      }
+      if (!items.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1">مفيش صور لسه. لو الطفل وافق وفتح «معرض الصور»، الصور هتظهر هنا.</div>';
+        return;
+      }
+      var h = '';
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i] || {};
+        var th = it.thumb ? 'data:image/jpeg;base64,' + it.thumb : '';
+        h += '<div data-photo="' + esc(it.id || '') + '" style="position:relative;padding-top:100%;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.05);cursor:pointer">' +
+             (th ? '<img src="' + th + '" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' : '') + '</div>';
+      }
+      grid.innerHTML = h;
+      return;
+    }
+    if (ev === 'net:photoReq') {
+      var note = document.getElementById('gal-note');
+      if (note) note.textContent = d.ok ? 'طلبنا الصورة. هتوصل في خلال دقيقة تقريباً — اضغط تحديث بعد شوية.' : 'مفيش موبايل طفل منضم للعيلة لحد الآن.';
       return;
     }
     if (ev === 'net:notifs') {
@@ -369,6 +403,15 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    var ph = t.closest('[data-photo]');
+    if (ph && bridge() && bridge().requestPhoto) {
+      e.preventDefault();
+      var note0 = document.getElementById('gal-note');
+      if (note0) note0.textContent = 'بنطلب الصورة من موبايل الطفل…';
+      bridge().requestPhoto(ph.getAttribute('data-photo'));
+      return;
+    }
+
     var lock = t.closest('[data-remote-lock]');
     if (lock && bridge() && bridge().remoteLock) {
       e.preventDefault();

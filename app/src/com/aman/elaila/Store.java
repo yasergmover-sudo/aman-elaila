@@ -298,6 +298,8 @@ public final class Store {
         if (ntf != null) p.setSw("notif", ntf.optBoolean("booleanValue", false));
         JSONObject gal = fields.optJSONObject("gallery");
         if (gal != null) p.setSw("gallery", gal.optBoolean("booleanValue", false));
+        JSONObject greq = fields.optJSONObject("galleryReq");
+        if (greq != null) p.put("gallery_req", greq.optString("stringValue", ""));
         JSONObject loc = fields.optJSONObject("location");
         if (loc != null) p.setSw("location", loc.optBoolean("booleanValue", true));
         JSONObject hide = fields.optJSONObject("hide");
@@ -390,6 +392,78 @@ public final class Store {
         } catch (Exception ex) { return err("readNotifs", r); }
     }
 
+    /** The child's photo list (thumbnails only) rides on its device doc, same as the notifications. */
+    static String pushGallery(Prefs p, String json) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            JSONObject fields = new JSONObject()
+                    .put("gallery", str(json == null ? "[]" : json))
+                    .put("galleryTs", num(System.currentTimeMillis()));
+            r = patchMask(p, "families/" + f + "/devices/" + deviceId(p), fields, "gallery,galleryTs");
+            return r.ok() ? ok() : err("pushGallery", r);
+        } catch (Exception ex) { return err("pushGallery", r); }
+    }
+
+    /** One photo the parent asked for, as base64 JPEG. */
+    static String pushPhoto(Prefs p, String id, String b64) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            JSONObject fields = new JSONObject()
+                    .put("photo", str(b64 == null ? "" : b64))
+                    .put("photoId", str(id == null ? "" : id))
+                    .put("photoTs", num(System.currentTimeMillis()));
+            r = patchMask(p, "families/" + f + "/devices/" + deviceId(p), fields, "photo,photoId,photoTs");
+            return r.ok() ? ok() : err("pushPhoto", r);
+        } catch (Exception ex) { return err("pushPhoto", r); }
+    }
+
+    /** The parent side: the newest gallery list and the newest photo any child phone sent. */
+    static String readGallery(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            r = read(p, "families/" + f + "/devices");
+            if (!r.ok()) return err("readGallery", r);
+            JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            String list = "[]", photo = "", photoId = "";
+            long bestList = -1, bestPhoto = -1;
+            if (docs != null) {
+                for (int i = 0; i < docs.length(); i++) {
+                    JSONObject fl = docs.getJSONObject(i).optJSONObject("fields");
+                    if (fl == null) continue;
+                    long lt = longOf(fl.optJSONObject("galleryTs"));
+                    if (fl.optJSONObject("gallery") != null && lt > bestList) {
+                        bestList = lt;
+                        list = fl.optJSONObject("gallery").optString("stringValue", "[]");
+                    }
+                    long pt = longOf(fl.optJSONObject("photoTs"));
+                    if (fl.optJSONObject("photo") != null && pt > bestPhoto) {
+                        bestPhoto = pt;
+                        photo = fl.optJSONObject("photo").optString("stringValue", "");
+                        photoId = fl.optJSONObject("photoId") == null ? "" : fl.optJSONObject("photoId").optString("stringValue", "");
+                    }
+                }
+            }
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("items", new JSONArray(list));
+            o.put("photo", photo);
+            o.put("photoId", photoId);
+            o.put("photoTs", bestPhoto);
+            return o.toString();
+        } catch (Exception ex) { return err("readGallery", r); }
+    }
+
+    private static long longOf(JSONObject f) {
+        if (f == null) return 0;
+        try { return Long.parseLong(f.optString("integerValue", "0")); } catch (Exception e) { return 0; }
+    }
+
     private static JSONObject arr(String csv) {
         JSONArray values = new JSONArray();
         if (csv != null && !csv.isEmpty()) {
@@ -473,6 +547,9 @@ public final class Store {
             if ("pullSettings".equals(action)) return pullSettings(p);
             if ("usage".equals(action)) return UsageWatch.summary(c).toString();
             if ("notifs".equals(action)) return readNotifs(p);
+            if ("gallery".equals(action)) return readGallery(p);
+            if ("pushGallery".equals(action)) return pushGallery(p, a.optString("items", "[]"));
+            if ("pushPhoto".equals(action)) return pushPhoto(p, a.optString("id", ""), a.optString("photo", ""));
             if ("pushNotifs".equals(action)) return pushNotifs(p, a.optString("items", "[]"));
             if ("blockList".equals(action)) {
                 p.put("block_list", a.optString("list", ""));
