@@ -1,34 +1,34 @@
-# Firebase backend: WORKING (verified 9:17 PM Dec 15)
+# aman-elaila: backend + transport state (9:30 PM Dec 15)
 
-Project `aman-elaila` (yasergmover@gmail.com). Repo https://github.com/yasergmover-sudo/aman-elaila
+Repo https://github.com/yasergmover-sudo/aman-elaila (public). Project `aman-elaila` (yasergmover@gmail.com).
+Firestore `(default)`: Standard, Native, europe-west1 (Belgium), free tier.
+API key `amanunres`: AIzaSyCLlnM6KfNa6c418v_40CaW2lA_xVwNtYM (restricted to firestore + identitytoolkit).
+Anonymous sign-in enabled in the Firebase console.
 
-## Verified live
-- Firestore `(default)`: Standard edition, Firestore Native, **europe-west1 (Belgium)**, free tier.
-- Anonymous sign-in: **enabled** (Firebase console -> Authentication -> Anonymous -> Enable -> Save).
-- API key `amanunres`: `AIzaSyCLlnM6KfNa6c418v_40CaW2lA_xVwNtYM`, restricted to firestore.googleapis.com + identitytoolkit.googleapis.com.
-- Rules deployed from `firestore.rules` (commit 6997fcb).
+## Data model (firestore.rules, deployed)
+- `families/{fam}` id = "f" + join code; owner, code, name.
+- `families/{fam}/members/{uid}` role parent|child; self-join requires `code` == family code;
+  a member may edit their own name but NOT their own role.
+- `families/{fam}/devices/{deviceId}` lat, lon, acc, battery, online, ts, model.
+- `families/{fam}/messages/{id}` sender must equal the auth uid, append-only.
+- `families/{fam}/settings/{childUid}` only a parent writes; the child reads.
+- `families/{fam}/alerts/{id}`, `consent/{childUid}`.
 
-## Acceptance matrix, all passing (scripts/fb9.sh reproduces it)
-200: parent creates family / own member / sets child switches / child joins with code / child reads switches /
-     child writes location / parent reads location / child sends message / parent reads messages
-403: child flips own switches / outsider reads family / outsider joins with wrong code / outsider spoofs sender /
-     unauthenticated read
+## App (Java, no SDK)
+`Net.java` (HTTP), `Store.java` (all Firestore/Auth calls), `Bridge.net(action, arg)` runs off the UI thread and
+answers the page with `window.amanEvent("net:<action>", json)`. ChildService pushes each fix when location sharing is on.
+Screens: new `14-family.html` (create / join by code), composer added to `03-chat.html`, link from `09-settings.html`.
 
-## Rules bug found and fixed during verification
-v1 allowed any signed-in user to create `families/{fam}/members/{their own uid}` for any family id, which
-granted read access to that whole family. Fixed: self-join now requires `request.resource.data.code` to equal
-the family's code; the family owner may also write their own member doc.
+## Verified over REST with the app's exact request shapes (scripts/fb9.sh, fb10.sh, fb11.sh)
+200: family create, parent member, child join by code, device write, parent read devices, message send,
+     parent read messages, parent write switch, child read switch.
+403: child self-promote to parent, child flip switches, outsider read, outsider join without code, spoofed sender,
+     unauthenticated read.
 
-## Next: the app side
-- Java over plain HTTPS to Firestore REST (no SDK). Needs: signUp -> idToken (refresh hourly), family create/join,
-  device doc write from ChildService, message send/read, settings read, alerts.
-- Then rebuild both APKs, push, and give Yasser an installable build that actually signs in and moves data.
+## Not verified
+Nothing has run on a real phone. APKs 0.2.0 build and are signed (same key), backend accepts their calls,
+but no device install has happened.
 
-## Tooling notes
-- Cloud Shell: https://shell.cloud.google.com/?project=aman-elaila&show=terminal ; type one short command
-  (`form-input --mode=keystrokes` then Enter); run repo scripts with
-  `curl -sL https://raw.githubusercontent.com/yasergmover-sudo/aman-elaila/<sha>/scripts/<f>.sh|bash >/tmp/out.txt 2>&1`
-  and read /tmp through a python http.server on 8080 (web preview URL of the session).
-- GitHub raw caches for minutes: pin the sha when the file must be the version just pushed.
-- The Cloud Shell VM restarts when idle and kills running scripts.
-- Firebase console works fine for an existing project; anonymous provider is a switch + Save on the providers page.
+## Tooling
+Cloud Shell + http.server on 8080 for reading script output; type one short command per attempt; pin GitHub raw
+URLs to a commit sha (the branch URL serves stale bytes for a while); the Cloud Shell VM restarts when idle.
