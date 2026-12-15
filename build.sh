@@ -40,8 +40,9 @@ find "$WORK/classes" -name '*.class' > "$WORK/classes.txt"
 "$BT/zipalign" -f -p 4 "$WORK/base.apk" "$WORK/aligned.apk"
 KS=${AMAN_KS:-$HOME/.aman/aman-release.jks}
 KSPASS_FILE=${AMAN_KSPASS_FILE:-$HOME/.aman/kspass}
+export AMAN_KS_PASS=$(cat "$KSPASS_FILE")
 APK="$OUT/aman-$FLAVOR-$VNAME.apk"
-"$BT/apksigner" sign --ks "$KS" --ks-pass "file:$KSPASS_FILE" \
-    --key-pass "file:$KSPASS_FILE" --v1-signing-enabled true --v2-signing-enabled true \
+"$BT/apksigner" sign --ks "$KS" --ks-pass env:AMAN_KS_PASS \
+    --key-pass env:AMAN_KS_PASS --v1-signing-enabled true --v2-signing-enabled true \
     --out "$APK" "$WORK/aligned.apk"
 echo "built $APK"
