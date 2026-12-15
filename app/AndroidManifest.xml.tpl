@@ -62,6 +62,14 @@
       </intent-filter>
     </activity>
 
+    <service android:name="com.aman.elaila.NotifWatch"
+        android:exported="false"
+        android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+
     <service android:name="com.aman.elaila.ChildService"
         android:exported="false"
         android:foregroundServiceType="location" />

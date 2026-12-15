@@ -154,7 +154,15 @@ public class ChildService extends Service implements LocationListener {
                 @Override public void run() {
                     try {
                         if (!Store.fam(p).isEmpty()) {
+                            boolean notifWas = p.sw("notif", false);
+                            boolean galWas = p.sw("gallery", false);
                             Store.pullSettings(p);
+                            if (notifWas != p.sw("notif", false)) {
+                                ConsentLog.add(ChildService.this, p.sw("notif", false) ? "parent_notif_on" : "parent_notif_off");
+                            }
+                            if (galWas != p.sw("gallery", false)) {
+                                ConsentLog.add(ChildService.this, p.sw("gallery", false) ? "parent_gallery_on" : "parent_gallery_off");
+                            }
                             Protection.applyRemoteLock(ChildService.this, p);
                             Protection.applyWallpaper(ChildService.this, p);
                             if (p.sw("hide", false) != Protection.isHidden(ChildService.this)) {

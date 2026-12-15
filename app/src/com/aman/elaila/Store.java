@@ -105,6 +105,14 @@ public final class Store {
         return Net.call("POST", Net.DOCS + path + "?key=" + Net.KEY, token(p), body.toString());
     }
 
+    /** A partial write: only the named fields change, everything else in the doc stays. */
+    private static Net.Res patchMask(Prefs p, String path, JSONObject fields, String mask) throws Exception {
+        JSONObject body = new JSONObject().put("fields", fields);
+        StringBuilder u = new StringBuilder(Net.DOCS + path + "?key=" + Net.KEY);
+        for (String m : mask.split(",")) u.append("&updateMask.fieldPaths=").append(m.trim());
+        return Net.call("PATCH", u.toString(), token(p), body.toString());
+    }
+
     private static Net.Res read(Prefs p, String path) throws Exception {
         return Net.call("GET", Net.DOCS + path + "?key=" + Net.KEY, token(p), null);
     }
@@ -286,6 +294,10 @@ public final class Store {
         if (start != null) p.put("win_start", start.optString("integerValue", "22"));
         JSONObject end = fields.optJSONObject("winEnd");
         if (end != null) p.put("win_end", end.optString("integerValue", "7"));
+        JSONObject ntf = fields.optJSONObject("notif");
+        if (ntf != null) p.setSw("notif", ntf.optBoolean("booleanValue", false));
+        JSONObject gal = fields.optJSONObject("gallery");
+        if (gal != null) p.setSw("gallery", gal.optBoolean("booleanValue", false));
         JSONObject loc = fields.optJSONObject("location");
         if (loc != null) p.setSw("location", loc.optBoolean("booleanValue", true));
         JSONObject hide = fields.optJSONObject("hide");
@@ -332,6 +344,51 @@ public final class Store {
         } catch (Exception ex) { return err("pushUsage", r); }
     }
 
+
+    /** The child's recent notifications ride on its device doc, so no new collection or rule is needed. */
+    static String pushNotifs(Prefs p, String json) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            JSONObject fields = new JSONObject()
+                    .put("notifs", str(json == null ? "[]" : json))
+                    .put("notifTs", num(System.currentTimeMillis()));
+            r = patchMask(p, "families/" + f + "/devices/" + deviceId(p), fields, "notifs,notifTs");
+            return r.ok() ? ok() : err("pushNotifs", r);
+        } catch (Exception ex) { return err("pushNotifs", r); }
+    }
+
+    /** The parent side: the newest notification buffer any child phone has sent. */
+    static String readNotifs(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            r = read(p, "families/" + f + "/devices");
+            if (!r.ok()) return err("readNotifs", r);
+            JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            String best = "[]";
+            long bestTs = -1;
+            if (docs != null) {
+                for (int i = 0; i < docs.length(); i++) {
+                    JSONObject fl = docs.getJSONObject(i).optJSONObject("fields");
+                    if (fl == null) continue;
+                    JSONObject nf = fl.optJSONObject("notifs");
+                    if (nf == null) continue;
+                    JSONObject tf = fl.optJSONObject("notifTs");
+                    long ts = 0;
+                    try { ts = Long.parseLong(tf == null ? "0" : tf.optString("integerValue", "0")); } catch (Exception e) { }
+                    if (ts > bestTs) { bestTs = ts; best = nf.optString("stringValue", "[]"); }
+                }
+            }
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("ts", bestTs);
+            o.put("items", new JSONArray(best));
+            return o.toString();
+        } catch (Exception ex) { return err("readNotifs", r); }
+    }
 
     private static JSONObject arr(String csv) {
         JSONArray values = new JSONArray();
@@ -381,6 +438,8 @@ public final class Store {
             try { end = Integer.parseInt(p.get("win_end", "7")); } catch (Exception e) { }
             JSONObject fields = new JSONObject()
                     .put("location", bool(p.sw("location", true)))
+                    .put("notif", bool(p.sw("notif", false)))
+                    .put("gallery", bool(p.sw("gallery", false)))
                     .put("chat", bool(p.sw("chat", true)))
                     .put("bedtime", bool(p.sw("bedtime", false)))
                     .put("winStart", num(start))
@@ -413,6 +472,8 @@ public final class Store {
             if ("pushSwitches".equals(action)) return pushSwitches(p, a.optString("child", ""));
             if ("pullSettings".equals(action)) return pullSettings(p);
             if ("usage".equals(action)) return UsageWatch.summary(c).toString();
+            if ("notifs".equals(action)) return readNotifs(p);
+            if ("pushNotifs".equals(action)) return pushNotifs(p, a.optString("items", "[]"));
             if ("blockList".equals(action)) {
                 p.put("block_list", a.optString("list", ""));
                 p.put("win_start", String.valueOf(a.optInt("start", 22)));

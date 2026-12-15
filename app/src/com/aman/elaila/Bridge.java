@@ -66,7 +66,8 @@ public class Bridge {
         try {
             JSONObject o = new JSONObject();
             String[] keys = {"location","zones","limit","bedtime","appblock","notif","gallery",
-                             "camera","screen","alerts","weekly","parent2","consent"};
+                             "camera","screen","alerts","weekly","parent2","consent",
+                             "consent_notif","consent_gallery"};
             for (String k : keys) o.put(k, p.sw(k, true));
             o.put("ok", true);
             return o.toString();
@@ -75,6 +76,29 @@ public class Bridge {
 
     @JavascriptInterface
     public void setSwitch(String key, boolean v) { p.setSw(key, v); }
+
+    /** True when this phone has switched the app on in Settings > Notification access. */
+    @JavascriptInterface
+    public String notifAccess() {
+        try {
+            return new JSONObject().put("ok", true).put("granted", NotifWatch.access(act)).toString();
+        } catch (Exception e) { return err(e.toString()); }
+    }
+
+    /** The child's own yes or no. Turning one on writes it to the consent log and, for notifications,
+     *  opens the system screen that has to be switched on for Android to hand us the notifications. */
+    @JavascriptInterface
+    public void consent(String key, boolean v) {
+        String k = key == null ? "" : key.replaceAll("[^a-z]", "");
+        if (k.isEmpty()) return;
+        p.setSw("consent_" + k, v);
+        addLog((v ? "consent_" : "revoke_") + k);
+        if (v && "notif".equals(k) && !NotifWatch.access(act)) act.openSystemSetting("notif_access");
+    }
+
+    /** Sends whatever is in the local notification buffer now, instead of waiting for the next push. */
+    @JavascriptInterface
+    public void pushNotifsNow() { NotifWatch.push(act, p); }
 
     @JavascriptInterface
     public void setRole(String role) { p.setRole(role); }

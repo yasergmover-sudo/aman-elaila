@@ -53,10 +53,75 @@
     }
   }, true);
 
+  function paintSwitches() {
+    var b = bridge();
+    if (!b || !b.switches) return;
+    var sw = {};
+    try { sw = JSON.parse(b.switches()); } catch (e) { }
+    var els = document.querySelectorAll('[data-sw-ind]');
+    for (var i = 0; i < els.length; i++) {
+      var k = els[i].getAttribute('data-sw-ind');
+      els[i].className = 'sw' + (sw[k] ? ' on' : '');
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var row = t.closest('[data-sw]');
+    if (!row) return;
+    var b = bridge();
+    if (!b || !b.setSwitch) return;
+    e.preventDefault();
+    var k = row.getAttribute('data-sw');
+    var cur = false;
+    try { cur = !!JSON.parse(b.switches())[k]; } catch (err) { }
+    b.setSwitch(k, !cur);
+    if (!cur && b.addLog) b.addLog('switch_' + k);
+    paintSwitches();
+    if (b.settingsPush) b.settingsPush('');
+  }, true);
+
+  function paintConsent() {
+    var b = bridge();
+    if (!b || !b.switches) return;
+    var sw = {};
+    try { sw = JSON.parse(b.switches()); } catch (e) { }
+    var els = document.querySelectorAll('[data-consent-sw]');
+    for (var i = 0; i < els.length; i++) {
+      var k = els[i].getAttribute('data-consent-sw');
+      els[i].className = 'sw' + (sw['consent_' + k] ? ' on' : '');
+    }
+    var rows = document.querySelectorAll('[data-consent]');
+    for (var j = 0; j < rows.length; j++) {
+      var key = rows[j].getAttribute('data-consent');
+      var note = rows[j].querySelector('[data-consent-note]');
+      if (note) note.textContent = sw['consent_' + key] ? 'موافق' : 'مش موافق';
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var row = t.closest('[data-consent]');
+    if (!row) return;
+    var b = bridge();
+    if (!b || !b.consent) return;
+    e.preventDefault();
+    var key = row.getAttribute('data-consent');
+    var cur = false;
+    try { cur = !!JSON.parse(b.switches())['consent_' + key]; } catch (err) { }
+    b.consent(key, !cur);
+    if (!cur && key === 'notif' && b.pushNotifsNow) b.pushNotifsNow();
+    setTimeout(paintConsent, 400);
+  }, true);
+
   document.addEventListener('DOMContentLoaded', function () {
     var b = bridge();
     if (!b) return;
     paintPerms();
+    paintConsent();
+    paintSwitches();
     paintProtection();
     try {
       var info = JSON.parse(b.info());
@@ -68,6 +133,7 @@
     if (b.net) {
       b.net('state', '{}');
       if (document.getElementById('chat-live')) b.net('messages', '{}');
+      if (document.getElementById('notif-live')) b.net('notifs', '{}');
       if (b.update && document.getElementById('upd-note')) b.update('state', '{}');
     }
   });
@@ -128,6 +194,31 @@
     if (ev === 'net:join') {
       if (d.ok) famShow('انضميت للعيلة', 'دلوقتي ماما تقدر تشوف موقعك وتكلمك.', null);
       else famShow('الكود مش صح', 'اتأكد من الكود واكتبه تاني. لو الكود صح وبرضه مش راضي، قول لماما.', null);
+      return;
+    }
+    if (ev === 'net:notifs') {
+      var box = document.getElementById('notif-live');
+      if (!box) return;
+      var items = (d && d.items) || [];
+      if (!items.length) {
+        box.innerHTML = 'مفيش إشعارات لسه. لو يوسف وافق وفتح صلاحية الإشعارات، أول إشعار هيظهر هنا.';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < items.length && i < 15; i++) {
+        var it = items[i] || {};
+        var when = '';
+        try {
+          var dt = new Date(it.ts || 0);
+          when = dt.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+        } catch (e2) { }
+        html += '<div style="display:flex;gap:9px;padding:8px 0;border-bottom:1px solid var(--line)">' +
+          '<div class="grow"><div style="font-size:12.5px;font-weight:700;color:var(--ink)">' +
+          esc(it.title || it.app || '') + '</div><div style="font-size:11px;color:var(--ink3);margin-top:2px">' +
+          esc(it.text || '') + '</div><div style="font-size:10px;color:var(--ink3);margin-top:3px">' +
+          esc(it.app || '') + (when ? ' · ' + when : '') + '</div></div></div>';
+      }
+      box.innerHTML = html;
       return;
     }
     if (ev === 'net:send') {
@@ -338,6 +429,10 @@
   }, true);
 
   document.addEventListener('visibilitychange', function () { if (!document.hidden) paintPerms(); });
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
 
   function fill(key, value) {
     var nodes = document.querySelectorAll('[data-fact="' + key + '"]');
