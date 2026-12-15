@@ -16,6 +16,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
 /** One activity, one WebView: the approved screens are the app's UI. */
 public class MainActivity extends Activity {
     private WebView web;
@@ -53,6 +55,17 @@ public class MainActivity extends Activity {
             else url = "file:///android_asset/www/01-home.html";
         }
         web.loadUrl(url);
+    }
+
+    /** Hands an event to the page from any thread. */
+    public void emit(final String ev, final String json) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                String js = "window.amanEvent && window.amanEvent(" + JSONObject.quote(ev)
+                        + "," + JSONObject.quote(json) + ")";
+                try { web.evaluateJavascript(js, null); } catch (Throwable t) { }
+            }
+        });
     }
 
     public String versionName() {

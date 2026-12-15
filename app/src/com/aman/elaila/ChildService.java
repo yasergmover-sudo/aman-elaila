@@ -98,12 +98,23 @@ public class ChildService extends Service implements LocationListener {
         }
     }
 
-    private void save(Location l) {
+    private void save(final Location l) {
         p.put("fix_lat", String.valueOf(l.getLatitude()));
         p.put("fix_lon", String.valueOf(l.getLongitude()));
         p.put("fix_acc", String.valueOf(l.hasAccuracy() ? l.getAccuracy() : -1f));
         p.put("fix_ts", String.valueOf(l.getTime()));
         p.put("fix_src", l.getProvider() == null ? "" : l.getProvider());
+        // hand the fix to the family, but only while location sharing is on
+        if (!p.sw("location", true) || Store.fam(p).isEmpty()) return;
+        final double lat = l.getLatitude(), lon = l.getLongitude();
+        final double acc = l.hasAccuracy() ? l.getAccuracy() : 0d;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    Store.pushFix(p, lat, lon, acc, new DeviceInfo(ChildService.this).batteryPct(), Build.MODEL);
+                } catch (Throwable t) { p.put("push_error", String.valueOf(t)); }
+            }
+        }).start();
     }
 
     private final Runnable tick = new Runnable() {

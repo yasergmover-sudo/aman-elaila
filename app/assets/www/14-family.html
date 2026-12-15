@@ -1,0 +1,47 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="app.css"><link rel="stylesheet" href="app-shell.css">
+<script src="app.js"></script><title>العيلة</title></head><body>
+<div class="phone"><div class="screen hasnav"><div class="appbar">
+  <div class="iconbtn" data-go="09-settings.html"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg></div>
+  <div class="grow"><div class="h1">ربط العيلة</div>
+    <div style="font-size:11.5px;color:var(--ink3);margin-top:3px">كود واحد بيوصل الموبايلات ببعض</div></div>
+</div>
+<div class="body" style="gap:12px">
+
+  <div class="card" id="fam-status-card" style="display:flex;gap:11px;align-items:flex-start">
+    <div style="color:var(--teal);margin-top:1px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
+    <div class="grow">
+      <div style="font-size:13px;font-weight:700" id="fam-status-title">مش متصل بعيلة لحد الآن</div>
+      <div style="font-size:11px;line-height:1.7;color:var(--ink2);margin-top:4px" id="fam-status-line">
+        لو انت ولي الأمر اعمل عيلة جديدة وادّي الكود لموبايل الطفل. لو انت الطفل اكتب الكود اللي وصلك.</div>
+      <div id="fam-code-box" style="display:none;margin-top:10px;background:#0A1512;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center">
+        <div style="font-size:10.5px;color:var(--ink3)">كود العيلة</div>
+        <div id="fam-code" style="font-size:26px;font-weight:800;letter-spacing:6px;color:#7FE3CE;margin-top:4px">—</div>
+        <div style="font-size:10.5px;color:var(--ink3);margin-top:6px">ادّيه للموبايل التاني، وهو اللي بيدخل بيه</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="padding:14px 15px">
+    <div style="font-size:12.5px;font-weight:700;margin-bottom:8px">ولي الأمر: اعمل عيلة</div>
+    <input id="fam-name" placeholder="اسم العيلة (مثلاً: عيلة عماد)" style="width:100%;height:42px;border-radius:13px;border:1px solid var(--line);background:#0A1512;color:var(--ink);padding:0 12px;font-family:inherit;font-size:13px">
+    <div data-fam-create style="margin-top:10px;height:42px;border-radius:14px;background:rgba(45,212,168,.16);color:#7FE3CE;display:grid;place-items:center;font-size:13px;font-weight:700;cursor:pointer">اعمل العيلة وطلّع الكود</div>
+  </div>
+
+  <div class="card" style="padding:14px 15px">
+    <div style="font-size:12.5px;font-weight:700;margin-bottom:8px">الطفل: انضم بكود</div>
+    <input id="join-code" placeholder="الكود (٦ حروف وأرقام)" dir="ltr" style="width:100%;height:42px;border-radius:13px;border:1px solid var(--line);background:#0A1512;color:var(--ink);padding:0 12px;font-family:inherit;font-size:13px;text-align:center;letter-spacing:4px">
+    <input id="join-name" placeholder="اسمك" style="width:100%;height:42px;border-radius:13px;border:1px solid var(--line);background:#0A1512;color:var(--ink);padding:0 12px;font-family:inherit;font-size:13px;margin-top:8px">
+    <div data-fam-join style="margin-top:10px;height:42px;border-radius:14px;background:rgba(122,162,255,.14);color:#9DBBFF;display:grid;place-items:center;font-size:13px;font-weight:700;cursor:pointer">انضم للعيلة</div>
+  </div>
+
+  <div style="font-size:10.5px;color:var(--ink3);text-align:center;line-height:1.7" id="fam-hint">
+    الكود هو الطريقة الوحيدة اللي بيها موبايل تاني يدخل عيلتك. من غير الكود محدش بيشوف حاجة.</div>
+</div></div>
+<div class="nav">
+  <div class="item" data-nav="map"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg><div class="lbl">الخريطة</div></div>
+  <div class="item" data-nav="chat"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.6a8 8 0 0 1-11.4 7.2L4 20.4l1.7-4.8A8 8 0 1 1 20.5 11.6Z"/></svg><div class="lbl">المحادثات</div></div>
+  <div class="item" data-nav="bell"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 6.6-2.6 7-2.6 8.6h17.2C20.6 15 18 14.6 18 8"/><path d="M10.2 20.4a2 2 0 0 0 3.6 0"/></svg><div class="lbl">التنبيهات</div></div>
+  <div class="item" data-nav="set"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V10M9.3 19.5V5M14.6 19.5v-6M20 19.5V8"/></svg><div class="lbl">الإعدادات</div></div>
+</div></div></body></html>

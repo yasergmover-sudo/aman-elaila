@@ -120,6 +120,23 @@ public class Bridge {
         p.put("consent_log", cur.isEmpty() ? "[" + line + "]" : cur.substring(0, cur.length() - 1) + "," + line + "]");
     }
 
+
+    /** Runs a backend action off the UI thread and answers the page with amanEvent("net:<action>", json). */
+    @JavascriptInterface
+    public void net(final String action, final String arg) {
+        final String a = (arg == null || arg.isEmpty()) ? "{}" : arg;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String r = Store.run(act, action, a);
+                act.emit("net:" + action, r);
+            }
+        }).start();
+    }
+
+    /** Local-only snapshot: uid, family, code, device id. No network. */
+    @JavascriptInterface
+    public String state() { return Store.run(act, "state", "{}"); }
+
     @JavascriptInterface
     public void go(String page) { act.loadPage(page); }
 }

@@ -1,0 +1,300 @@
+package com.aman.elaila;
+
+import android.content.Context;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.UUID;
+
+/**
+ * The family data model over Firestore's REST API.
+ *
+ * families/{fam}                  owner, code, name
+ * families/{fam}/members/{uid}    role parent|child, code (only needed when joining)
+ * families/{fam}/devices/{dev}    lat, lon, acc, battery, online, ts, model
+ * families/{fam}/messages/{id}    sender, text, ts
+ * families/{fam}/settings/{uid}   the switches the parent sets for that child
+ * families/{fam}/alerts/{id}      kind, text, ts, from
+ */
+public final class Store {
+    private static final long TOKEN_TTL = 50L * 60L * 1000L;
+
+    private Store() { }
+
+    // ---------- small JSON helpers ----------
+    static JSONObject str(String v) { JSONObject o = new JSONObject(); try { o.put("stringValue", v); } catch (Exception e) { } return o; }
+    static JSONObject num(long v) { JSONObject o = new JSONObject(); try { o.put("integerValue", String.valueOf(v)); } catch (Exception e) { } return o; }
+    static JSONObject dbl(double v) { JSONObject o = new JSONObject(); try { o.put("doubleValue", v); } catch (Exception e) { } return o; }
+    static JSONObject bool(boolean v) { JSONObject o = new JSONObject(); try { o.put("booleanValue", v); } catch (Exception e) { } return o; }
+
+    private static String ok() {
+        try { return new JSONObject().put("ok", true).toString(); } catch (Exception e) { return "{\"ok\":true}"; }
+    }
+    private static String err(String what, Net.Res r) {
+        try {
+            JSONObject o = new JSONObject().put("ok", false).put("error", what);
+            if (r != null) o.put("code", r.code).put("detail", r.body);
+            return o.toString();
+        } catch (Exception e) { return "{\"ok\":false,\"error\":\"" + what + "\"}"; }
+    }
+
+    // ---------- identity ----------
+    static String uid(Prefs p) { return p.get("uid", ""); }
+    static String fam(Prefs p) { return p.get("fam", ""); }
+    static String code(Prefs p) { return p.get("code", ""); }
+
+    static String deviceId(Prefs p) {
+        String d = p.get("device_id", "");
+        if (d.isEmpty()) {
+            d = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+            p.put("device_id", d);
+        }
+        return d;
+    }
+
+    /** Signs in anonymously once; the uid and tokens stay in Prefs. */
+    static String signIn(Prefs p) {
+        Net.Res r = null;
+        try {
+            r = Net.call("POST", Net.SIGNUP, null, "{\"returnSecureToken\":true}");
+            if (!r.ok()) return err("signin", r);
+            JSONObject o = new JSONObject(r.body);
+            p.put("uid", o.optString("localId", ""));
+            p.put("token", o.optString("idToken", ""));
+            p.put("refresh", o.optString("refreshToken", ""));
+            p.put("token_ts", String.valueOf(System.currentTimeMillis()));
+            return ok();
+        } catch (Exception e) { return err("signin", r); }
+    }
+
+    /** A valid id token, refreshed when it is close to expiring. */
+    static String token(Prefs p) {
+        String tok = p.get("token", "");
+        long ts = 0;
+        try { ts = Long.parseLong(p.get("token_ts", "0")); } catch (Exception e) { }
+        if (!tok.isEmpty() && System.currentTimeMillis() - ts < TOKEN_TTL) return tok;
+        String rt = p.get("refresh", "");
+        if (rt.isEmpty()) return "";
+        try {
+            JSONObject b = new JSONObject().put("grant_type", "refresh_token").put("refresh_token", rt);
+            Net.Res r = Net.call("POST", Net.REFRESH, null, b.toString());
+            if (!r.ok()) return "";
+            JSONObject o = new JSONObject(r.body);
+            String t = o.optString("id_token", "");
+            if (t.isEmpty()) return "";
+            p.put("token", t);
+            p.put("token_ts", String.valueOf(System.currentTimeMillis()));
+            return t;
+        } catch (Exception e) { return ""; }
+    }
+
+    private static String ready(Prefs p) {
+        if (uid(p).isEmpty() || token(p).isEmpty()) return signIn(p);
+        return "";
+    }
+
+    // ---------- firestore calls ----------
+    private static Net.Res patch(Prefs p, String path, JSONObject fields) throws Exception {
+        JSONObject body = new JSONObject().put("fields", fields);
+        return Net.call("PATCH", Net.DOCS + path + "?key=" + Net.KEY, token(p), body.toString());
+    }
+
+    private static Net.Res post(Prefs p, String path, JSONObject fields) throws Exception {
+        JSONObject body = new JSONObject().put("fields", fields);
+        return Net.call("POST", Net.DOCS + path + "?key=" + Net.KEY, token(p), body.toString());
+    }
+
+    private static Net.Res read(Prefs p, String path) throws Exception {
+        return Net.call("GET", Net.DOCS + path + "?key=" + Net.KEY, token(p), null);
+    }
+
+    // ---------- family ----------
+    static String createFamily(Prefs p, String name, String joinCode) {
+        Net.Res r = null;
+        try {
+            String e = ready(p); if (!e.isEmpty()) return e;
+            String f = "f" + joinCode.trim().toUpperCase();
+            JSONObject fields = new JSONObject()
+                    .put("owner", str(uid(p)))
+                    .put("code", str(joinCode))
+                    .put("name", str(name))
+                    .put("created", num(System.currentTimeMillis()));
+            r = patch(p, "families/" + f, fields);
+            if (!r.ok()) return err("createFamily", r);
+            JSONObject m = new JSONObject()
+                    .put("role", str("parent"))
+                    .put("name", str(name))
+                    .put("joined", num(System.currentTimeMillis()));
+            r = patch(p, "families/" + f + "/members/" + uid(p), m);
+            if (!r.ok()) return err("createOwnerMember", r);
+            p.put("fam", f);
+            p.put("code", joinCode);
+            JSONObject res = new JSONObject(ok());
+            res.put("fam", f);
+            return res.toString();
+        } catch (Exception ex) { return err("createFamily", r); }
+    }
+
+    static String joinFamily(Prefs p, String f, String joinCode, String name) {
+        Net.Res r = null;
+        try {
+            String e = ready(p); if (!e.isEmpty()) return e;
+            if (f == null || f.isEmpty()) f = "f" + joinCode.trim().toUpperCase();
+            JSONObject m = new JSONObject()
+                    .put("role", str("child"))
+                    .put("code", str(joinCode))
+                    .put("name", str(name))
+                    .put("joined", num(System.currentTimeMillis()));
+            r = patch(p, "families/" + f + "/members/" + uid(p), m);
+            if (!r.ok()) return err("joinFamily", r);
+            p.put("fam", f);
+            p.put("code", joinCode);
+            return ok();
+        } catch (Exception ex) { return err("joinFamily", r); }
+    }
+
+    // ---------- device / location ----------
+    static String pushFix(Prefs p, double lat, double lon, double acc, int battery, String model) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            if (token(p).isEmpty()) return err("noToken", null);
+            JSONObject fields = new JSONObject()
+                    .put("lat", dbl(lat))
+                    .put("lon", dbl(lon))
+                    .put("acc", dbl(acc))
+                    .put("battery", num(battery))
+                    .put("online", bool(true))
+                    .put("ts", num(System.currentTimeMillis()))
+                    .put("model", str(model == null ? "" : model));
+            r = patch(p, "families/" + f + "/devices/" + deviceId(p), fields);
+            return r.ok() ? ok() : err("pushFix", r);
+        } catch (Exception ex) { return err("pushFix", r); }
+    }
+
+    static String readDevices(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            r = read(p, "families/" + f + "/devices");
+            if (!r.ok()) return err("readDevices", r);
+            return r.body;
+        } catch (Exception ex) { return err("readDevices", r); }
+    }
+
+    // ---------- messages ----------
+    static String sendMessage(Prefs p, String text) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            JSONObject fields = new JSONObject()
+                    .put("sender", str(uid(p)))
+                    .put("text", str(text))
+                    .put("ts", num(System.currentTimeMillis()));
+            r = post(p, "families/" + f + "/messages", fields);
+            return r.ok() ? ok() : err("sendMessage", r);
+        } catch (Exception ex) { return err("sendMessage", r); }
+    }
+
+    static String readMessages(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            r = read(p, "families/" + f + "/messages?pageSize=50");
+            if (!r.ok()) return err("readMessages", r);
+            return r.body;
+        } catch (Exception ex) { return err("readMessages", r); }
+    }
+
+    // ---------- switches ----------
+    static String readSettings(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            r = read(p, "families/" + f + "/settings/" + uid(p));
+            if (r.code == 404) return "{\"ok\":true,\"none\":true}";
+            if (!r.ok()) return err("readSettings", r);
+            return r.body;
+        } catch (Exception ex) { return err("readSettings", r); }
+    }
+
+    static String writeSettings(Prefs p, String childUid, JSONObject fields) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            r = patch(p, "families/" + f + "/settings/" + childUid, fields);
+            return r.ok() ? ok() : err("writeSettings", r);
+        } catch (Exception ex) { return err("writeSettings", r); }
+    }
+
+    static String readMembers(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            r = read(p, "families/" + f + "/members");
+            if (!r.ok()) return err("readMembers", r);
+            return r.body;
+        } catch (Exception ex) { return err("readMembers", r); }
+    }
+
+    // ---------- alerts ----------
+    static String sendAlert(Prefs p, String kind, String text) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            JSONObject fields = new JSONObject()
+                    .put("kind", str(kind))
+                    .put("text", str(text == null ? "" : text))
+                    .put("from", str(uid(p)))
+                    .put("ts", num(System.currentTimeMillis()));
+            r = post(p, "families/" + f + "/alerts", fields);
+            return r.ok() ? ok() : err("sendAlert", r);
+        } catch (Exception ex) { return err("sendAlert", r); }
+    }
+
+    // ---------- the bridge entry point ----------
+    /** Runs one action named by the web UI; always returns JSON. Blocking: call off the UI thread. */
+    static String run(Context c, String action, String argJson) {
+        Prefs p = new Prefs(c);
+        JSONObject a = new JSONObject();
+        try { if (argJson != null && !argJson.isEmpty()) a = new JSONObject(argJson); } catch (Exception e) { }
+        try {
+            if ("signin".equals(action)) return signIn(p);
+            if ("create".equals(action)) return createFamily(p, a.optString("name", ""), a.optString("code", ""));
+            if ("join".equals(action)) return joinFamily(p, a.optString("fam", ""), a.optString("code", ""), a.optString("name", ""));
+            if ("device".equals(action)) return pushFix(p, a.optDouble("lat", 0), a.optDouble("lon", 0), a.optDouble("acc", 0), a.optInt("battery", 0), a.optString("model", ""));
+            if ("devices".equals(action)) return readDevices(p);
+            if ("send".equals(action)) return sendMessage(p, a.optString("text", ""));
+            if ("messages".equals(action)) return readMessages(p);
+            if ("settings".equals(action)) return readSettings(p);
+            if ("members".equals(action)) return readMembers(p);
+            if ("alert".equals(action)) return sendAlert(p, a.optString("kind", ""), a.optString("text", ""));
+            if ("state".equals(action)) {
+                JSONObject o = new JSONObject();
+                o.put("ok", true);
+                o.put("uid", uid(p));
+                o.put("fam", fam(p));
+                o.put("code", code(p));
+                o.put("device", deviceId(p));
+                o.put("signedIn", !uid(p).isEmpty());
+                return o.toString();
+            }
+            if ("reset".equals(action)) {
+                p.put("uid", ""); p.put("token", ""); p.put("refresh", ""); p.put("fam", ""); p.put("code", "");
+                return ok();
+            }
+            return "{\"ok\":false,\"error\":\"unknownAction\"}";
+        } catch (Exception e) {
+            return err("exception", null);
+        }
+    }
+}
