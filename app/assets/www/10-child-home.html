@@ -4,7 +4,7 @@
 <div class="appbar" style="padding-top:10px">
   <div class="av lg">ي</div>
   <div class="grow"><div class="h1" style="font-size:23px">إزيك يا يوسف</div>
-    <div class="sub">متصل · البطارية ٨٢٪ · الموقع شغال</div></div>
+    <div class="sub"><span data-fact="online">متصل</span> · البطارية <span data-fact="battery">—</span> · <span data-fact="tracking">الموقع شغال</span></div></div>
   <div class="iconbtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.6a8 8 0 0 1-11.4 7.2L4 20.4l1.7-4.8A8 8 0 1 1 20.5 11.6Z"/></svg></div>
 </div>
 <div class="body" style="gap:14px;padding-top:6px">
@@ -54,14 +54,14 @@
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
       <div style="font-size:12.5px;font-weight:700">أذونات محتاجة منك</div>
       <span class="chip amber" style="height:22px;font-size:10px">٢</span></div>
-    <div class="row" style="padding:9px 0">
+    <div class="row" data-perm="usage" style="padding:9px 0;cursor:pointer">
       <div style="width:28px;height:28px;border-radius:9px;background:rgba(230,169,78,.13);color:#F0BC6E;display:grid;place-items:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V10M9.3 19.5V5M14.6 19.5v-6M20 19.5V8"/></svg></div>
       <div class="grow"><div style="font-size:12px">استخدام التطبيقات</div><div style="font-size:10.5px;color:var(--ink3)">عشان وقت الشاشة يتحسب</div></div>
-      <div class="btn ghost sm" style="height:27px;padding:0 10px;font-size:10.5px">اسمح</div></div>
-    <div class="row" style="padding:9px 0;border-bottom:0">
+      <div class="chip amber" data-state="usage">—</div></div>
+    <div class="row" data-perm="notif_access" style="padding:9px 0;border-bottom:0;cursor:pointer">
       <div style="width:28px;height:28px;border-radius:9px;background:rgba(230,169,78,.13);color:#F0BC6E;display:grid;place-items:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 6.6-2.6 7-2.6 8.6h17.2C20.6 15 18 14.6 18 8"/><path d="M10.2 20.4a2 2 0 0 0 3.6 0"/></svg></div>
       <div class="grow"><div style="font-size:12px">قراءة الإشعارات</div><div style="font-size:10.5px;color:var(--ink3)">ماما بتقراها لك بصوت</div></div>
-      <div class="btn ghost sm" style="height:27px;padding:0 10px;font-size:10.5px">اسمح</div></div>
+      <div class="chip amber" data-state="notif_access">—</div></div>
   </div>
 </div>
 </div></div></body></html>

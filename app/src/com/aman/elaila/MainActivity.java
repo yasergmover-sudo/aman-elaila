@@ -141,12 +141,21 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
+        if (permGranted("location") && "child".equals(p.role()) && p.sw("location", true)) {
+            startChildService();
+        }
         web.reload();
     }
 
+    /** Starts tracking only when location is already granted; a foreground service cannot start without it. */
     public void startChildService() {
+        if (!permGranted("location")) { requestPerm("location"); return; }
         Intent s = new Intent(this, ChildService.class);
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
+        } catch (Throwable t) {
+            Toast.makeText(this, "مش قادر يبدأ التتبع دلوقتي", Toast.LENGTH_SHORT).show();
+        }
     }
 
     public void stopChildService() { stopService(new Intent(this, ChildService.class)); }

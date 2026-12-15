@@ -69,10 +69,15 @@ public class ChildService extends Service implements LocationListener {
 
     private void startForegroundCompat() {
         Notification n = build();
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
-        } else {
-            startForeground(ID, n);
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            } else {
+                startForeground(ID, n);
+            }
+        } catch (Throwable t) {
+            p.put("fgs_error", String.valueOf(t));
+            stopSelf();
         }
     }
 
