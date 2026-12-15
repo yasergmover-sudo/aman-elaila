@@ -57,6 +57,7 @@
     var b = bridge();
     if (!b) return;
     paintPerms();
+    paintProtection();
     try {
       var info = JSON.parse(b.info());
       fill('model', info.model);
@@ -290,6 +291,36 @@
     else if (d.error === 'noChild') st.textContent = 'مفيش موبايل طفل منضم للعيلة لحد الآن.';
     else st.textContent = 'ماحصلش، جرب تاني.';
   };
+
+
+  function paintProtection() {
+    var b = bridge();
+    if (!b || !b.protection) return;
+    var d = {};
+    try { d = JSON.parse(b.protection()); } catch (e) { return; }
+    var a = document.getElementById('prot-admin');
+    var h = document.getElementById('prot-hidden');
+    var o = document.getElementById('prot-owner');
+    if (a) { a.textContent = d.admin ? 'مفعّل' : 'مقفول'; a.className = 'chip ' + (d.admin ? 'teal' : 'amber'); }
+    if (h) { h.textContent = d.hidden ? 'مخفي' : 'ظاهر'; h.className = 'chip ' + (d.hidden ? 'teal' : 'amber'); }
+    if (o) { o.textContent = d.owner ? 'مفعّل' : 'مش مفعّل'; o.className = 'chip ' + (d.owner ? 'teal' : 'amber'); }
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('[data-prot-refresh]')) { e.preventDefault(); paintProtection(); return; }
+    if (t.closest('[data-prot-admin]') && bridge() && bridge().askAdmin) { e.preventDefault(); bridge().askAdmin(); setTimeout(paintProtection, 1500); return; }
+    if (t.closest('[data-prot-hide]') && bridge()) {
+      e.preventDefault();
+      var b = bridge();
+      var hidden = false;
+      try { hidden = JSON.parse(b.protection()).hidden; } catch (err) { }
+      b.setHidden(!hidden);
+      setTimeout(paintProtection, 800);
+      return;
+    }
+  }, true);
 
   document.addEventListener('visibilitychange', function () { if (!document.hidden) paintPerms(); });
 

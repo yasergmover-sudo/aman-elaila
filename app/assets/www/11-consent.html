@@ -8,6 +8,33 @@
   <div class="iconbtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7l4 4v13h-11Z"/><path d="M13.5 3.5v4h4M9 12h6M9 15.5h4"/></svg></div>
 </div>
 <div class="body" style="gap:12px">
+  <div class="card" style="padding:14px 15px">
+    <div style="font-size:12.5px;font-weight:700;margin-bottom:8px">حماية التطبيق من الحذف</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0">
+      <div style="font-size:11.5px;color:var(--ink2)">مدير الجهاز (الحذف محتاج كلمة سر ولي الأمر)</div>
+      <div class="chip" id="prot-admin">—</div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0">
+      <div style="font-size:11.5px;color:var(--ink2)">مخفي من الشاشة الرئيسية</div>
+      <div class="chip" id="prot-hidden">—</div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0">
+      <div style="font-size:11.5px;color:var(--ink2)">مالك الجهاز (منع الحذف نهائي)</div>
+      <div class="chip" id="prot-owner">—</div>
+    </div>
+    <div style="font-size:10.5px;color:var(--ink3);line-height:1.75;margin-top:8px">
+      التطبيق ده لسه متثبت على الموبايل وبيبان في «الإعدادات ← التطبيقات» حتى لو أيقونته مش على الشاشة الرئيسية.
+      الحماية دي اختارها ولي أمرك، وتقدر تقفها في أي وقت من إعدادات الجهاز أو بكلمة سر ولي أمرك.</div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <div data-prot-admin style="flex:1;height:38px;border-radius:12px;background:rgba(122,162,255,.14);color:#9DBBFF;display:grid;place-items:center;font-size:12px;font-weight:700;cursor:pointer">فعّل مدير الجهاز</div>
+      <div data-prot-refresh style="flex:1;height:38px;border-radius:12px;background:rgba(45,212,168,.14);color:#7FE3CE;display:grid;place-items:center;font-size:12px;font-weight:700;cursor:pointer">حدّث الحالة</div>
+    </div>
+  </div>
+
+  <div style="font-size:10.5px;color:var(--ink3);text-align:center;line-height:1.8;padding:4px 10px">
+    التطبيق ده لولي أمر بيراقب طفله بموافقته. استخدامه على موبايل مش بتاعك أو من غير علم صاحبه مسؤوليتك انت،
+    وإحنا مش مسؤولين عن أي استخدام غلط.</div>
+
   <div class="card tight" style="background:rgba(55,203,173,.055);border-color:rgba(55,203,173,.16);font-size:11.5px;color:#A9CFC6;line-height:1.55">
     كل حاجة ماما بتشوفها في تطبيقك مكتوبة هنا. تقدر تلغي أي حاجة في أي وقت، وهي هتعرف إنها اتقفلت.
   </div>

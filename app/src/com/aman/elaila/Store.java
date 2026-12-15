@@ -288,6 +288,10 @@ public final class Store {
         if (end != null) p.put("win_end", end.optString("integerValue", "7"));
         JSONObject loc = fields.optJSONObject("location");
         if (loc != null) p.setSw("location", loc.optBoolean("booleanValue", true));
+        JSONObject hide = fields.optJSONObject("hide");
+        if (hide != null) p.setSw("hide", hide.optBoolean("booleanValue", false));
+        JSONObject admin = fields.optJSONObject("admin");
+        if (admin != null) p.setSw("admin", admin.optBoolean("booleanValue", false));
         p.put("block_list", joinArray(fields.optJSONObject("blocked")));
         p.put("allow_list", joinArray(fields.optJSONObject("allow")));
         p.put("settings_ts", String.valueOf(System.currentTimeMillis()));
@@ -377,6 +381,8 @@ public final class Store {
                     .put("bedtime", bool(p.sw("bedtime", false)))
                     .put("winStart", num(start))
                     .put("winEnd", num(end))
+                    .put("hide", bool(p.sw("hide", false)))
+                    .put("admin", bool(p.sw("admin", false)))
                     .put("blocked", arr(p.get("block_list", "")))
                     .put("allow", arr(p.get("allow_list", "")));
             return writeSettings(p, childUid, fields);

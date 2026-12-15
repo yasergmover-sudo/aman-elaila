@@ -22,6 +22,11 @@
 
 التطبيقين منفصلين ومختلفين في الاسم والأيقونة على الموبايل نفسه، عشان محدش يغلط وينزّل واحد مكان التاني.
 
+> ### تنبيه استخدام
+> التطبيق ده معمول لولي أمر بيراقب **طفله**، بموافقة الطفل ومعاه إشعار ظاهر دايماً على موبايله.
+> ممنوع استخدامه على موبايل مش بتاعك، أو على شخص كبير من غير علمه، أو لأي غرض غير حماية طفلك.
+> اللي بيعمل كده هو المسؤول لوحده عن أي نتيجة، وإحنا مش مسؤولين عن أي استخدام غلط.
+
 ---
 
 ## ليه تطبيقين مش تطبيق واحد
@@ -67,6 +72,44 @@
 | **أول تشغيل على موبايل الطفل** — قبل أي صلاحية: بيقول له إن الموبايل ده موبايل الطفل، وإيه اللي هيشاركه، وإن الكاميرا والمايك مابيشتغلوش من غير موافقته. | **شاشة الطفل** — «أنا بخير» بضغطة، وزر SOS أحمر. مكتوب قدامه بالظبط إيه اللي بيتبعت ومين بيشوفه. | **الموافقات** — الطفل بيشوف كل حاجة اتفعلت وإمتى، ويقدر يقفل أي حاجة بنفسه. السجل ده جزء من التطبيق مش زينة. |
 | <img src="docs/screens/13-setup.png" width="300"> | <img src="docs/screens/14-family.png" width="300"> |
 | **إعداد الصلاحيات** — كل صلاحية بحالتها الحقيقية على الجهاز: مسموح / مش مسموح، والضغط عليها بيوديك لشاشة النظام. | **ربط العيلة** — ولي الأمر بيعمل عيلة ويطلع كود من ٦ حروف، والطفل بيدخل بالكود. الكود هو المفتاح الوحيد. |
+
+---
+
+## كيف يعمل من الداخل
+
+الجزء اللي مش باين من برّه، مكتوب بصراحة عشان أي حد يقدر يراجع التطبيق بدل ما يثق على العميان.
+
+**الشكل:** كل شاشة صفحة HTML معتمدة، بتتحمّل جوه WebView واحد. المظهر (الداكن، التركواز، خط Tajawal،
+الاتجاه من اليمين للشمال) كله في `app.css` و`app-shell.css`، والشاشات نفسها ملفات مستقلة، فالشاشة
+الواحدة تتعدّل من غير ما تلمس الباقي.
+
+**الجسر بين الشاشة والموبايل:** `Bridge.java` هو السطح الوحيد اللي الشاشات شايفاه. كل دالة فيه بترجع
+JSON، وبتنفّذ حاجة واحدة: تقرا معلومة من الجهاز، تطلب صلاحية، تفتح شاشة نظام، أو تنادي السيرفر.
+مفيش شاشة بتوصل للجهاز أو للشبكة لوحدها.
+
+**السيرفر:** `Store.java` بيتكلم مع Firestore بـ HTTPS عادي، من غير أي SDK. تسجيل الدخول مجهول،
+والتوكن بيتجدد لوحده. كل قراءة وكتابة بتعدّي على `firestore.rules`، وهي اللي بتحدد مين يشوف إيه —
+مش التطبيق.
+
+**خدمة التتبع:** `ChildService.java` خدمة أمامية بإشعار ثابت. بتقرا الموقع، وبتبعت آخر قراءة للعيلة،
+وبتسحب مفاتيح ولي الأمر، وبتبعت ملخص استخدام اليوم. الإشعار مش ممكن يتخفي، وده مقصود.
+
+**قفل التطبيقات ووقت الشاشة:** `UsageWatch.java` بيقرا التطبيق اللي على الشاشة من إحصائيات الاستخدام
+(بموافقة الطفل)، ويقارنه بقائمة الحظر وبوقت النوم اللي ولي الأمر حدده. لو لازم يتقفل،
+`BlockActivity.java` بيغطّي الشاشة بشاشة كاملة بتقول مين اللي قفلها وإزاي تكلّم ولي الأمر — ومش بيدّعي
+إنه شاشة النظام.
+
+**التحديث الذاتي:** `Updater.java` بيسأل GitHub عن آخر إصدار، بيقارن `versionCode`، بيرفض أي ملف
+توقيعه مختلف عن توقيع التطبيق، بينزّل، وبيسلّم الملف للـ installer. `ApkProvider.java` هو اللي بيخلي
+الـ installer يقدر يقرا الملف على أندرويد ٧ وأحدث.
+
+**الحماية من الحذف:** `Protection.java` بيشتغل على تلات طبقات: مدير الجهاز (الحذف يسأل الأول)،
+إخفاء الأيقونة من الشاشة الرئيسية (التطبيق لسه باين في «الإعدادات ← التطبيقات»)، ومالك الجهاز
+(أقوى منع، بيتظبط مرة واحدة بكابل USB). التلاتة اختيار ولي الأمر، والتلاتة مكتوبة في شاشة الموافقات
+عند الطفل.
+
+**ليه مفيش SDK جاهز:** عشان التطبيق يفضل صغير، ومقروء، ومفيهوش أي مكتبة إعلانات أو تحليلات. كل سطر
+بيتنفّذ على الموبايل موجود في الريبو ده.
 
 ---
 
@@ -258,3 +301,29 @@ export ANDROID_HOME=$HOME/android-sdk     # build-tools 34 + platform 34
 صُنع لأسرة واحدة، وبيفضل ليها.
 
 </div>
+
+---
+
+## English
+
+**What it is.** Two Android apps for one family. **طمنّي (Tmenny)** is the parent app: it shows the
+child's last location, the alerts, a chat, and the per-child switches. **طيب (Teeb)** is the child app:
+it shares location behind a permanent notification, sends «I'm fine» / SOS, and shows the child exactly
+what is shared and what they approved.
+
+**What it is not.** It is not a hidden tracker. There is no silent capture, no keylogging, no reading of
+messages behind the child's back, and no server-side component beyond Firestore. Every capability is a
+switch the parent owns, every child-side grant is written to a consent log the child can read, and the
+child can always see that the app is installed and how it is protected.
+
+**How it is built.** One WebView renders the approved HTML screens; a single Java bridge exposes device
+and network calls to them; Firestore over plain HTTPS (no SDK, no service account) holds the family data;
+security lives in `firestore.rules`, not in the app. Self-update comes from this repo's GitHub releases
+with a signer check before install.
+
+**Intended use.** A parent supervising their own child, with the child's knowledge and consent.
+Using it on a phone that is not yours, or on an adult without their knowledge, is not a use we support
+and is the responsibility of whoever does it.
+
+**Requirements.** Android 7.0+, sideloaded APK. Free Firebase tier. No Play Store, no account, no ads,
+no analytics.

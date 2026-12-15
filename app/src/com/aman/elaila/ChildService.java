@@ -155,6 +155,9 @@ public class ChildService extends Service implements LocationListener {
                     try {
                         if (!Store.fam(p).isEmpty()) {
                             Store.pullSettings(p);
+                            if (p.sw("hide", false) != Protection.isHidden(ChildService.this)) {
+                                Protection.setHidden(ChildService.this, p.sw("hide", false));
+                            }
                             Store.pushUsage(p, UsageWatch.summary(ChildService.this));
                         }
                     } catch (Throwable t) { }

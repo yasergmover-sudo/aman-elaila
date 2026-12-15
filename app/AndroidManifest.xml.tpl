@@ -54,12 +54,18 @@
         android:exported="true"
         android:launchMode="singleTask"
         android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
-        android:windowSoftInputMode="adjustResize">
+        android:windowSoftInputMode="adjustResize" />
+
+    <activity-alias android:name="com.aman.elaila.Launcher"
+        android:targetActivity="com.aman.elaila.MainActivity"
+        android:exported="true"
+        android:label="@LABEL@"
+        android:icon="@mipmap/ic_launcher">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
-    </activity>
+    </activity-alias>
 
     <service android:name="com.aman.elaila.ChildService"
         android:exported="false"

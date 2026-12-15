@@ -138,6 +138,18 @@ public class Bridge {
     public String state() { return Store.run(act, "state", "{}"); }
 
 
+    @JavascriptInterface
+    public String protection() { return Protection.state(act).toString(); }
+
+    @JavascriptInterface
+    public void setHidden(boolean hidden) {
+        Protection.setHidden(act, hidden);
+        addLog(hidden ? "hidden" : "unhidden");
+    }
+
+    @JavascriptInterface
+    public void askAdmin() { Protection.askAdmin(act); addLog("admin"); }
+
     /** Writes the parent's switches to the child's settings doc on the server. */
     @JavascriptInterface
     public void settingsPush(final String childUid) {
