@@ -8,9 +8,9 @@ Project `aman-elaila` (yasergmover@gmail.com). Repo https://github.com/yasergmov
 - API key `amanunres`: `AIzaSyCLlnM6KfNa6c418v_40CaW2lA_xVwNtYM`, restricted to firestore.googleapis.com + identitytoolkit.googleapis.com.
 
 ## Blocker
-- Project is not a Firebase project yet, so `accounts:signUp` returns CONFIGURATION_NOT_FOUND.
-- `POST firebase.googleapis.com/v1beta1/projects/aman-elaila:addFirebase` with `{"locationParent":...}` -> 400 unknown field. Retried with `firebase projects:addfirebase aman-elaila` but the Cloud Shell VM restarted mid-run.
-- Next: run `scripts/fb3.sh` again (addfirebase CLI + auth PATCH + two-identity verify). If the CLI hangs, add the project to Firebase from the console: https://console.firebase.google.com/?project=aman-elaila
+- The project IS now a Firebase project (repeating addFirebase returns ALREADY_EXISTS).
+- Anonymous sign-in still off: `PATCH identitytoolkit.googleapis.com/v1/projects/aman-elaila/config` returns an HTML 404, and `accounts:signUp` returns CONFIGURATION_NOT_FOUND.
+- Next: enable Anonymous in the Firebase console: https://console.firebase.google.com/project/aman-elaila/authentication/providers -> Get started -> Anonymous -> Enable. Then run `scripts/fb3.sh` (skip its addfirebase line) to do the two-identity verification.
 
 ## How the Cloud Shell channel works
 - Page: https://shell.cloud.google.com/?project=aman-elaila&show=terminal
