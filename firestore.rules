@@ -24,6 +24,7 @@ service cloud.firestore {
         allow read:   if inFamily(fam);
         // a parent adds anyone; a phone joining itself must present the family code
         allow create: if signedIn() && (isParent(fam) ||
+          get(/databases/$(database)/documents/families/$(fam)).data.owner == request.auth.uid ||
           (uid == request.auth.uid &&
            request.resource.data.code == get(/databases/$(database)/documents/families/$(fam)).data.code));
         allow update, delete: if isParent(fam) || uid == request.auth.uid;
