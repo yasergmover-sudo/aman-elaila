@@ -138,6 +138,21 @@ public class Bridge {
     public String state() { return Store.run(act, "state", "{}"); }
 
 
+    /** Writes the parent's switches to the child's settings doc on the server. */
+    @JavascriptInterface
+    public void settingsPush(final String childUid) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String r = Store.pushSwitches(new Prefs(act), childUid == null ? "" : childUid);
+                act.emit("net:pushSwitches", r);
+            }
+        }).start();
+    }
+
+    /** Today's usage on this phone (the child's own numbers). */
+    @JavascriptInterface
+    public String usageToday() { return UsageWatch.summary(act).toString(); }
+
     /** Updater actions: check, download, install, state, auto. Answers amanEvent("net:update:<action>", json). */
     @JavascriptInterface
     public void update(final String action, final String arg) {

@@ -104,6 +104,7 @@
   window.amanEvent = function (ev, json) {
     var d = {};
     try { d = JSON.parse(json); } catch (e) { }
+    if (ev === 'net:pushSwitches') { window.__amanPush(json); return; }
     if (ev && ev.indexOf('net:update:') === 0) {
       window.__amanUpdate(ev.substring('net:update:'.length), json);
       return;
@@ -265,6 +266,30 @@
       return;
     }
   }, true);
+
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var push = t.closest('[data-push-settings]');
+    if (push && bridge() && bridge().settingsPush) {
+      e.preventDefault();
+      var st = document.getElementById('push-status');
+      if (st) st.textContent = 'بيبعت...';
+      bridge().settingsPush('');
+      return;
+    }
+  }, true);
+
+  window.__amanPush = function (json) {
+    var d = {};
+    try { d = JSON.parse(json); } catch (e) { }
+    var st = document.getElementById('push-status');
+    if (!st) return;
+    if (d.ok) st.textContent = 'اتحفظت على موبايل الطفل.';
+    else if (d.error === 'noChild') st.textContent = 'مفيش موبايل طفل منضم للعيلة لحد الآن.';
+    else st.textContent = 'ماحصلش، جرب تاني.';
+  };
 
   document.addEventListener('visibilitychange', function () { if (!document.hidden) paintPerms(); });
 

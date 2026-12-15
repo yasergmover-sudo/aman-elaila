@@ -261,6 +261,128 @@ public final class Store {
         } catch (Exception ex) { return err("sendAlert", r); }
     }
 
+
+    /** Pulls this child's switches and blocking rules from the family and applies them locally. */
+    static String pullSettings(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            r = read(p, "families/" + f + "/settings/" + uid(p));
+            if (r.code == 404) return ok();
+            if (!r.ok()) return err("pullSettings", r);
+            JSONObject doc = new JSONObject(r.body);
+            JSONObject fields = doc.optJSONObject("fields");
+            if (fields == null) return ok();
+            applySettings(p, fields);
+            return ok();
+        } catch (Exception ex) { return err("pullSettings", r); }
+    }
+
+    private static void applySettings(Prefs p, JSONObject fields) throws Exception {
+        JSONObject bed = fields.optJSONObject("bedtime");
+        if (bed != null) p.setSw("bedtime", bed.optBoolean("booleanValue", false));
+        JSONObject start = fields.optJSONObject("winStart");
+        if (start != null) p.put("win_start", start.optString("integerValue", "22"));
+        JSONObject end = fields.optJSONObject("winEnd");
+        if (end != null) p.put("win_end", end.optString("integerValue", "7"));
+        JSONObject loc = fields.optJSONObject("location");
+        if (loc != null) p.setSw("location", loc.optBoolean("booleanValue", true));
+        p.put("block_list", joinArray(fields.optJSONObject("blocked")));
+        p.put("allow_list", joinArray(fields.optJSONObject("allow")));
+        p.put("settings_ts", String.valueOf(System.currentTimeMillis()));
+    }
+
+    private static String joinArray(JSONObject field) {
+        if (field == null) return "";
+        JSONObject arr = field.optJSONObject("arrayValue");
+        if (arr == null) return "";
+        JSONArray values = arr.optJSONArray("values");
+        if (values == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < values.length(); i++) {
+            String v = values.optJSONObject(i) == null ? "" : values.optJSONObject(i).optString("stringValue", "");
+            if (v.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(",");
+            sb.append(v);
+        }
+        return sb.toString();
+    }
+
+    /** Today's usage goes to the family so the parent's screen-time screen has real numbers. */
+    static String pushUsage(Prefs p, org.json.JSONObject summary) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            JSONObject fields = new JSONObject()
+                    .put("totalMinutes", num(summary.optLong("totalMinutes", 0)))
+                    .put("top", str(summary.optString("top", "")))
+                    .put("ts", num(System.currentTimeMillis()));
+            r = patch(p, "families/" + f + "/usage/" + uid(p), fields);
+            return r.ok() ? ok() : err("pushUsage", r);
+        } catch (Exception ex) { return err("pushUsage", r); }
+    }
+
+
+    private static JSONObject arr(String csv) {
+        JSONArray values = new JSONArray();
+        if (csv != null && !csv.isEmpty()) {
+            for (String part : csv.split(",")) {
+                String v = part.trim();
+                if (!v.isEmpty()) values.put(str(v));
+            }
+        }
+        JSONObject a = new JSONObject();
+        try { a.put("arrayValue", new JSONObject().put("values", values)); } catch (Exception e) { }
+        return a;
+    }
+
+    /** The first child in the family (a member whose role is not parent), or "" when there is none. */
+    static String firstChild(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return "";
+            r = read(p, "families/" + f + "/members");
+            if (!r.ok()) return "";
+            JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            if (docs == null) return "";
+            for (int i = 0; i < docs.length(); i++) {
+                JSONObject d = docs.getJSONObject(i);
+                JSONObject fl = d.optJSONObject("fields");
+                if (fl == null) continue;
+                JSONObject role = fl.optJSONObject("role");
+                String rv = role == null ? "" : role.optString("stringValue", "");
+                if ("parent".equals(rv)) continue;
+                String name = d.optString("name", "");
+                int idx = name.lastIndexOf('/');
+                if (idx > 0) return name.substring(idx + 1);
+            }
+            return "";
+        } catch (Exception ex) { return ""; }
+    }
+
+    /** Writes the parent's switches and blocking rules to one child's settings doc. */
+    static String pushSwitches(Prefs p, String childUid) {
+        try {
+            if (childUid == null || childUid.isEmpty()) childUid = firstChild(p);
+            if (childUid.isEmpty()) return err("noChild", null);
+            int start = 22, end = 7;
+            try { start = Integer.parseInt(p.get("win_start", "22")); } catch (Exception e) { }
+            try { end = Integer.parseInt(p.get("win_end", "7")); } catch (Exception e) { }
+            JSONObject fields = new JSONObject()
+                    .put("location", bool(p.sw("location", true)))
+                    .put("chat", bool(p.sw("chat", true)))
+                    .put("bedtime", bool(p.sw("bedtime", false)))
+                    .put("winStart", num(start))
+                    .put("winEnd", num(end))
+                    .put("blocked", arr(p.get("block_list", "")))
+                    .put("allow", arr(p.get("allow_list", "")));
+            return writeSettings(p, childUid, fields);
+        } catch (Exception e) { return err("pushSwitches", null); }
+    }
+
     // ---------- the bridge entry point ----------
     /** Runs one action named by the web UI; always returns JSON. Blocking: call off the UI thread. */
     static String run(Context c, String action, String argJson) {
@@ -278,6 +400,15 @@ public final class Store {
             if ("settings".equals(action)) return readSettings(p);
             if ("members".equals(action)) return readMembers(p);
             if ("alert".equals(action)) return sendAlert(p, a.optString("kind", ""), a.optString("text", ""));
+            if ("pushSwitches".equals(action)) return pushSwitches(p, a.optString("child", ""));
+            if ("pullSettings".equals(action)) return pullSettings(p);
+            if ("usage".equals(action)) return UsageWatch.summary(c).toString();
+            if ("blockList".equals(action)) {
+                p.put("block_list", a.optString("list", ""));
+                p.put("win_start", String.valueOf(a.optInt("start", 22)));
+                p.put("win_end", String.valueOf(a.optInt("end", 7)));
+                return ok();
+            }
             if ("state".equals(action)) {
                 JSONObject o = new JSONObject();
                 o.put("ok", true);

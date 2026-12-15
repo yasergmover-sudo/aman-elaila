@@ -1,0 +1,120 @@
+package com.aman.elaila;
+
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStats;
+import android.app.usage.UsageStatsManager;
+import android.content.Context;
+
+import org.json.JSONObject;
+
+import java.util.Calendar;
+import java.util.HashMap;
+import java.util.Map;
+
+/** Reads what is on screen and how long each app has been used today. Needs usage access. */
+public final class UsageWatch {
+    private UsageWatch() { }
+
+    static boolean hasAccess(Context c) { return new DeviceInfo(c).hasUsageAccess(); }
+
+    static long startOfDay() {
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        return cal.getTimeInMillis();
+    }
+
+    /** The package on screen right now, or "" when it cannot be told. */
+    static String foreground(Context c) {
+        try {
+            UsageStatsManager usm = (UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE);
+            long now = System.currentTimeMillis();
+            UsageEvents ev = usm.queryEvents(now - 60_000L, now);
+            UsageEvents.Event e = new UsageEvents.Event();
+            String last = "";
+            while (ev.hasNextEvent()) {
+                ev.getNextEvent(e);
+                int t = e.getEventType();
+                if (t == UsageEvents.Event.MOVE_TO_FOREGROUND || t == UsageEvents.Event.ACTIVITY_RESUMED) {
+                    last = e.getPackageName();
+                }
+            }
+            return last == null ? "" : last;
+        } catch (Throwable t) { return ""; }
+    }
+
+    /** Milliseconds used today, per package. */
+    static Map<String, Long> todayPerApp(Context c) {
+        Map<String, Long> out = new HashMap<>();
+        try {
+            UsageStatsManager usm = (UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE);
+            long start = startOfDay(), now = System.currentTimeMillis();
+            java.util.List<UsageStats> list = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, now);
+            if (list == null) return out;
+            for (UsageStats s : list) {
+                long ms = s.getTotalTimeInForeground();
+                if (ms > 0) out.put(s.getPackageName(), ms);
+            }
+        } catch (Throwable t) { }
+        return out;
+    }
+
+    /** Total minutes today, and the five apps that took the most. */
+    static JSONObject summary(Context c) {
+        JSONObject o = new JSONObject();
+        try {
+            Map<String, Long> m = todayPerApp(c);
+            long total = 0;
+            java.util.List<Map.Entry<String, Long>> list = new java.util.ArrayList<>(m.entrySet());
+            java.util.Collections.sort(list, new java.util.Comparator<Map.Entry<String, Long>>() {
+                @Override public int compare(Map.Entry<String, Long> a, Map.Entry<String, Long> b) {
+                    return Long.compare(b.getValue(), a.getValue());
+                }
+            });
+            StringBuilder top = new StringBuilder();
+            for (int i = 0; i < list.size() && i < 5; i++) {
+                if (i > 0) top.append(", ");
+                top.append(list.get(i).getKey()).append("=").append(list.get(i).getValue() / 60000L).append("m");
+            }
+            for (Map.Entry<String, Long> e : m.entrySet()) total += e.getValue();
+            o.put("totalMinutes", total / 60000L);
+            o.put("top", top.toString());
+            o.put("ok", true);
+        } catch (Throwable t) {
+            try { o.put("ok", false); } catch (Exception e) { }
+        }
+        return o;
+    }
+
+    /** True when this package should be blocked right now, by list or by the allowed-hours window. */
+    static boolean blockedNow(Prefs p, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        if (pkg.equals(p.get("pkg", ""))) return false;
+        if (pkg.startsWith("com.android.systemui") || pkg.equals("com.android.settings")) return false;
+        String blocked = p.get("block_list", "");
+        if (!blocked.isEmpty()) {
+            for (String b : blocked.split(",")) {
+                if (b.trim().equals(pkg)) return true;
+            }
+        }
+        if (p.sw("bedtime", false)) {
+            int startH = intOf(p.get("win_start", "22"), 22);
+            int endH = intOf(p.get("win_end", "7"), 7);
+            int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+            boolean inside = startH <= endH ? (h >= startH && h < endH) : (h >= startH || h < endH);
+            if (inside) {
+                String allow = p.get("allow_list", "");
+                if (allow.isEmpty()) return true;
+                for (String a : allow.split(",")) if (a.trim().equals(pkg)) return false;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static int intOf(String s, int def) {
+        try { return Integer.parseInt(s.trim()); } catch (Exception e) { return def; }
+    }
+}

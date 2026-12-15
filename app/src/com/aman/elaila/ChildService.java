@@ -40,6 +40,8 @@ public class ChildService extends Service implements LocationListener {
         lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         startUpdates();
         h.postDelayed(tick, 30000);
+        h.postDelayed(watch, 4000);
+        h.postDelayed(sync, 15000);
     }
 
     private void channel() {
@@ -124,6 +126,44 @@ public class ChildService extends Service implements LocationListener {
         }
     };
 
+    /** Every few seconds: is the app on screen one the parent blocked, or is it past bedtime? */
+    private final Runnable watch = new Runnable() {
+        @Override public void run() {
+            try {
+                if (new DeviceInfo(ChildService.this).hasUsageAccess()) {
+                    String fg = UsageWatch.foreground(ChildService.this);
+                    long now = System.currentTimeMillis();
+                    long last = 0;
+                    try { last = Long.parseLong(p.get("block_shown", "0")); } catch (Exception e) { }
+                    if (UsageWatch.blockedNow(p, fg) && now - last > 15000L) {
+                        Intent i = new Intent(ChildService.this, BlockActivity.class);
+                        i.putExtra("app", fg);
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    }
+                }
+            } catch (Throwable t) { }
+            if (h != null) h.postDelayed(this, 3000);
+        }
+    };
+
+    /** Every few minutes: pull the parent's switches, and send today's usage up. */
+    private final Runnable sync = new Runnable() {
+        @Override public void run() {
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        if (!Store.fam(p).isEmpty()) {
+                            Store.pullSettings(p);
+                            Store.pushUsage(p, UsageWatch.summary(ChildService.this));
+                        }
+                    } catch (Throwable t) { }
+                }
+            }).start();
+            if (h != null) h.postDelayed(this, 300000);
+        }
+    };
+
     @Override public void onLocationChanged(Location l) { save(l); }
     @Override public void onStatusChanged(String s, int i, Bundle b) { }
     @Override public void onProviderEnabled(String s) { }
@@ -131,7 +171,7 @@ public class ChildService extends Service implements LocationListener {
 
     @Override public void onDestroy() {
         try { if (lm != null) lm.removeUpdates(this); } catch (Throwable t) { }
-        if (h != null) h.removeCallbacks(tick);
+        if (h != null) { h.removeCallbacks(tick); h.removeCallbacks(watch); h.removeCallbacks(sync); }
         super.onDestroy();
     }
 }

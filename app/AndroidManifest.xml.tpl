@@ -45,6 +45,11 @@
       </intent-filter>
     </receiver>
 
+    <activity android:name="com.aman.elaila.BlockActivity"
+        android:excludeFromRecents="true"
+        android:launchMode="singleInstance"
+        android:theme="@android:style/Theme.Material.NoActionBar" />
+
     <activity android:name="com.aman.elaila.MainActivity"
         android:exported="true"
         android:launchMode="singleTask"
