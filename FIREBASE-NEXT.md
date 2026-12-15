@@ -1,22 +1,34 @@
-# Firebase backend: state at 8:51 PM Dec 15
+# Firebase backend: WORKING (verified 9:17 PM Dec 15)
 
 Project `aman-elaila` (yasergmover@gmail.com). Repo https://github.com/yasergmover-sudo/aman-elaila
 
-## Verified done
-- Firestore `(default)`: Standard edition, Firestore Native, **europe-west1 (Belgium)**, created 20:40:33, free tier. Old nam5 database deleted.
-- `firestore.rules` deployed to cloud.firestore (firebase deploy said "released rules").
+## Verified live
+- Firestore `(default)`: Standard edition, Firestore Native, **europe-west1 (Belgium)**, free tier.
+- Anonymous sign-in: **enabled** (Firebase console -> Authentication -> Anonymous -> Enable -> Save).
 - API key `amanunres`: `AIzaSyCLlnM6KfNa6c418v_40CaW2lA_xVwNtYM`, restricted to firestore.googleapis.com + identitytoolkit.googleapis.com.
+- Rules deployed from `firestore.rules` (commit 6997fcb).
 
-## Blocker
-- The project IS now a Firebase project (repeating addFirebase returns ALREADY_EXISTS).
-- Anonymous sign-in still off: `PATCH identitytoolkit.googleapis.com/v1/projects/aman-elaila/config` returns an HTML 404, and `accounts:signUp` returns CONFIGURATION_NOT_FOUND.
-- Next: enable Anonymous in the Firebase console: https://console.firebase.google.com/project/aman-elaila/authentication/providers -> Get started -> Anonymous -> Enable. Then run `scripts/fb3.sh` (skip its addfirebase line) to do the two-identity verification.
+## Acceptance matrix, all passing (scripts/fb9.sh reproduces it)
+200: parent creates family / own member / sets child switches / child joins with code / child reads switches /
+     child writes location / parent reads location / child sends message / parent reads messages
+403: child flips own switches / outsider reads family / outsider joins with wrong code / outsider spoofs sender /
+     unauthenticated read
 
-## How the Cloud Shell channel works
-- Page: https://shell.cloud.google.com/?project=aman-elaila&show=terminal
-- Run scripts from the repo instead of typing long commands:
-  `curl -sL https://raw.githubusercontent.com/yasergmover-sudo/aman-elaila/main/scripts/fb3.sh|bash >/tmp/out3.txt 2>&1`
-- A python http.server on 8080 serves /tmp; read results at
-  https://8080-cs-e8d6075b-59d1-49be-b555-837a5a84aad5.cs-europe-west1-haha.cloudshell.dev/out3.txt
-- Type one short command per attempt (`form-input --mode=keystrokes`), then Enter; bulk fill does not work.
-- The VM restarts if idle, killing running scripts and truncating output.
+## Rules bug found and fixed during verification
+v1 allowed any signed-in user to create `families/{fam}/members/{their own uid}` for any family id, which
+granted read access to that whole family. Fixed: self-join now requires `request.resource.data.code` to equal
+the family's code; the family owner may also write their own member doc.
+
+## Next: the app side
+- Java over plain HTTPS to Firestore REST (no SDK). Needs: signUp -> idToken (refresh hourly), family create/join,
+  device doc write from ChildService, message send/read, settings read, alerts.
+- Then rebuild both APKs, push, and give Yasser an installable build that actually signs in and moves data.
+
+## Tooling notes
+- Cloud Shell: https://shell.cloud.google.com/?project=aman-elaila&show=terminal ; type one short command
+  (`form-input --mode=keystrokes` then Enter); run repo scripts with
+  `curl -sL https://raw.githubusercontent.com/yasergmover-sudo/aman-elaila/<sha>/scripts/<f>.sh|bash >/tmp/out.txt 2>&1`
+  and read /tmp through a python http.server on 8080 (web preview URL of the session).
+- GitHub raw caches for minutes: pin the sha when the file must be the version just pushed.
+- The Cloud Shell VM restarts when idle and kills running scripts.
+- Firebase console works fine for an existing project; anonymous provider is a switch + Save on the providers page.
