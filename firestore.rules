@@ -27,7 +27,10 @@ service cloud.firestore {
           get(/databases/$(database)/documents/families/$(fam)).data.owner == request.auth.uid ||
           (uid == request.auth.uid &&
            request.resource.data.code == get(/databases/$(database)/documents/families/$(fam)).data.code));
-        allow update, delete: if isParent(fam) || uid == request.auth.uid;
+        // a member may edit their own name, but never their own role
+        allow update: if isParent(fam) ||
+          (uid == request.auth.uid && request.resource.data.role == resource.data.role);
+        allow delete: if isParent(fam) || uid == request.auth.uid;
       }
 
       // one doc per child phone: last fix, battery, online, tracking state
