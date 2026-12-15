@@ -137,6 +137,23 @@ public class Bridge {
     @JavascriptInterface
     public String state() { return Store.run(act, "state", "{}"); }
 
+
+    /** Updater actions: check, download, install, state, auto. Answers amanEvent("net:update:<action>", json). */
+    @JavascriptInterface
+    public void update(final String action, final String arg) {
+        final String a = (arg == null || arg.isEmpty()) ? "{}" : arg;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String r = Updater.run(act, action, a);
+                act.emit("net:update:" + action, r);
+            }
+        }).start();
+    }
+
+    /** Marks the child's first-run explanation as seen. */
+    @JavascriptInterface
+    public void introSeen() { p.put("intro_seen", "1"); }
+
     @JavascriptInterface
     public void go(String page) { act.loadPage(page); }
 }

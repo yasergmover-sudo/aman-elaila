@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(web);
         loadPage(null);
+        Updater.schedule(this);
     }
 
     /** Loads the role's home, or the role picker when no role is stored yet. */
@@ -51,7 +52,11 @@ public class MainActivity extends Activity {
         } else {
             String role = p.role();
             if (role.isEmpty()) url = "file:///android_asset/www/00-role.html";
-            else if ("child".equals(role)) url = "file:///android_asset/www/10-child-home.html";
+            else if ("child".equals(role)) {
+                url = "1".equals(p.get("intro_seen", ""))
+                        ? "file:///android_asset/www/10-child-home.html"
+                        : "file:///android_asset/www/15-child-intro.html";
+            }
             else url = "file:///android_asset/www/01-home.html";
         }
         web.loadUrl(url);

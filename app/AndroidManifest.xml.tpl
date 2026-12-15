@@ -26,12 +26,24 @@
   <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
-  <application android:label="@string/app_name"
+  <application android:label="@LABEL@"
       android:icon="@mipmap/ic_launcher"
       android:theme="@style/AppTheme"
       android:allowBackup="false"
       android:usesCleartextTraffic="true"
       android:hardwareAccelerated="true">
+
+
+    <provider android:name="com.aman.elaila.ApkProvider"
+        android:authorities="@PKG@.apk"
+        android:exported="false"
+        android:grantUriPermissions="true" />
+
+    <receiver android:name="com.aman.elaila.UpdateReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="com.aman.elaila.CHECK_UPDATE" />
+      </intent-filter>
+    </receiver>
 
     <activity android:name="com.aman.elaila.MainActivity"
         android:exported="true"

@@ -67,6 +67,7 @@
     if (b.net) {
       b.net('state', '{}');
       if (document.getElementById('chat-live')) b.net('messages', '{}');
+      if (b.update && document.getElementById('upd-note')) b.update('state', '{}');
     }
   });
 
@@ -103,6 +104,10 @@
   window.amanEvent = function (ev, json) {
     var d = {};
     try { d = JSON.parse(json); } catch (e) { }
+    if (ev && ev.indexOf('net:update:') === 0) {
+      window.__amanUpdate(ev.substring('net:update:'.length), json);
+      return;
+    }
     if (ev === 'net:state') {
       if (d.fam) famShow('متصل بعيلة', 'الكود بتاع العيلة: ' + (d.code || '—'), d.code || '');
       return;
@@ -176,6 +181,87 @@
       var text = ((inp && inp.value) || '').trim();
       if (!text) return;
       net('send', { text: text });
+      return;
+    }
+  }, true);
+
+
+  // ---------- updater ----------
+  function updNote(text, ok) {
+    var n = document.getElementById('upd-note');
+    if (n) { n.textContent = text; n.style.color = ok === false ? '#FFC766' : 'var(--ink3)'; }
+  }
+
+  function updShowInstall(show) {
+    var i = document.getElementById('upd-actions');
+    var b = i ? i.querySelector('[data-update-install]') : null;
+    if (b) b.style.display = show ? 'grid' : 'none';
+  }
+
+  function updRun(action, arg) {
+    var b = bridge();
+    if (!b || !b.update) return;
+    b.update(action, JSON.stringify(arg || {}));
+  }
+
+  window.__amanUpdate = function (action, json) {
+    var d = {};
+    try { d = JSON.parse(json); } catch (e) { }
+    if (action === 'check') {
+      if (!d.ok) { updNote('مقدرناش نوصل لجيت هَب. جرب تاني بعد شوية.', false); return; }
+      if (d.newer) {
+        updNote('فيه نسخة ' + d.latest + ' جاهزة. بننزّلها دلوقتي...', true);
+        updShowInstall(false);
+        updRun('download');
+      } else {
+        updNote('انت على آخر نسخة (' + d.installed + ').', true);
+        updShowInstall(false);
+      }
+      return;
+    }
+    if (action === 'download') {
+      if (!d.ok) { updNote('التحميل ماحصلش: ' + (d.error || '') + '. جرب تاني.', false); return; }
+      updNote('النسخة ' + d.version + ' اتنزّلت. اضغط «ثبّت النسخة الجديدة».', true);
+      updShowInstall(true);
+      return;
+    }
+    if (action === 'install') {
+      if (!d.ok) updNote('التثبيت محتاج موافقة: ' + (d.error || ''), false);
+      return;
+    }
+    if (action === 'state') {
+      if (d.ready) {
+        updNote('نسخة ' + d.ready + ' جاهزة للتثبيت.', true);
+        updShowInstall(true);
+      }
+      return;
+    }
+  };
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+
+    var intro = t.closest('[data-intro-start]');
+    if (intro && bridge()) {
+      e.preventDefault();
+      bridge().introSeen();
+      bridge().go('');
+      return;
+    }
+
+    var chk = t.closest('[data-update-check]');
+    if (chk) {
+      e.preventDefault();
+      updNote('بندوّر...', true);
+      updRun('check');
+      return;
+    }
+
+    var ins = t.closest('[data-update-install]');
+    if (ins) {
+      e.preventDefault();
+      updRun('install');
       return;
     }
   }, true);
