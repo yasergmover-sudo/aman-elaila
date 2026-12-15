@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Gradle-free Android build: aapt2 -> javac -> d8 -> zipalign -> apksigner.
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")" && pwd)
+export JAVA_HOME=${JAVA_HOME:-$HOME/jdk17}
+SDK=${ANDROID_HOME:-$HOME/android-sdk}
+BT=$SDK/build-tools/34.0.0
+PLAT=$SDK/platforms/android-34/android.jar
+FLAVOR=${1:-parent}
+VNAME=${VNAME:-0.1.0}
+VCODE=${VCODE:-1}
+PKG=com.aman.elaila.$FLAVOR
+WORK=$ROOT/build/$FLAVOR
+OUT=$ROOT/dist
+mkdir -p "$OUT"
+rm -rf "$WORK"; mkdir -p "$WORK/classes" "$WORK/dex" "$WORK/gen"
+
+sed -e "s/@PKG@/$PKG/" -e "s/@VCODE@/$VCODE/" -e "s/@VNAME@/$VNAME/" \
+    "$ROOT/app/AndroidManifest.xml.tpl" > "$WORK/AndroidManifest.xml"
+
+"$BT/aapt2" compile --dir "$ROOT/app/res" -o "$WORK/res.zip"
+"$BT/aapt2" link -o "$WORK/base.apk" -I "$PLAT" \
+    --manifest "$WORK/AndroidManifest.xml" -R "$WORK/res.zip" \
+    -A "$ROOT/app/assets" --java "$WORK/gen" \
+    --min-sdk-version 24 --target-sdk-version 34 \
+    --version-code "$VCODE" --version-name "$VNAME" --auto-add-overlay
+
+find "$ROOT/app/src" "$WORK/gen" -name '*.java' > "$WORK/sources.txt"
+if ! "$JAVA_HOME/bin/javac" -nowarn -encoding UTF-8 -source 8 -target 8 \
+        -bootclasspath "$PLAT" -d "$WORK/classes" @"$WORK/sources.txt" 2>"$WORK/javac.log"; then
+    grep -v 'bootstrap class path' "$WORK/javac.log" | head -40
+    echo "JAVAC FAILED"; exit 1
+fi
+
+find "$WORK/classes" -name '*.class' > "$WORK/classes.txt"
+"$JAVA_HOME/bin/java" -Xmx600m -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 \
+    --lib "$PLAT" --min-api 24 --release --output "$WORK/dex" @"$WORK/classes.txt"
+
+( cd "$WORK/dex" && zip -q -X "$WORK/base.apk" classes.dex )
+"$BT/zipalign" -f -p 4 "$WORK/base.apk" "$WORK/aligned.apk"
+KS=${AMAN_KS:-$HOME/.aman/aman-release.jks}
+KSPASS_FILE=${AMAN_KSPASS_FILE:-$HOME/.aman/kspass}
+APK="$OUT/aman-$FLAVOR-$VNAME.apk"
+"$BT/apksigner" sign --ks "$KS" --ks-pass "file:$KSPASS_FILE" \
+    --key-pass "file:$KSPASS_FILE" --v1-signing-enabled true --v2-signing-enabled true \
+    --out "$APK" "$WORK/aligned.apk"
+echo "built $APK"

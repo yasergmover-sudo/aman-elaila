@@ -1,0 +1,121 @@
+package com.aman.elaila;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+
+/**
+ * Foreground service on the child's phone: keeps a location fix and a heartbeat while the app
+ * is in the background. The notification is permanent on purpose - the child can always see
+ * that location sharing is running.
+ */
+public class ChildService extends Service implements LocationListener {
+    public static final String CH = "aman_tracking";
+    public static final int ID = 1101;
+    private LocationManager lm;
+    private Handler h;
+    private Prefs p;
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        p = new Prefs(this);
+        h = new Handler(Looper.getMainLooper());
+        channel();
+        startForegroundCompat();
+        lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        startUpdates();
+        h.postDelayed(tick, 30000);
+    }
+
+    private void channel() {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        NotificationChannel c = new NotificationChannel(CH, "مشاركة الموقع", NotificationManager.IMPORTANCE_LOW);
+        c.setDescription("بيوريك إن التطبيق بيبعت موقعك لماما.");
+        c.setShowBadge(false);
+        nm.createNotificationChannel(c);
+    }
+
+    private Notification build() {
+        Intent open = new Intent(this, MainActivity.class);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent pi = PendingIntent.getActivity(this, 0, open, flags);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, CH)
+                : new Notification.Builder(this);
+        b.setContentTitle("أمان العيلة")
+         .setContentText("مشاركة الموقع شغالة")
+         .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+         .setOngoing(true)
+         .setContentIntent(pi);
+        return b.build();
+    }
+
+    private void startForegroundCompat() {
+        Notification n = build();
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+        } else {
+            startForeground(ID, n);
+        }
+    }
+
+    private void startUpdates() {
+        try {
+            Location last = null;
+            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 20000, 10, this, Looper.getMainLooper());
+                last = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+            }
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 30000, 20, this, Looper.getMainLooper());
+                if (last == null) last = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+            }
+            if (last != null) save(last);
+        } catch (SecurityException e) {
+            p.put("loc_error", "no permission");
+        }
+    }
+
+    private void save(Location l) {
+        p.put("fix_lat", String.valueOf(l.getLatitude()));
+        p.put("fix_lon", String.valueOf(l.getLongitude()));
+        p.put("fix_acc", String.valueOf(l.hasAccuracy() ? l.getAccuracy() : -1f));
+        p.put("fix_ts", String.valueOf(l.getTime()));
+        p.put("fix_src", l.getProvider() == null ? "" : l.getProvider());
+    }
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            p.put("last_seen", String.valueOf(System.currentTimeMillis()));
+            if (h != null) h.postDelayed(this, 30000);
+        }
+    };
+
+    @Override public void onLocationChanged(Location l) { save(l); }
+    @Override public void onStatusChanged(String s, int i, Bundle b) { }
+    @Override public void onProviderEnabled(String s) { }
+    @Override public void onProviderDisabled(String s) { p.put("loc_provider_off", s); }
+
+    @Override public void onDestroy() {
+        try { if (lm != null) lm.removeUpdates(this); } catch (Throwable t) { }
+        if (h != null) h.removeCallbacks(tick);
+        super.onDestroy();
+    }
+}

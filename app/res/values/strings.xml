@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">أمان العيلة</string>
+  <string name="admin_label">أمان العيلة — حماية الجهاز</string>
+  <string name="admin_desc">بيمنع حذف التطبيق من غير إذن ولي الأمر.</string>
+</resources>

@@ -1,0 +1,11 @@
+/* App shell: the design screens run edge to edge inside a real phone. */
+html,body{margin:0;padding:0;height:100%;background:#080C0B;overflow:hidden;
+  overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+.phone{width:100vw;height:100vh;border-radius:0;box-shadow:none;border:0;padding:0;margin:0}
+.screen{height:100vh;border-radius:0}
+.statusbar{display:none}
+.screen{padding-top:calc(env(safe-area-inset-top,0px) + 10px)}
+.screen.hasnav .body{margin-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+.nav{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));height:calc(82px + env(safe-area-inset-bottom,0px))}
+.nav .item{cursor:pointer;-webkit-user-select:none;user-select:none}
+.body{-webkit-overflow-scrolling:touch}

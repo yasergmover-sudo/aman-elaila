@@ -1,0 +1,125 @@
+package com.aman.elaila;
+
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
+
+import org.json.JSONObject;
+
+/** The only surface the web UI has on the phone. Every method returns JSON. */
+public class Bridge {
+    private final MainActivity act;
+    private final Prefs p;
+    private final DeviceInfo dev;
+
+    public Bridge(MainActivity a) {
+        this.act = a;
+        this.p = new Prefs(a);
+        this.dev = new DeviceInfo(a);
+    }
+
+    private static String err(String m) {
+        try { return new JSONObject().put("ok", false).put("error", m).toString(); }
+        catch (Exception e) { return "{\"ok\":false}"; }
+    }
+
+    @JavascriptInterface
+    public String info() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("role", p.role());
+            o.put("name", p.name());
+            o.put("model", dev.model());
+            o.put("sdk", dev.sdk());
+            o.put("android", Build.VERSION.RELEASE);
+            o.put("battery", dev.batteryPct());
+            o.put("charging", dev.charging());
+            o.put("batterySaver", dev.batterySaverOn());
+            o.put("pkg", act.getPackageName());
+            o.put("version", act.versionName());
+            return o.toString();
+        } catch (Exception e) { return err(e.toString()); }
+    }
+
+    @JavascriptInterface
+    public String perm(String which) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("granted", act.permGranted(which));
+            return o.toString();
+        } catch (Exception e) { return err(e.toString()); }
+    }
+
+    @JavascriptInterface
+    public void request(String which) { act.requestPerm(which); }
+
+    @JavascriptInterface
+    public void openSetting(String which) { act.openSystemSetting(which); }
+
+    @JavascriptInterface
+    public String switches() {
+        try {
+            JSONObject o = new JSONObject();
+            String[] keys = {"location","zones","limit","bedtime","appblock","notif","gallery",
+                             "camera","screen","alerts","weekly","parent2","consent"};
+            for (String k : keys) o.put(k, p.sw(k, true));
+            o.put("ok", true);
+            return o.toString();
+        } catch (Exception e) { return err(e.toString()); }
+    }
+
+    @JavascriptInterface
+    public void setSwitch(String key, boolean v) { p.setSw(key, v); }
+
+    @JavascriptInterface
+    public void setRole(String role) { p.setRole(role); }
+
+    @JavascriptInterface
+    public void setName(String n) { p.setName(n); }
+
+    @JavascriptInterface
+    public String lastFix() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("lat", p.get("fix_lat", ""));
+            o.put("lon", p.get("fix_lon", ""));
+            o.put("acc", p.get("fix_acc", ""));
+            o.put("ts", p.get("fix_ts", ""));
+            o.put("seen", p.get("last_seen", ""));
+            return o.toString();
+        } catch (Exception e) { return err(e.toString()); }
+    }
+
+    @JavascriptInterface
+    public void startTracking() { act.startChildService(); }
+
+    @JavascriptInterface
+    public void stopTracking() { act.stopChildService(); }
+
+    @JavascriptInterface
+    public String log() {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("raw", p.get("consent_log", "[]"));
+            return o.toString();
+        } catch (Exception e) { return err(e.toString()); }
+    }
+
+    @JavascriptInterface
+    public void addLog(String what) {
+        String cur = p.get("consent_log", "");
+        String line = "{\"t\":" + System.currentTimeMillis() + ",\"what\":\"" +
+                what.replace("\"", "") + "\"}";
+        p.put("consent_log", cur.isEmpty() ? "[" + line + "]" : cur.substring(0, cur.length() - 1) + "," + line + "]");
+    }
+
+    @JavascriptInterface
+    public void go(String page) { act.loadPage(page); }
+}
