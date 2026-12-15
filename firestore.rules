@@ -1,0 +1,62 @@
+rules_version = '2';
+// Aman Elaila data model. Every phone signs in anonymously, then joins a family
+// with a code the parent generates. Nothing is readable across families.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function inFamily(fam) {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/families/$(fam)/members/$(request.auth.uid));
+    }
+    function isParent(fam) {
+      return inFamily(fam) &&
+        get(/databases/$(database)/documents/families/$(fam)/members/$(request.auth.uid)).data.role == 'parent';
+    }
+
+    match /families/{fam} {
+      // a parent creates the family; the code is what a second phone types in
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
+      allow read:   if inFamily(fam);
+      allow update: if isParent(fam);
+
+      match /members/{uid} {
+        allow read:   if inFamily(fam);
+        allow create: if signedIn() && (isParent(fam) || uid == request.auth.uid);
+        allow update, delete: if isParent(fam) || uid == request.auth.uid;
+      }
+
+      // one doc per child phone: last fix, battery, online, tracking state
+      match /devices/{deviceId} {
+        allow read:  if inFamily(fam);
+        allow write: if inFamily(fam);
+      }
+
+      match /messages/{msgId} {
+        allow read:  if inFamily(fam);
+        allow create: if inFamily(fam) && request.resource.data.sender == request.auth.uid;
+        allow update, delete: if false;
+      }
+
+      match /alerts/{alertId} {
+        allow read:  if inFamily(fam);
+        allow create: if inFamily(fam);
+        allow update: if isParent(fam);
+        allow delete: if isParent(fam);
+      }
+
+      // the switches the parent sets per child; the child app reads them and obeys
+      match /settings/{childId} {
+        allow read:  if inFamily(fam);
+        allow write: if isParent(fam);
+      }
+
+      // the child's own consent record, which the child can read
+      match /consent/{childId} {
+        allow read:   if inFamily(fam);
+        allow create: if inFamily(fam);
+        allow update, delete: if isParent(fam);
+      }
+    }
+  }
+}
