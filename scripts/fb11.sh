@@ -1,6 +1,6 @@
 #!/bin/bash
 P=aman-elaila
-RAW=https://raw.githubusercontent.com/yasergmover-sudo/aman-elaila/MAINSHA
+RAW=https://raw.githubusercontent.com/yasergmover-sudo/aman-elaila/8ad8356
 KEY=AIzaSyCLlnM6KfNa6c418v_40CaW2lA_xVwNtYM
 B="https://firestore.googleapis.com/v1/projects/$P/databases/(default)/documents"
 echo "== deploy =="
