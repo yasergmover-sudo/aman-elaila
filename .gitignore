@@ -1,6 +1,4 @@
 build/
-dist/shots/
+dist/*.idsig
+*.keystore
 *.jks
-*.idsig
-.idea/
-.DS_Store
