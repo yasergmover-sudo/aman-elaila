@@ -10,7 +10,7 @@ FLAVOR=${1:-parent}
 VNAME=${VNAME:-0.1.0}
 VCODE=${VCODE:-1}
 PKG=com.aman.elaila.$FLAVOR
-if [ "$FLAVOR" = "child" ]; then LABEL="أمان العيلة — الطفل"; else LABEL="أمان العيلة — ولي الأمر"; fi
+if [ "$FLAVOR" = "child" ]; then LABEL="طيب"; else LABEL="طمنّي"; fi
 WORK=$ROOT/build/$FLAVOR
 OUT=$ROOT/dist
 mkdir -p "$OUT"

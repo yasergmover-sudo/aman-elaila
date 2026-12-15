@@ -311,7 +311,7 @@ public final class Updater {
             PendingIntent pi = PendingIntent.getActivity(c, 0, open, flags);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(c, CH) : new Notification.Builder(c);
-            b.setContentTitle("نسخة جديدة من أمان العيلة")
+            b.setContentTitle("نسخة جديدة من " + ("child".equals(flavor(c)) ? "طيب" : "طمنّي"))
              .setContentText("الإصدار " + version + " جاهز. اضغط للتحديث.")
              .setSmallIcon(android.R.drawable.stat_sys_download_done)
              .setAutoCancel(true)

@@ -59,7 +59,7 @@ public class ChildService extends Service implements LocationListener {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CH)
                 : new Notification.Builder(this);
-        b.setContentTitle("أمان العيلة")
+        b.setContentTitle("طيب")
          .setContentText("مشاركة الموقع شغالة")
          .setSmallIcon(android.R.drawable.ic_menu_mylocation)
          .setOngoing(true)
