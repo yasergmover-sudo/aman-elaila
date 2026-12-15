@@ -212,17 +212,16 @@ adb shell dpm set-device-owner com.aman.elaila.child/.AdminReceiver
 
 ## المشروع
 
-```
-app/            كود التطبيق المشترك (Java) + الشاشات (HTML/CSS)
-  src/          Net.java, Store.java, Bridge.java, ChildService.java ...
-  assets/www/   الشاشات المعتمدة
-  res/          الأيقونات والألوان
-build.sh        بناء من غير Gradle: aapt2 → javac → d8 → zipalign → apksigner
-dist/           ملفات APK المبنية
-docs/           الصور وشرح التركيب
-firestore.rules قواعد الأمان
-scripts/        سكربتات التجهيز والتحقق
-```
+| المسار | إيه فيه |
+|---|---|
+| `app/src/` | كود التطبيق (Java): `Net.java` الاتصال، `Store.java` بيانات العيلة، `Bridge.java` جسر الشاشات، `ChildService.java` خدمة التتبع |
+| `app/assets/www/` | الشاشات المعتمدة (HTML/CSS) |
+| `app/res/` | الأيقونات والألوان |
+| `build.sh` | بناء من غير Gradle: aapt2 → javac → d8 → zipalign → apksigner |
+| `dist/` | ملفات APK المبنية |
+| `docs/` | الصور وشرح التركيب |
+| `firestore.rules` | قواعد الأمان |
+| `scripts/` | سكربتات التجهيز والتحقق |
 
 **بناء من المصدر:**
 
