@@ -1,12 +1,13 @@
 #!/bin/bash
 P=aman-elaila
-RAW=https://raw.githubusercontent.com/yasergmover-sudo/aman-elaila/main
+RAW=https://raw.githubusercontent.com/yasergmover-sudo/aman-elaila/ced0e12
 KEY=AIzaSyCLlnM6KfNa6c418v_40CaW2lA_xVwNtYM
 B="https://firestore.googleapis.com/v1/projects/$P/databases/(default)/documents"
 echo "== deploy rules =="
 mkdir -p /tmp/fb && cd /tmp/fb
 curl -sL $RAW/firestore.rules -o firestore.rules
 printf '{"firestore":{"rules":"firestore.rules"}}' > firebase.json
+grep -n "data.owner" firestore.rules
 firebase deploy --only firestore:rules --project $P --non-interactive 2>&1 | tail -2
 sleep 10
 S1=$(curl -s "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$KEY" -H 'Content-Type: application/json' -d '{"returnSecureToken":true}')
