@@ -106,6 +106,12 @@
     var d = {};
     try { d = JSON.parse(json); } catch (e) { }
     if (ev === 'net:pushSwitches') { window.__amanPush(json); return; }
+    if (ev === 'net:remoteLock') {
+      var d0 = {}; try { d0 = JSON.parse(json); } catch (e) { }
+      var s0 = document.getElementById('push-status');
+      if (s0) s0.textContent = d0.ok ? 'اتبعت. الموبايل هيتقفل أول ما يوصل.' : 'مفيش موبايل طفل منضم لحد الآن.';
+      return;
+    }
     if (ev && ev.indexOf('net:update:') === 0) {
       window.__amanUpdate(ev.substring('net:update:'.length), json);
       return;
@@ -272,6 +278,15 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    var lock = t.closest('[data-remote-lock]');
+    if (lock && bridge() && bridge().remoteLock) {
+      e.preventDefault();
+      var st0 = document.getElementById('push-status');
+      if (st0) st0.textContent = 'بيبعت أمر القفل...';
+      bridge().remoteLock();
+      return;
+    }
+
     var push = t.closest('[data-push-settings]');
     if (push && bridge() && bridge().settingsPush) {
       e.preventDefault();

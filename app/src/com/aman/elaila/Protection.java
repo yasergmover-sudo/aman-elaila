@@ -64,6 +64,38 @@ public final class Protection {
         } catch (Throwable t) { }
     }
 
+    /** Remote lock, only when the parent asked for it after the last one we honoured. */
+    static void applyRemoteLock(Context c, Prefs p) {
+        try {
+            long want = 0;
+            try { want = Long.parseLong(p.get("lock_at", "0")); } catch (Exception e) { }
+            long done = 0;
+            try { done = Long.parseLong(p.get("lock_done", "0")); } catch (Exception e) { }
+            if (want <= done || want == 0) return;
+            DevicePolicyManager dpm = (DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE);
+            if (dpm != null && isAdmin(c)) {
+                dpm.lockNow();
+                p.put("lock_done", String.valueOf(want));
+            }
+        } catch (Throwable t) { }
+    }
+
+    /** Sets the wallpaper the parent sent, once per image. */
+    static void applyWallpaper(Context c, Prefs p) {
+        try {
+            String b64 = p.get("wallpaper_b64", "");
+            if (b64.isEmpty()) return;
+            String hash = String.valueOf(b64.hashCode());
+            if (hash.equals(p.get("wallpaper_hash", ""))) return;
+            byte[] bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            if (bmp == null) return;
+            android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(c);
+            wm.setBitmap(bmp);
+            p.put("wallpaper_hash", hash);
+        } catch (Throwable t) { }
+    }
+
     /** What the child is told, in plain words, about how this app is protected. */
     static JSONObject state(Context c) {
         JSONObject o = new JSONObject();

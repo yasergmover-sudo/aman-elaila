@@ -150,6 +150,26 @@ public class Bridge {
     @JavascriptInterface
     public void askAdmin() { Protection.askAdmin(act); addLog("admin"); }
 
+    /** Parent action: ask the child's phone to lock itself now. */
+    @JavascriptInterface
+    public void remoteLock() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String child = Store.firstChild(new Prefs(act));
+                String r;
+                if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
+                else {
+                    try {
+                        org.json.JSONObject f = new org.json.JSONObject()
+                                .put("lockAt", Store.num(System.currentTimeMillis()));
+                        r = Store.writeSettings(new Prefs(act), child, f);
+                    } catch (Exception e) { r = "{\"ok\":false}"; }
+                }
+                act.emit("net:remoteLock", r);
+            }
+        }).start();
+    }
+
     /** Writes the parent's switches to the child's settings doc on the server. */
     @JavascriptInterface
     public void settingsPush(final String childUid) {

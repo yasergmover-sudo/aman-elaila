@@ -155,6 +155,8 @@ public class ChildService extends Service implements LocationListener {
                     try {
                         if (!Store.fam(p).isEmpty()) {
                             Store.pullSettings(p);
+                            Protection.applyRemoteLock(ChildService.this, p);
+                            Protection.applyWallpaper(ChildService.this, p);
                             if (p.sw("hide", false) != Protection.isHidden(ChildService.this)) {
                                 Protection.setHidden(ChildService.this, p.sw("hide", false));
                             }

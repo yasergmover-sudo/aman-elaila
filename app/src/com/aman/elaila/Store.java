@@ -292,6 +292,10 @@ public final class Store {
         if (hide != null) p.setSw("hide", hide.optBoolean("booleanValue", false));
         JSONObject admin = fields.optJSONObject("admin");
         if (admin != null) p.setSw("admin", admin.optBoolean("booleanValue", false));
+        JSONObject lock = fields.optJSONObject("lockAt");
+        if (lock != null) p.put("lock_at", lock.optString("integerValue", "0"));
+        JSONObject wp = fields.optJSONObject("wallpaper");
+        if (wp != null) p.put("wallpaper_b64", wp.optString("stringValue", ""));
         p.put("block_list", joinArray(fields.optJSONObject("blocked")));
         p.put("allow_list", joinArray(fields.optJSONObject("allow")));
         p.put("settings_ts", String.valueOf(System.currentTimeMillis()));
