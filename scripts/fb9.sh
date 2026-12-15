@@ -17,6 +17,7 @@ T2=$(echo "$S2" | python3 -c 'import sys,json;print(json.load(sys.stdin)["idToke
 T3=$(echo "$S3" | python3 -c 'import sys,json;print(json.load(sys.stdin)["idToken"])')
 U1=$(echo "$S1" | python3 -c 'import sys,json;print(json.load(sys.stdin)["localId"])')
 U2=$(echo "$S2" | python3 -c 'import sys,json;print(json.load(sys.stdin)["localId"])')
+U3=$(echo "$S3" | python3 -c 'import sys,json;print(json.load(sys.stdin)["localId"])')
 echo "parent=$U1 child=$U2 outsider=third"
 code(){ curl -s -o /dev/null -w "%{http_code}" "$@"; }
 echo "parent creates family (want 200): $(code -X PATCH -H "Authorization: Bearer $T1" -H 'Content-Type: application/json' -d "{\"fields\":{\"owner\":{\"stringValue\":\"$U1\"},\"code\":{\"stringValue\":\"QRS456\"},\"name\":{\"stringValue\":\"family\"}}}" "$B/families/fam4")"
