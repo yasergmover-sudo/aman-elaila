@@ -32,8 +32,10 @@ public final class Zones {
                 boolean in = out[0] <= r;
                 boolean before = was.optBoolean(name, in);
                 now.put(name, in);
-                if (in && !before) Store.sendAlert(p, "zone", "وصل " + name);
-                else if (!in && before) Store.sendAlert(p, "zone", "خرج من " + name);
+                String at = new java.text.SimpleDateFormat("h:mm a", new java.util.Locale("ar", "EG"))
+                        .format(new java.util.Date());
+                if (in && !before) Store.sendAlert(p, "zone", "وصلت: " + name + " — " + at);
+                else if (!in && before) Store.sendAlert(p, "zone", "خرجت من: " + name + " — " + at);
             }
             p.put("zones_in", now.toString());
         } catch (Throwable t) { }
