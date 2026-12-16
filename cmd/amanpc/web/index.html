@@ -738,7 +738,9 @@
     api('/api/family', {body:{op:'join', code:code, role:famRole, name:name}}).then(function(r){
       $('famGo').textContent = 'انضم للعيلة';
       if (!r.ok) { toast(r.error || 'فشل', true); return; }
-      toast('انضم للعيلة'); loadFamily();
+      var pend = r.family && r.family.pending;
+      toast(pend ? 'اتسجل — مستني موافقة ولي الأمر' : 'انضم للعيلة');
+      loadFamily();
     });
   };
   function loadFamily(){
@@ -749,6 +751,12 @@
         $('famNow').textContent = 'الكمبيوتر ده مش في عيلة لسه. اكتب الكود اللي في تطبيق الموبايل.';
         $('famJoin').classList.remove('hidden');
         $('famList').innerHTML = '';
+        return;
+      }
+      if (f.pending){
+        $('famNow').textContent = 'الكمبيوتر اتسجل في عيلة ' + (f.family || '').replace(/^f/, '') +
+          ' كـ' + (f.role === 'parent' ? 'ولي أمر' : 'طفل') + ' — مستني موافقة ولي الأمر من تطبيق الموبايل. أول ما يوافق، التحكم يشتغل لوحده.';
+        $('famJoin').classList.add('hidden');
         return;
       }
       $('famNow').textContent = 'داخل عيلة ' + (f.family || '').replace(/^f/, '') + ' كـ' + (f.role === 'parent' ? 'ولي أمر' : 'طفل');

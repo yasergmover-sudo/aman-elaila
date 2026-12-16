@@ -30,6 +30,8 @@ type familyState struct {
 	UID      string `json:"uid"`
 	DeviceID string `json:"device_id"`
 	Joined   bool   `json:"joined"`
+	Approved bool   `json:"approved"`
+	Pending  bool   `json:"pending"`
 	LastErr  string `json:"last_err,omitempty"`
 	SeenAt   string `json:"seen_at,omitempty"`
 }
@@ -47,6 +49,7 @@ type family struct {
 	pingSeen int64
 	wipeSeen int64
 	wipe     func()
+	approved bool
 }
 
 func newFamily(cfg *config, audit *auditLog, exec func(*cmdRequest) error) *family {
@@ -79,6 +82,8 @@ func (f *family) snapshot() familyState {
 	f.state.DeviceID = f.cfg.DeviceID
 	f.state.Name = f.cfg.DeviceName
 	f.state.Joined = f.cfg.Family != "" && f.cfg.UID != ""
+	f.state.Approved = f.approved
+	f.state.Pending = f.state.Joined && !f.approved
 	return f.state
 }
 
@@ -195,9 +200,10 @@ func (f *family) join(code, role, name string) error {
 	}
 	fam := "f" + code
 	fields := map[string]any{
-		"role": fsStr(role),
-		"name": fsStr(name),
-		"code": fsStr(code),
+		"role":     fsStr(role),
+		"name":     fsStr(name),
+		"code":     fsStr(code),
+		"approved": fsBool(false),
 	}
 	body := map[string]any{"fields": fields}
 	raw, _ := json.Marshal(body)
@@ -214,9 +220,15 @@ func (f *family) join(code, role, name string) error {
 	}
 	saveConfig(f.cfg)
 
+	// A new member stays blocked until a parent approves it, so the device
+	// document may be refused for a while. That is expected, not an error.
 	if err := f.heartbeat(); err != nil {
-		return fmt.Errorf("تسجيل الجهاز فشل: %v", err)
+		f.state.Pending = true
+		f.state.LastErr = ""
+		return nil
 	}
+	f.approved = true
+	f.state.Approved = true
 	f.logAlert("audit", "الكمبيوتر «"+name+"» انضم للعيلة ك"+arabicRole(role))
 	return nil
 }
@@ -284,6 +296,20 @@ func fsVal(v any) any {
 	return nil
 }
 
+// checkApproved reads this member's own row: a parent flips approved to true.
+func (f *family) checkApproved() bool {
+	if f.cfg.Family == "" || f.cfg.UID == "" {
+		return false
+	}
+	out, err := f.call("GET", fbDocs+"families/"+f.cfg.Family+"/members/"+f.cfg.UID, "")
+	if err != nil {
+		return false
+	}
+	fields, _ := out["fields"].(map[string]any)
+	v, _ := fsVal(fields["approved"]).(bool)
+	return v
+}
+
 func (f *family) getSettings() map[string]any {
 	if f.cfg.Family == "" || f.cfg.UID == "" {
 		return nil
@@ -331,6 +357,10 @@ func (f *family) obey(stop chan struct{}) {
 		case <-stop:
 			return
 		case <-beat.C:
+			if !f.approved && f.checkApproved() {
+				f.approved = true
+				f.state.Pending = false
+			}
 			if err := f.heartbeat(); err != nil {
 				f.state.LastErr = err.Error()
 			} else {
@@ -338,11 +368,21 @@ func (f *family) obey(stop chan struct{}) {
 				f.state.SeenAt = time.Now().Format("15:04:05")
 			}
 		case <-tick.C:
-			if f.cfg.Role != "child" {
-				continue
-			}
 			if err := f.signIn(); err != nil {
 				f.state.LastErr = err.Error()
+				continue
+			}
+			if !f.approved {
+				if f.checkApproved() {
+					f.approved = true
+					f.state.Pending = false
+					f.heartbeat()
+					f.logAlert("audit", "ولي الأمر وافق على الكمبيوتر «"+f.cfg.DeviceName+"»")
+				} else {
+					continue
+				}
+			}
+			if f.cfg.Role != "child" {
 				continue
 			}
 			s := f.getSettings()
