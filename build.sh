@@ -6,11 +6,11 @@ export JAVA_HOME=${JAVA_HOME:-$HOME/jdk17}
 SDK=${ANDROID_HOME:-$HOME/android-sdk}
 BT=$SDK/build-tools/34.0.0
 PLAT=$SDK/platforms/android-34/android.jar
-FLAVOR=${1:-parent}
+FLAVOR=${1:-unified}
 VNAME=${VNAME:-0.1.0}
 VCODE=${VCODE:-1}
-PKG=com.aman.elaila.$FLAVOR
-if [ "$FLAVOR" = "child" ]; then LABEL="أمان"; else LABEL="طمنّي"; fi
+if [ "$FLAVOR" = "unified" ]; then PKG="com.aman.elaila"; else PKG="com.aman.elaila.$FLAVOR"; fi
+if [ "$FLAVOR" = "child" ]; then LABEL="أمان"; elif [ "$FLAVOR" = "unified" ]; then LABEL="أمان"; else LABEL="طمنّي"; fi
 WORK=$ROOT/build/$FLAVOR
 OUT=$ROOT/dist
 mkdir -p "$OUT"

@@ -181,6 +181,7 @@
       if (document.getElementById('gal-grid')) b.net('gallery', '{}');
       if (document.getElementById('alerts-live')) b.net('alerts', '{}');
       if (document.getElementById('comms-live')) b.net('comms', '{}');
+      if (document.getElementById('devices-live')) b.net('devices', '{}');
       if (document.getElementById('zone-list')) paintZones();
       if (document.getElementById('trail-live') || document.getElementById('week-live')) b.net('history', '{}');
       if (document.getElementById('usage-apps')) b.net('usageChild', '{}');
@@ -343,6 +344,36 @@
           '<div style="font-size:10px;color:var(--ink3)">' + esc(t2) + '</div></div>';
       }
       cb2.innerHTML = out;
+      return;
+    }
+    if (ev === 'net:devices') {
+      var db = document.getElementById('devices-live');
+      if (!db) return;
+      var docs = (d && d.documents) || [];
+      if (!docs.length) { db.innerHTML = 'مفيش أجهزة مسجلة لسه.'; return; }
+      var dh = '';
+      for (var i5 = 0; i5 < docs.length; i5++) {
+        var f5 = docs[i5].fields || {};
+        var did = (docs[i5].name || '').split('/').pop();
+        var nm = (f5.deviceName && f5.deviceName.stringValue) || (f5.model && f5.model.stringValue) || 'جهاز';
+        var kind = (f5.kind && f5.kind.stringValue) || 'phone';
+        var role = (f5.role && f5.role.stringValue) || 'child';
+        var ts = Number((f5.ts && f5.ts.integerValue) || 0);
+        var seen = '';
+        try { seen = ts ? new Date(ts).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '—'; } catch (e7) { }
+        dh += '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)">' +
+          '<div class="grow"><div style="font-size:12.5px;font-weight:700;color:var(--ink)">' + esc(nm) + '</div>' +
+          '<div style="font-size:10.5px;color:var(--ink3)">' + esc(kind === 'phone' ? 'موبايل' : (kind === 'tablet' ? 'تابلت' : 'كمبيوتر')) +
+          ' · آخر ظهور ' + esc(seen) + '</div></div>' +
+          '<div class="chip ' + (role === 'parent' ? 'teal' : '') + '" data-devrole="' + esc(did) + '" data-role-now="' + esc(role) + '" style="height:26px;padding:0 10px;font-size:10.5px;cursor:pointer">' +
+          (role === 'parent' ? 'ولي أمر' : 'طفل') + '</div></div>';
+      }
+      db.innerHTML = dh;
+      return;
+    }
+    if (ev === 'net:setDeviceRole') {
+      var db2 = document.getElementById('devices-live');
+      if (db2) bridge().net('devices', '{}');
       return;
     }
     if (ev === 'net:alerts') {
@@ -633,6 +664,15 @@
       var chips = document.querySelectorAll('[data-msg-secs]');
       for (var ci2 = 0; ci2 < chips.length; ci2++) chips[ci2].className = 'chip';
       secs.className = 'chip teal';
+      return;
+    }
+
+    var dr = t.closest('[data-devrole]');
+    if (dr && bridge() && bridge().setDeviceRole) {
+      e.preventDefault();
+      var now = dr.getAttribute('data-role-now');
+      bridge().setDeviceRole(dr.getAttribute('data-devrole'), now === 'parent' ? 'child' : 'parent');
+      dr.textContent = '...';
       return;
     }
 

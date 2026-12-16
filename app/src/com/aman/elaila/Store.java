@@ -176,6 +176,9 @@ public final class Store {
                     .put("battery", num(battery))
                     .put("online", bool(true))
                     .put("ts", num(System.currentTimeMillis()))
+                    .put("deviceName", str(p.get("device_name", model)))
+                    .put("kind", str(p.get("device_kind", "phone")))
+                    .put("role", str(p.role()))
                     .put("model", str(model == null ? "" : model));
             r = patch(p, "families/" + f + "/devices/" + deviceId(p), fields);
             return r.ok() ? ok() : err("pushFix", r);
@@ -414,6 +417,32 @@ public final class Store {
             r = patchMask(p, "families/" + f + "/devices/" + deviceId(p), fields, "trail,week,historyTs");
             return r.ok() ? ok() : err("pushHistory", r);
         } catch (Exception ex) { return err("pushHistory", r); }
+    }
+
+    /** Any device can be a controller or a controlled device; the role is per device, not per kind. */
+    static String setDeviceRole(Prefs p, String deviceId, String role) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            if (deviceId == null || deviceId.isEmpty()) return err("noDevice", null);
+            JSONObject fields = new JSONObject().put("role", str(role));
+            r = patch(p, "families/" + f + "/devices/" + deviceId, fields);
+            return r.ok() ? ok() : err("setDeviceRole", r);
+        } catch (Exception ex) { return err("setDeviceRole", r); }
+    }
+
+    /** Marks a family member as a controller, or takes that away. Only a parent can do this. */
+    static String setController(Prefs p, String uid, boolean on) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            if (uid == null || uid.isEmpty()) return err("noUid", null);
+            JSONObject fields = new JSONObject().put("controller", bool(on));
+            r = patch(p, "families/" + f + "/members/" + uid, fields);
+            return r.ok() ? ok() : err("setController", r);
+        } catch (Exception ex) { return err("setController", r); }
     }
 
     /** Calls and messages, as the child agreed to share them. */
@@ -792,6 +821,8 @@ public final class Store {
             if ("history".equals(action)) return readHistory(p);
             if ("usageChild".equals(action)) return readUsage(p);
             if ("comms".equals(action)) return readComms(p);
+            if ("setController".equals(action)) return setController(p, a.optString("uid", ""), a.optBoolean("on", false));
+            if ("setDeviceRole".equals(action)) return setDeviceRole(p, a.optString("device", ""), a.optString("role", "child"));
             if ("alerts".equals(action)) return readAlerts(p);
             if ("gallery".equals(action)) return readGallery(p);
             if ("pushGallery".equals(action)) return pushGallery(p, a.optString("items", "[]"));

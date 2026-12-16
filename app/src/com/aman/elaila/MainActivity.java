@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(this), "Aman");
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(web);
+        try { if (p.get("device_kind", "").isEmpty()) p.put("device_kind", new DeviceInfo(this).kind()); } catch (Throwable t) { }
         loadPage(null);
         Updater.schedule(this);
     }

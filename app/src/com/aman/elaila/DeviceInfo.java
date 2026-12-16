@@ -36,6 +36,15 @@ public class DeviceInfo {
         return pm != null && pm.isPowerSaveMode();
     }
 
+    /** phone, tablet or computer - the role is separate and chosen by the family. */
+    public String kind() {
+        try {
+            String m = model() == null ? "" : model().toLowerCase();
+            if (m.contains("tablet") || m.contains("tab")) return "tablet";
+            return "phone";
+        } catch (Throwable t) { return "phone"; }
+    }
+
     public String model() { return Build.MANUFACTURER + " " + Build.MODEL; }
     public int sdk() { return Build.VERSION.SDK_INT; }
 

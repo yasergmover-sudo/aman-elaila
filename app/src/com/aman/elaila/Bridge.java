@@ -21,6 +21,15 @@ public class Bridge {
         this.dev = new DeviceInfo(a);
     }
 
+    /** Every control action is written to the family log with who did it. */
+    private void audit(final String what) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try { Store.sendAlert(new Prefs(act), "audit", p.name() + ": " + what); } catch (Throwable t) { }
+            }
+        }).start();
+    }
+
     private static String err(String m) {
         try { return new JSONObject().put("ok", false).put("error", m).toString(); }
         catch (Exception e) { return "{\"ok\":false}"; }
@@ -223,6 +232,30 @@ public class Bridge {
         }).start();
     }
 
+    /** Parent action: say whether a device is a controller or a controlled device. */
+    @JavascriptInterface
+    public void setDeviceRole(final String deviceId, final String role) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String r = Store.setDeviceRole(new Prefs(act), deviceId, role);
+                audit("غيّر دور جهاز إلى " + role);
+                act.emit("net:setDeviceRole", r);
+            }
+        }).start();
+    }
+
+    /** Parent action: make another family member a controller, or remove that. */
+    @JavascriptInterface
+    public void setController(final String uid, final boolean on) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String r = Store.setController(new Prefs(act), uid == null ? "" : uid, on);
+                audit(on ? "أضاف متحكم" : "شال متحكم");
+                act.emit("net:setController", r);
+            }
+        }).start();
+    }
+
     /** Parent action: how long the child's phone keeps records (7 or 30 days). */
     @JavascriptInterface
     public void setRetention(final int days) {
@@ -247,6 +280,7 @@ public class Bridge {
     /** Parent action: delete every record the child's phone kept. */
     @JavascriptInterface
     public void wipeRecords() {
+        audit("مسح السجلات");
         new Thread(new Runnable() {
             @Override public void run() {
                 String child = Store.firstChild(new Prefs(act));
@@ -353,6 +387,7 @@ public class Bridge {
     /** Parent action: a ping the child's phone answers with a sound and a fresh location. */
     @JavascriptInterface
     public void ping() {
+        audit("اطمن عليه");
         new Thread(new Runnable() {
             @Override public void run() {
                 String child = Store.firstChild(new Prefs(act));
@@ -482,6 +517,7 @@ public class Bridge {
     /** Parent action: ask the child's phone to lock itself now. */
     @JavascriptInterface
     public void remoteLock() {
+        audit("قفل الموبايل");
         new Thread(new Runnable() {
             @Override public void run() {
                 String child = Store.firstChild(new Prefs(act));
