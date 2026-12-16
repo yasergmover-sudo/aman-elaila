@@ -3,4 +3,5 @@
   <string name="app_name">طمنّي</string>
   <string name="admin_label">طيب — حماية الجهاز</string>
   <string name="admin_desc">بيمنع حذف التطبيق من غير إذن ولي الأمر.</string>
+  <string name="a11y_desc">بيستخدمه الشخص المسؤول عشان يرجع للشاشة الرئيسية أو يقفل الشاشة أو يفتح تطبيق. مش بيقرا اللي على الشاشة.</string>
 </resources>

@@ -223,6 +223,50 @@ public class Bridge {
         }).start();
     }
 
+    /** Parent action: a message that appears over whatever the child is doing, for a set time. */
+    @JavascriptInterface
+    public void sendScreenMessage(final String text, final int secs) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String child = Store.firstChild(new Prefs(act));
+                String r;
+                if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
+                else {
+                    try {
+                        org.json.JSONObject f = new org.json.JSONObject()
+                                .put("msgText", Store.str(text == null ? "" : text))
+                                .put("msgSecs", Store.num(secs <= 0 ? 30 : secs))
+                                .put("msgAt", Store.num(System.currentTimeMillis()));
+                        r = Store.writeSettings(new Prefs(act), child, f);
+                    } catch (Exception e) { r = "{\"ok\":false}"; }
+                }
+                act.emit("net:screenMsg", r);
+            }
+        }).start();
+    }
+
+    /** Parent action: the remote control — open an app, go home, or lock the screen. */
+    @JavascriptInterface
+    public void remoteCmd(final String type, final String arg) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String child = Store.firstChild(new Prefs(act));
+                String r;
+                if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
+                else {
+                    try {
+                        org.json.JSONObject f = new org.json.JSONObject()
+                                .put("cmdType", Store.str(type == null ? "" : type))
+                                .put("cmdArg", Store.str(arg == null ? "" : arg))
+                                .put("cmdAt", Store.num(System.currentTimeMillis()));
+                        r = Store.writeSettings(new Prefs(act), child, f);
+                    } catch (Exception e) { r = "{\"ok\":false}"; }
+                }
+                act.emit("net:remoteCmd", r);
+            }
+        }).start();
+    }
+
     /** Parent action: a name of their own for the child's app (inside the app and in its notification). */
     @JavascriptInterface
     public void setSkinName(final String name) {

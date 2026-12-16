@@ -115,5 +115,27 @@
   </div>
 </div>
 
-  <div class="scrollfade" style="bottom:0;height:90px"></div>
+    <div class="card tight" style="padding:12px 15px">
+    <div class="sec-title" style="margin:0 0 8px;font-size:11.5px">ريموت</div>
+    <input id="msg-text" placeholder="رسالة تظهر على شاشة الطفل" style="width:100%;height:40px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);padding:0 12px;color:var(--ink);font-family:inherit;font-size:12.5px">
+    <div style="display:flex;gap:7px;margin-top:8px;align-items:center">
+      <span class="chip" data-msg-secs="10" style="height:28px;padding:0 10px;font-size:11px;cursor:pointer">١٠ ث</span>
+      <span class="chip teal" data-msg-secs="30" style="height:28px;padding:0 10px;font-size:11px;cursor:pointer">٣٠ ث</span>
+      <span class="chip" data-msg-secs="60" style="height:28px;padding:0 10px;font-size:11px;cursor:pointer">دقيقة</span>
+      <div class="grow"></div>
+      <div class="btn ghost sm" data-screen-msg style="height:30px;padding:0 12px;font-size:11.5px">ابعت على شاشته</div>
+    </div>
+    <div style="height:1px;background:var(--line);margin:11px 0"></div>
+    <div style="display:flex;gap:7px">
+      <input id="cmd-app" placeholder="اسم تطبيق (يوتيوب…)" style="flex:1;height:38px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);padding:0 12px;color:var(--ink);font-family:inherit;font-size:12px">
+      <div class="btn ghost sm" data-cmd="open" style="height:38px;padding:0 11px;font-size:11.5px">افتح</div>
+    </div>
+    <div style="display:flex;gap:7px;margin-top:8px">
+      <div class="btn ghost sm" data-cmd="home" style="flex:1;height:34px;font-size:11.5px">الرئيسية</div>
+      <div class="btn ghost sm" data-cmd="lock" style="flex:1;height:34px;font-size:11.5px">اقفل الشاشة</div>
+      <div class="btn ghost sm" data-cmd="close" style="flex:1;height:34px;font-size:11.5px">اقفل التطبيق</div>
+    </div>
+    <div id="remote-note" style="font-size:10.5px;color:var(--ink3);margin-top:8px;line-height:1.6">التحكم ده محتاج صلاحية «مساعدة التحكم» مفعّلة على موبايل الطفل مرة واحدة.</div>
+  </div>
+<div class="scrollfade" style="bottom:0;height:90px"></div>
 </div><div style="position:absolute;left:0;right:0;bottom:78px;height:46px;pointer-events:none;background:linear-gradient(180deg,rgba(8,12,11,0),rgba(8,12,11,.92) 80%)"></div><div class="nav"><div class="item" data-nav="map"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg><div class="lbl">الخريطة</div></div><div class="item" data-nav="chat"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.6a8 8 0 0 1-11.4 7.2L4 20.4l1.7-4.8A8 8 0 1 1 20.5 11.6Z"/></svg><div class="lbl">المحادثات</div></div><div class="item" data-nav="bell"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 6.6-2.6 7-2.6 8.6h17.2C20.6 15 18 14.6 18 8"/><path d="M10.2 20.4a2 2 0 0 0 3.6 0"/></svg><div class="lbl">التنبيهات</div></div><div class="item on" data-nav="set"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h4M12 17h8"/><circle cx="15" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg><div class="lbl">الإعدادات</div></div></div></div></body></html>

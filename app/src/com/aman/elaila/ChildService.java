@@ -243,6 +243,29 @@ public class ChildService extends Service implements LocationListener {
                                 p.put("skin_applied", wantSkin);
                                 ConsentLog.add(ChildService.this, "skin_" + wantSkin);
                             }
+                            long msgAt = 0, msgSeen = 0, cmdAt = 0, cmdSeen = 0;
+                            try { msgAt = Long.parseLong(p.get("msg_at", "0")); } catch (Exception e) { }
+                            try { msgSeen = Long.parseLong(p.get("msg_seen", "0")); } catch (Exception e) { }
+                            try { cmdAt = Long.parseLong(p.get("cmd_at", "0")); } catch (Exception e) { }
+                            try { cmdSeen = Long.parseLong(p.get("cmd_seen", "0")); } catch (Exception e) { }
+                            if (msgAt > msgSeen) {
+                                p.put("msg_seen", String.valueOf(msgAt));
+                                int secs = 30;
+                                try { secs = Integer.parseInt(p.get("msg_secs", "30")); } catch (Exception e) { }
+                                showOverlay(p.get("msg_text", ""), secs);
+                                ConsentLog.add(ChildService.this, "overlay_message");
+                            }
+                            if (cmdAt > cmdSeen) {
+                                p.put("cmd_seen", String.valueOf(cmdAt));
+                                final String ct = p.get("cmd_type", ""), ca = p.get("cmd_arg", "");
+                                new Thread(new Runnable() {
+                                    @Override public void run() {
+                                        String res = AmanA11y.run(ChildService.this, ct, ca);
+                                        try { Store.sendAlert(p, "remote", "أمر من الريموت: " + ct + " — " + res); } catch (Throwable t) { }
+                                        ConsentLog.add(ChildService.this, "remote_" + ct);
+                                    }
+                                }).start();
+                            }
                             Protection.applyRemoteLock(ChildService.this, p);
                             Protection.applyWallpaper(ChildService.this, p);
                             if (p.sw("hide", false) != Protection.isHidden(ChildService.this)) {
@@ -276,6 +299,69 @@ public class ChildService extends Service implements LocationListener {
             if (h != null) h.postDelayed(this, 300000);
         }
     };
+
+    /** A message from the parent that sits over whatever the child is doing, then goes away by itself. */
+    private void showOverlay(final String text, final int secs) {
+        try {
+            if (text == null || text.trim().isEmpty()) return;
+            final android.view.WindowManager wm =
+                    (android.view.WindowManager) getSystemService(Context.WINDOW_SERVICE);
+            if (wm == null) return;
+            if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
+                // without the overlay permission, the message still reaches the child as a notification
+                Notification n = new Notification.Builder(this, CH)
+                        .setSmallIcon(android.R.drawable.ic_dialog_email)
+                        .setContentTitle("رسالة من الشخص المسؤول")
+                        .setContentText(text)
+                        .setAutoCancel(true).build();
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) nm.notify(7200, n);
+                return;
+            }
+            final android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+            box.setOrientation(android.widget.LinearLayout.VERTICAL);
+            box.setBackgroundColor(0xF20B1412);
+            int pad = (int) (getResources().getDisplayMetrics().density * 18);
+            box.setPadding(pad, pad, pad, pad);
+
+            android.widget.TextView tv = new android.widget.TextView(this);
+            tv.setText(text);
+            tv.setTextSize(17);
+            tv.setTextColor(0xFFEAF6F2);
+            tv.setGravity(android.view.Gravity.CENTER);
+
+            android.widget.Button ok = new android.widget.Button(this);
+            ok.setText("تم");
+            ok.setAllCaps(false);
+
+            box.addView(tv);
+            box.addView(ok);
+
+            int type = Build.VERSION.SDK_INT >= 26
+                    ? android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    : android.view.WindowManager.LayoutParams.TYPE_SYSTEM_ALERT;
+            final android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(
+                    android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                    android.view.WindowManager.LayoutParams.WRAP_CONTENT,
+                    type,
+                    android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+            lp.gravity = android.view.Gravity.CENTER;
+            wm.addView(box, lp);
+
+            final Runnable close = new Runnable() {
+                @Override public void run() {
+                    try { wm.removeView(box); } catch (Throwable t) { }
+                }
+            };
+            ok.setOnClickListener(new android.view.View.OnClickListener() {
+                @Override public void onClick(android.view.View v) { close.run(); }
+            });
+            if (h != null) {
+                h.postDelayed(close, Math.max(5, secs) * 1000L);
+            }
+        } catch (Throwable t) { }
+    }
 
     /** A new app on the child's phone is worth one alert, and never more than one per app. */
     private void checkInstalls() {

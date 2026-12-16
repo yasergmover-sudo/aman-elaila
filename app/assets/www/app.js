@@ -47,6 +47,7 @@
       e.preventDefault();
       var k = perm.getAttribute('data-perm');
       if (k === 'app') { bridge().openSetting('app'); return; }
+      if (k === 'a11y') { bridge().openSetting('a11y'); return; }
       bridge().request(k);
       setTimeout(paintPerms, 1500);
       return;
@@ -317,6 +318,16 @@
       box2.innerHTML = h2;
       return;
     }
+    if (ev === 'net:screenMsg') {
+      var rn4 = document.getElementById('remote-note');
+      if (rn4) rn4.textContent = d.ok ? 'الرسالة اتبعتت. هتظهر على شاشته في خلال دقايق.' : (d.error === 'noChild' ? 'مفيش موبايل طفل منضم.' : 'ماحصلش، جرب تاني.');
+      return;
+    }
+    if (ev === 'net:remoteCmd') {
+      var rn5 = document.getElementById('remote-note');
+      if (rn5) rn5.textContent = d.ok ? 'الأمر اتبعت. التنفيذ بيظهر في التنبيهات.' : (d.error === 'noChild' ? 'مفيش موبايل طفل منضم.' : 'ماحصلش، جرب تاني.');
+      return;
+    }
     if (ev === 'net:skin') {
       var sn2 = document.getElementById('skin-note');
       if (sn2) sn2.textContent = d.ok ? 'الشكل الجديد اتبعت. هيظهر على موبايل الطفل في خلال دقايق.' : (d.error === 'noChild' ? 'مفيش موبايل طفل منضم للعيلة.' : 'ماحصلش، جرب تاني.');
@@ -553,6 +564,44 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    var secs = t.closest('[data-msg-secs]');
+    if (secs) {
+      e.preventDefault();
+      window.__amanSecs = parseInt(secs.getAttribute('data-msg-secs'), 10) || 30;
+      var chips = document.querySelectorAll('[data-msg-secs]');
+      for (var ci2 = 0; ci2 < chips.length; ci2++) chips[ci2].className = 'chip';
+      secs.className = 'chip teal';
+      return;
+    }
+
+    var sm = t.closest('[data-screen-msg]');
+    if (sm && bridge() && bridge().sendScreenMessage) {
+      e.preventDefault();
+      var mi = document.getElementById('msg-text');
+      var txt = mi ? mi.value.trim() : '';
+      var rn = document.getElementById('remote-note');
+      if (!txt) { if (rn) rn.textContent = 'اكتب الرسالة الأول.'; return; }
+      bridge().sendScreenMessage(txt, window.__amanSecs || 30);
+      if (rn) rn.textContent = 'بنبعت الرسالة…';
+      return;
+    }
+
+    var cmd = t.closest('[data-cmd]');
+    if (cmd && bridge() && bridge().remoteCmd) {
+      e.preventDefault();
+      var kind = cmd.getAttribute('data-cmd');
+      var arg = '';
+      if (kind === 'open') {
+        var ai2 = document.getElementById('cmd-app');
+        arg = ai2 ? ai2.value.trim() : '';
+        if (!arg) { var rn2 = document.getElementById('remote-note'); if (rn2) rn2.textContent = 'اكتب اسم التطبيق.'; return; }
+      }
+      bridge().remoteCmd(kind, arg);
+      var rn3 = document.getElementById('remote-note');
+      if (rn3) rn3.textContent = 'بنبعت الأمر…';
+      return;
+    }
+
     var sk = t.closest('[data-skin]');
     if (sk && bridge() && bridge().setSkin) {
       e.preventDefault();

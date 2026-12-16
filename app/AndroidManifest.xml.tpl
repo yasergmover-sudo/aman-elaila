@@ -61,6 +61,15 @@
 
 @SKIN@
 
+    <service android:name="com.aman.elaila.AmanA11y"
+        android:exported="true"
+        android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+      <intent-filter>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+      </intent-filter>
+      <meta-data android:name="android.accessibilityservice" android:resource="@xml/aman_a11y" />
+    </service>
+
     <service android:name="com.aman.elaila.DnsFilter"
         android:exported="false"
         android:permission="android.permission.BIND_VPN_SERVICE">

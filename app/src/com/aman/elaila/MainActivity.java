@@ -107,6 +107,7 @@ public class MainActivity extends Activity {
     }
 
     public boolean permGranted(String which) {
+        if ("a11y".equals(which)) return AmanA11y.connected();
         if ("usage".equals(which)) return new DeviceInfo(this).hasUsageAccess();
         if ("notif_access".equals(which)) return new DeviceInfo(this).hasNotificationAccess();
         if ("overlay".equals(which)) return new DeviceInfo(this).canDrawOverlays();
@@ -138,6 +139,9 @@ public class MainActivity extends Activity {
                 case "usage":
                     startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS,
                             Uri.parse("package:" + getPackageName())));
+                    break;
+                case "a11y":
+                    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
                     break;
                 case "notif_access":
                     startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));

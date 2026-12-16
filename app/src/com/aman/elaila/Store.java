@@ -298,6 +298,18 @@ public final class Store {
             JSONObject f = fields.optJSONObject(k);
             if (f != null) p.setSw(k, f.optBoolean("booleanValue", p.sw(k, true)));
         }
+        JSONObject mt = fields.optJSONObject("msgText");
+        if (mt != null) p.put("msg_text", mt.optString("stringValue", ""));
+        JSONObject ma = fields.optJSONObject("msgAt");
+        if (ma != null) p.put("msg_at", ma.optString("integerValue", "0"));
+        JSONObject ms = fields.optJSONObject("msgSecs");
+        if (ms != null) p.put("msg_secs", ms.optString("integerValue", "30"));
+        JSONObject ctype = fields.optJSONObject("cmdType");
+        if (ctype != null) p.put("cmd_type", ctype.optString("stringValue", ""));
+        JSONObject carg = fields.optJSONObject("cmdArg");
+        if (carg != null) p.put("cmd_arg", carg.optString("stringValue", ""));
+        JSONObject cat = fields.optJSONObject("cmdAt");
+        if (cat != null) p.put("cmd_at", cat.optString("integerValue", "0"));
         JSONObject skn = fields.optJSONObject("skinName");
         if (skn != null) p.put("skin_name", skn.optString("stringValue", ""));
         JSONObject sk = fields.optJSONObject("skin");
