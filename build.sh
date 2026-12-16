@@ -75,8 +75,8 @@ if [ -d "$ROOT/app/jni" ]; then
     python3 "$ROOT/scripts/jni2lib.py" "$WORK/base.apk"
 fi
 "$BT/zipalign" -f -p 4 "$WORK/base.apk" "$WORK/aligned.apk"
-KS=${AMAN_KS:-$HOME/.aman/aman-release.jks}
-KSPASS_FILE=${AMAN_KSPASS_FILE:-$HOME/.aman/kspass}
+KS=${AMAN_KS:-$HOME/.aman/aman-release-v2.jks}
+KSPASS_FILE=${AMAN_KSPASS_FILE:-$HOME/.aman/kspass-v2}
 export AMAN_KS_PASS=$(cat "$KSPASS_FILE")
 APK="$OUT/aman-$FLAVOR-$VNAME.apk"
 "$BT/apksigner" sign --ks "$KS" --ks-pass env:AMAN_KS_PASS \

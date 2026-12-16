@@ -1,0 +1,59 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="app.css"><link rel="stylesheet" href="app-shell.css"><title>كود العيلة</title><script src="app.js"></script></head><body>
+<div class="phone"><div class="screen"><div class="statusbar"><div class="icons"></div><div>٩:٤١</div></div>
+<div class="appbar">
+  <div class="iconbtn" data-go="09-settings.html"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></div>
+  <div class="grow"><div class="h2">كود العيلة</div><div class="sub" style="font-size:11.5px;margin-top:1px">ده المفتاح اللي بيدخّل الأجهزة</div></div>
+</div>
+<div class="body" style="gap:12px">
+  <div class="card" style="padding:16px 15px;text-align:center">
+    <div style="font-size:11px;color:var(--ink3)">كود العيلة</div>
+    <div id="fc-code" style="font-size:30px;font-weight:800;letter-spacing:6px;color:#7FE3CE;margin-top:8px">—</div>
+    <div class="btn ghost sm" data-fc-copy style="height:38px;margin-top:12px">انسخ الكود</div>
+  </div>
+  <div class="card tight">
+    <div class="row" style="border-bottom:0;padding:2px 0">
+      <div class="grow"><div class="t" style="font-size:13px">رقم العيلة</div>
+        <div class="d" style="font-size:11px" id="fc-fam">—</div></div>
+    </div>
+  </div>
+  <div class="card tight" style="padding:13px 15px">
+    <div style="font-size:11.5px;color:var(--ink3);line-height:1.9">
+      • الكود بيدخّل جهاز جديد، وبعدها لازم <b>توافق</b> عليه من شاشة التحكم — الكود لوحده مش وصول.<br>
+      • متبعتش الكود لحد بره العيلة.<br>
+      • لو الجهاز اللي عليه الحساب اتمسح، الكود مش بيرجّع العيلة: الحساب نفسه هو اللي بيربطك.
+    </div>
+  </div>
+  <div id="fc-note" style="font-size:11px;color:var(--ink3);text-align:center;line-height:1.7"></div>
+</div>
+</div></div>
+<script>
+(function () {
+  function b() { return window.Aman || null; }
+  function paint() {
+    if (!b() || !b().familyInfo) return;
+    var d = {};
+    try { d = JSON.parse(b().familyInfo()); } catch (e) { return; }
+    var c = document.getElementById('fc-code');
+    var f = document.getElementById('fc-fam');
+    if (c) c.textContent = d.code ? d.code : 'مخفي على جهاز الطفل';
+    if (f) f.textContent = d.fam || 'الجهاز مش مربوط بعيلة لسه';
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('[data-fc-copy]')) {
+      e.preventDefault();
+      var el = document.getElementById('fc-code');
+      var n = document.getElementById('fc-note');
+      var txt = el ? el.textContent : '';
+      try {
+        if (navigator.clipboard) navigator.clipboard.writeText(txt);
+        if (n) n.textContent = 'اتنسخ: ' + txt;
+      } catch (err) { if (n) n.textContent = txt; }
+    }
+  }, true);
+  paint();
+})();
+</script>
+</body></html>

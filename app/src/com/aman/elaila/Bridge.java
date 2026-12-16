@@ -568,6 +568,20 @@ public class Bridge {
         p.put("limit_min", String.valueOf(min));
     }
 
+    /** The family code and family id, for the parent's own eyes. */
+    @JavascriptInterface
+    public String familyInfo() {
+        try {
+            String code = p.get("code", "");
+            String fam = p.get("fam", "");
+            return new JSONObject().put("ok", true)
+                    .put("code", "child".equals(p.role()) ? "" : code)
+                    .put("fam", fam)
+                    .put("role", p.role())
+                    .toString();
+        } catch (Exception e) { return err(e.toString()); }
+    }
+
     /** The whole device, checked here and now: what works, what needs a switch. */
     @JavascriptInterface
     public String selfCheck() { return SelfCheck.run(act, p); }
