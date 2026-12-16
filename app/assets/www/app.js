@@ -69,6 +69,13 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    var ap = t.closest('[data-approve]');
+    if (ap && bridge() && bridge().net) {
+      e.preventDefault();
+      ap.textContent = 'بنوافق…';
+      bridge().net('approveMember', JSON.stringify({ uid: ap.getAttribute('data-approve'), on: true }));
+      return;
+    }
     var row = t.closest('[data-sw]');
     if (!row) return;
     var b = bridge();
@@ -184,6 +191,7 @@
       if (document.getElementById('alerts-live')) b.net('alerts', '{}');
       if (document.getElementById('comms-live')) b.net('comms', '{}');
       if (document.getElementById('devices-live')) b.net('devices', '{}');
+      if (document.getElementById('pending-live')) b.net('members', '{}');
       if (document.getElementById('zone-list')) paintZones();
       if (document.getElementById('trail-live') || document.getElementById('week-live')) b.net('history', '{}');
       if (document.getElementById('usage-apps')) b.net('usageChild', '{}');
@@ -276,8 +284,49 @@
       return;
     }
     if (ev === 'net:join') {
-      if (d.ok) famShow('انضميت للعيلة', 'دلوقتي ماما تقدر تشوف موقعك وتكلمك.', null);
-      else famShow('الكود مش صح', 'اتأكد من الكود واكتبه تاني. لو الكود صح وبرضه مش راضي، قول لماما.', null);
+      if (d.ok && d.pending) {
+        famShow('طلبك وصل', 'الجهاز ده مستني موافقة ولي الأمر. أول ما يوافق، التطبيق هيشتغل لوحده.', null);
+        waitForApproval();
+      } else if (d.ok) {
+        famShow('انضميت للعيلة', 'دلوقتي ولي الأمر يقدر يشوف موقعك ويتحكم في الجهاز.', null);
+      } else {
+        famShow('الكود مش صح', 'اتأكد من الكود واكتبه تاني. لو الكود صح وبرضه مش راضي، كلم الشخص المسؤول.', null);
+      }
+      return;
+    }
+    if (ev === 'net:joinState') {
+      if (d && d.approved) {
+        stopWaiting();
+        famShow('اتوافق على الجهاز', 'التطبيق بقى شغال.', null);
+        var bj = bridge();
+        if (bj && bj.startTracking) bj.startTracking();
+        setTimeout(function () { if (bj && bj.go) bj.go(''); }, 1200);
+      }
+      return;
+    }
+    if (ev === 'net:members') {
+      var pb = document.getElementById('pending-live');
+      if (!pb) return;
+      var docs2 = (d && d.documents) || [];
+      var ph = '', pcount = 0;
+      for (var i6 = 0; i6 < docs2.length; i6++) {
+        var f6 = docs2[i6].fields || {};
+        var uid6 = (docs2[i6].name || '').split('/').pop();
+        var ap6 = !!(f6.approved && f6.approved.booleanValue);
+        if (ap6) continue;
+        pcount++;
+        var nm6 = (f6.name && f6.name.stringValue) || 'جهاز جديد';
+        ph += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)">' +
+          '<div class="grow"><div style="font-size:12.5px;font-weight:700;color:var(--ink)">' + esc(nm6) + '</div>' +
+          '<div style="font-size:10.5px;color:var(--ink3)">مستني موافقتك</div></div>' +
+          '<div class="btn ghost sm" data-approve="' + esc(uid6) + '" style="height:30px;padding:0 12px;font-size:11px">أوافق</div></div>';
+      }
+      pb.innerHTML = pcount ? ph : 'مفيش طلبات مستنية.';
+      return;
+    }
+    if (ev === 'net:approveMember') {
+      var b3 = bridge();
+      if (b3 && b3.net) b3.net('members', '{}');
       return;
     }
     if (ev === 'net:addZone') {

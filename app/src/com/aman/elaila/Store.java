@@ -133,6 +133,7 @@ public final class Store {
             JSONObject m = new JSONObject()
                     .put("role", str("parent"))
                     .put("name", str(name))
+                    .put("approved", bool(true))
                     .put("joined", num(System.currentTimeMillis()));
             r = patch(p, "families/" + f + "/members/" + uid(p), m);
             if (!r.ok()) return err("createOwnerMember", r);
@@ -153,13 +154,47 @@ public final class Store {
                     .put("role", str("child"))
                     .put("code", str(joinCode))
                     .put("name", str(name))
+                    .put("approved", bool(false))
                     .put("joined", num(System.currentTimeMillis()));
             r = patch(p, "families/" + f + "/members/" + uid(p), m);
             if (!r.ok()) return err("joinFamily", r);
             p.put("fam", f);
             p.put("code", joinCode);
-            return ok();
+            p.put("pending", "1");
+            JSONObject res = new JSONObject(ok());
+            res.put("pending", true);
+            return res.toString();
         } catch (Exception ex) { return err("joinFamily", r); }
+    }
+
+    /** A pending phone asks: did a parent say yes yet? Reads only its own member doc. */
+    static String joinState(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            r = read(p, "families/" + f + "/members/" + uid(p));
+            if (r.code == 404) return "{\"ok\":true,\"approved\":false}";
+            if (!r.ok()) return err("joinState", r);
+            JSONObject fl = new JSONObject(r.body).optJSONObject("fields");
+            JSONObject ap = fl == null ? null : fl.optJSONObject("approved");
+            boolean approved = ap != null && ap.optBoolean("booleanValue", false);
+            if (approved) p.put("pending", "");
+            return new JSONObject().put("ok", true).put("approved", approved).toString();
+        } catch (Exception ex) { return err("joinState", r); }
+    }
+
+    /** Parent action: let a waiting device in. */
+    static String approveMember(Prefs p, String memberUid, boolean on) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            if (memberUid == null || memberUid.isEmpty()) return err("noUid", null);
+            JSONObject fields = new JSONObject().put("approved", bool(on));
+            r = patch(p, "families/" + f + "/members/" + memberUid, fields);
+            return r.ok() ? ok() : err("approveMember", r);
+        } catch (Exception ex) { return err("approveMember", r); }
     }
 
     // ---------- device / location ----------
@@ -949,6 +984,8 @@ public final class Store {
             if ("history".equals(action)) return readHistory(p);
             if ("usageChild".equals(action)) return readUsage(p);
             if ("comms".equals(action)) return readComms(p);
+            if ("joinState".equals(action)) return joinState(p);
+            if ("approveMember".equals(action)) return approveMember(p, a.optString("uid", ""), a.optBoolean("on", true));
             if ("setController".equals(action)) return setController(p, a.optString("uid", ""), a.optBoolean("on", false));
             if ("setDeviceRole".equals(action)) return setDeviceRole(p, a.optString("device", ""), a.optString("role", "child"));
             if ("alerts".equals(action)) return readAlerts(p);

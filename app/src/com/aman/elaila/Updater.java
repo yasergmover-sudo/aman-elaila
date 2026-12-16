@@ -303,6 +303,8 @@ public final class Updater {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             if (Build.VERSION.SDK_INT >= 26) {
                 NotificationChannel ch = new NotificationChannel(CH, "تحديث التطبيق", NotificationManager.IMPORTANCE_DEFAULT);
+                ch.enableVibration(false);
+                ch.setVibrationPattern(new long[]{0});
                 nm.createNotificationChannel(ch);
             }
             Intent open = new Intent(c, MainActivity.class);

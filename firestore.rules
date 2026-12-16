@@ -5,13 +5,21 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
-    function inFamily(fam) {
+    function memberData(fam) {
+      return get(/databases/$(database)/documents/families/$(fam)/members/$(request.auth.uid)).data;
+    }
+    function isMember(fam) {
       return signedIn() &&
         exists(/databases/$(database)/documents/families/$(fam)/members/$(request.auth.uid));
     }
+    // A member only counts once a parent has let that device in. A phone that typed the
+    // family code is a member doc with approved == false: it can ask about itself and
+    // nothing else - no location, no settings, no messages, no usage, no other members.
+    function inFamily(fam) {
+      return isMember(fam) && memberData(fam).approved == true;
+    }
     function isParent(fam) {
-      return inFamily(fam) &&
-        get(/databases/$(database)/documents/families/$(fam)/members/$(request.auth.uid)).data.role == 'parent';
+      return inFamily(fam) && memberData(fam).role == 'parent';
     }
 
     match /families/{fam} {
@@ -21,15 +29,23 @@ service cloud.firestore {
       allow update: if isParent(fam);
 
       match /members/{uid} {
-        allow read:   if inFamily(fam);
-        // a parent adds anyone; a phone joining itself must present the family code
-        allow create: if signedIn() && (isParent(fam) ||
-          get(/databases/$(database)/documents/families/$(fam)).data.owner == request.auth.uid ||
-          (uid == request.auth.uid &&
+        // an approved member sees the family; a waiting phone sees only its own row
+        allow read:   if inFamily(fam) || (signedIn() && uid == request.auth.uid);
+        allow create: if signedIn() && (
+          // the owner opens the family and is the first approved parent
+          (uid == request.auth.uid && request.resource.data.approved == true &&
+           get(/databases/$(database)/documents/families/$(fam)).data.owner == request.auth.uid) ||
+          // an approved parent adds or invites anyone
+          isParent(fam) ||
+          // a phone that types the family code may only put itself in the waiting room
+          (uid == request.auth.uid && request.resource.data.approved == false &&
            request.resource.data.code == get(/databases/$(database)/documents/families/$(fam)).data.code));
-        // a member may edit their own name, but never their own role
+        // a parent approves a waiting device; nobody approves themselves and nobody
+        // changes their own role
         allow update: if isParent(fam) ||
-          (uid == request.auth.uid && request.resource.data.role == resource.data.role);
+          (uid == request.auth.uid &&
+           request.resource.data.role == resource.data.role &&
+           request.resource.data.approved == resource.data.approved);
         allow delete: if isParent(fam) || uid == request.auth.uid;
       }
 

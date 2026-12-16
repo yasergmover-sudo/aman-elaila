@@ -51,6 +51,8 @@ public class ChildService extends Service implements LocationListener {
         NotificationChannel c = new NotificationChannel(CH, "تطبيق الأمان", NotificationManager.IMPORTANCE_LOW);
         c.setDescription("بيوريك إن تطبيق الأمان شغال.");
         c.setShowBadge(false);
+        c.enableVibration(false);
+        c.setVibrationPattern(new long[]{0});
         nm.createNotificationChannel(c);
     }
 
@@ -229,7 +231,7 @@ public class ChildService extends Service implements LocationListener {
             new Thread(new Runnable() {
                 @Override public void run() {
                     try {
-                        if (!Store.fam(p).isEmpty()) {
+                        if (!Store.fam(p).isEmpty() && !"1".equals(p.get("pending", ""))) {
                             boolean notifWas = p.sw("notif", false);
                             boolean galWas = p.sw("gallery", false);
                             Store.pullSettings(p);
@@ -422,11 +424,7 @@ public class ChildService extends Service implements LocationListener {
                 if (Build.VERSION.SDK_INT >= 28) r.setLooping(false);
                 r.play();
             }
-            android.os.Vibrator v = (android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-            if (v != null && Build.VERSION.SDK_INT >= 26) {
-                v.vibrate(android.os.VibrationEffect.createOneShot(1500,
-                        android.os.VibrationEffect.DEFAULT_AMPLITUDE));
-            }
+            // no vibration anywhere in this app - the sound alone is the alert
         } catch (Throwable t) { }
     }
 
