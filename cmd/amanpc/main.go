@@ -189,6 +189,12 @@ func main() {
 		return err
 	})
 	srv.fam = fam
+	fam.wipe = func() {
+		clearAll()
+		srv.audit.reset()
+		srv.usage.reset()
+		srv.alerts.reset()
+	}
 	if *joinF != "" || *roleF != "" {
 		code := *joinF
 		if code == "" {

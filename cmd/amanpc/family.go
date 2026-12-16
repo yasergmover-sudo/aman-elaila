@@ -44,6 +44,9 @@ type family struct {
 	exec     func(*cmdRequest) error
 	audit    *auditLog
 	lockSeen int64
+	pingSeen int64
+	wipeSeen int64
+	wipe     func()
 }
 
 func newFamily(cfg *config, audit *auditLog, exec func(*cmdRequest) error) *family {
@@ -235,11 +238,12 @@ func (f *family) heartbeat() error {
 		"kind":       fsStr("computer"),
 		"role":       fsStr(f.cfg.Role),
 		"model":      fsStr(hostModel()),
+		"memberUid":  fsStr(f.cfg.UID),
 		"online":     fsBool(true),
 		"ts":         fsInt(time.Now().UnixMilli()),
 	}
 	raw, _ := json.Marshal(map[string]any{"fields": fields})
-	keys := []string{"deviceName", "kind", "role", "model", "online", "ts"}
+	keys := []string{"deviceName", "kind", "role", "model", "memberUid", "online", "ts"}
 	u := fbDocs + "families/" + f.cfg.Family + "/devices/" + f.cfg.DeviceID
 	for _, k := range keys {
 		u += "&updateMask.fieldPaths=" + k
@@ -371,6 +375,18 @@ func (f *family) obey(stop chan struct{}) {
 					f.record(typ, arg, err)
 				}
 			}
+			if at := fsNum(s["pingAt"]); at > 0 && at != f.pingSeen {
+				f.pingSeen = at
+				err := f.exec(&cmdRequest{Action: "msg", Text: "ولي الأمر بيسأل عن الجهاز", Seconds: 10, Dismiss: true})
+				f.record("ping", "بينج من ولي الأمر", err)
+			}
+			if at := fsNum(s["wipeAt"]); at > 0 && at != f.wipeSeen {
+				f.wipeSeen = at
+				if f.wipe != nil {
+					f.wipe()
+				}
+				f.record("wipe", "مسح كل السجلات على الجهاز", nil)
+			}
 			if at := fsNum(s["lockAt"]); at > 0 && at != f.lockSeen {
 				f.lockSeen = at
 				err := f.exec(&cmdRequest{Action: "sys", Op: "lock"})
@@ -396,8 +412,10 @@ func (f *family) record(action, detail string, err error) {
 // commandFor maps a family command to the same command the phone sends.
 func commandFor(typ, arg string) *cmdRequest {
 	switch strings.ToLower(strings.TrimSpace(typ)) {
-	case "msg", "message", "رسالة":
-		return &cmdRequest{Action: "msg", Text: arg, Seconds: 30, Dismiss: true}
+	case "home":
+		return &cmdRequest{Action: "sys", Op: "desktop"}
+	case "back":
+		return &cmdRequest{Action: "key", Keys: []string{"alt", "left"}}
 	case "open", "app":
 		return &cmdRequest{Action: "app", Op: "open", Target: arg}
 	case "close", "kill":
@@ -450,14 +468,25 @@ func (f *family) sendTo(deviceID, typ, arg string) error {
 		return err
 	}
 	// the command lives in the target device's settings doc
-	fields := map[string]any{
-		"cmdType": fsStr(typ),
-		"cmdArg":  fsStr(arg),
-		"cmdAt":   fsInt(time.Now().UnixMilli()),
+	var fields map[string]any
+	var mask string
+	if typ == "msg" {
+		fields = map[string]any{
+			"msgText": fsStr(arg),
+			"msgSecs": fsInt(30),
+			"msgAt":   fsInt(time.Now().UnixMilli()),
+		}
+		mask = "?updateMask.fieldPaths=msgText&updateMask.fieldPaths=msgSecs&updateMask.fieldPaths=msgAt"
+	} else {
+		fields = map[string]any{
+			"cmdType": fsStr(typ),
+			"cmdArg":  fsStr(arg),
+			"cmdAt":   fsInt(time.Now().UnixMilli()),
+		}
+		mask = "?updateMask.fieldPaths=cmdType&updateMask.fieldPaths=cmdArg&updateMask.fieldPaths=cmdAt"
 	}
 	raw, _ := json.Marshal(map[string]any{"fields": fields})
-	u := fbDocs + "families/" + f.cfg.Family + "/settings/" + deviceID +
-		"?updateMask.fieldPaths=cmdType&updateMask.fieldPaths=cmdArg&updateMask.fieldPaths=cmdAt"
+	u := fbDocs + "families/" + f.cfg.Family + "/settings/" + deviceID + mask
 	_, err := f.call("PATCH", u, string(raw))
 	return err
 }
