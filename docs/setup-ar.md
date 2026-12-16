@@ -19,8 +19,7 @@
 **[github.com/yasergmover-sudo/aman-elaila/releases](https://github.com/yasergmover-sudo/aman-elaila/releases)**
 
 ---|---|---|
-| ولي الأمر | `aman-parent-<version>.apk` | موبايل الأم أو الأب |
-| الطفل | `aman-child-<version>.apk` | موبايل الطفل |
+| كل الأجهزة | `aman-unified-<version>.apk` | نفس التطبيق على موبايل ولي الأمر وموبايل الطفل |
 
 نزّلهم من صفحة الإصدارات:
 **[github.com/yasergmover-sudo/aman-elaila/releases](https://github.com/yasergmover-sudo/aman-elaila/releases)**
