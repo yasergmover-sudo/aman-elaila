@@ -168,6 +168,8 @@
     <button class="kbtn" data-combo="win,d">سطح المكتب</button>
     <button class="kbtn" data-combo="win,e">الملفات</button>
   </div>
+  <button class="ghost" id="readWin">اقرا النص الظاهر في النافذة اللي قدامه</button>
+  <textarea id="readOut" rows="6" readonly placeholder="النص اللي على شاشته هيظهر هنا…" style="margin-top:10px;font-size:13px;color:var(--ink2)"></textarea>
   <button class="ghost" id="clipGet">الصق اللي في حافظة الكمبيوتر</button>
 </div></div>
 
@@ -493,6 +495,13 @@
       else if (b.dataset.combo) cmd({action:'key', keys:b.dataset.combo.split(',')});
     };
   });
+  $('readWin').onclick = function(){
+    $('readOut').value = 'بقرا…';
+    api('/api/cmd', {body:{action:'read', op:'window'}}).then(function(r){
+      if (r.ok && r.result){ $('readOut').value = (r.result.title ? '[' + r.result.title + ']\n' : '') + (r.result.text || '(مفيش نص ظاهر)'); }
+      else { $('readOut').value = (r.error || 'مقدرتش أقرا'); }
+    });
+  };
   $('clipGet').onclick = function(){
     api('/api/cmd', {body:{action:'clip', op:'get'}}).then(function(r){
       if (r.ok && r.result && r.result.text){ $('kbText').value = r.result.text; toast('اتلصق في الخانة'); }

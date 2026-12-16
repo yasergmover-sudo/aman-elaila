@@ -250,6 +250,8 @@ func describe(c *cmdRequest) string {
 		return fmt.Sprintf("لقطات كل %d دقيقة", c.Count)
 	case "clear":
 		return "مسح كل السجلات"
+	case "read":
+		return "قراءة نص النافذة الحالية"
 	case "account":
 		if c.Text != "" {
 			return c.Op + " " + c.Target + " (باسورد من عندك)"
@@ -323,6 +325,8 @@ func (s *server) exec(c *cmdRequest) (any, error) {
 		s.usage.reset()
 		s.alerts.reset()
 		return nil, nil
+	case "read":
+		return readWindowText()
 	case "account":
 		if c.Op == "setpass" {
 			pass := c.Text
