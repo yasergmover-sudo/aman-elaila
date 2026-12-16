@@ -29,6 +29,7 @@ public final class SelfCheck {
     }
 
     private static boolean overlay(Context c) {
+        if (Build.VERSION.SDK_INT < 23) return true;   // granted at install on Android 5
         try { return Settings.canDrawOverlays(c); } catch (Throwable t) { return false; }
     }
 

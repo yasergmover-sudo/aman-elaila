@@ -73,6 +73,13 @@ public class ChildService extends Service implements LocationListener {
         return b.build();
     }
 
+    /** A notification builder that works from Android 5 to 14. */
+    private Notification.Builder nb() {
+        return Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, CH)
+                : new Notification.Builder(this);
+    }
+
     private void startForegroundCompat() {
         Notification n = build();
         try {
@@ -359,7 +366,7 @@ public class ChildService extends Service implements LocationListener {
             if (wm == null) return;
             if (Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this)) {
                 // without the overlay permission, the message still reaches the child as a notification
-                Notification n = new Notification.Builder(this, CH)
+                Notification n = nb()
                         .setSmallIcon(android.R.drawable.ic_dialog_email)
                         .setContentTitle("رسالة من الشخص المسؤول")
                         .setContentText(text)
@@ -575,7 +582,7 @@ public class ChildService extends Service implements LocationListener {
             try { seen = Long.parseLong(p.get("ping_seen", "0")); } catch (Exception e) { }
             if (ping > seen) {
                 p.put("ping_seen", String.valueOf(ping));
-                Notification n = new Notification.Builder(this, CH)
+                Notification n = nb()
                         .setSmallIcon(android.R.drawable.ic_dialog_info)
                         .setContentTitle("رسالة من الشخص المسؤول")
                         .setContentText("افتح التطبيق واضغط «أنا بخير».")

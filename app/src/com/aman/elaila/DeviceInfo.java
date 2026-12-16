@@ -50,8 +50,12 @@ public class DeviceInfo {
 
     /** true when this app is exempt from battery optimisation, which background tracking needs. */
     public boolean ignoringBatteryOptimizations() {
-        PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
-        return pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName());
+        // before Android 6 there is no doze and nothing to be exempt from
+        if (Build.VERSION.SDK_INT < 23) return true;
+        try {
+            PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(c.getPackageName());
+        } catch (Throwable t) { return true; }
     }
 
     /** true when the child granted usage access (needed to see the foreground app). */

@@ -47,7 +47,7 @@ fi
 "$BT/aapt2" link -o "$WORK/base.apk" -I "$PLAT" \
     --manifest "$WORK/AndroidManifest.xml" -R "$WORK/res.zip" \
     -A "$ASSETS" --java "$WORK/gen" \
-    --min-sdk-version 24 --target-sdk-version 34 \
+    --min-sdk-version 21 --target-sdk-version 34 \
     --version-code "$VCODE" --version-name "$VNAME" --auto-add-overlay
 
 find "$ROOT/app/src" "$WORK/gen" -name '*.java' > "$WORK/sources.txt"
@@ -66,7 +66,7 @@ fi
 
 find "$WORK/classes" -name '*.class' > "$WORK/classes.txt"
 "$JAVA_HOME/bin/java" -Xmx600m -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 \
-    --lib "$PLAT" --min-api 24 --release --output "$WORK/dex" @"$WORK/classes.txt" $EXTRA_JAR_LIST
+    --lib "$PLAT" --min-api 21 --release --output "$WORK/dex" @"$WORK/classes.txt" $EXTRA_JAR_LIST
 
 ( cd "$WORK/dex" && zip -q -X "$WORK/base.apk" classes.dex )
 # native libraries for the on-device image screening engine

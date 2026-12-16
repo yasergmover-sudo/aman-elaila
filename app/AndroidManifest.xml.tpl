@@ -3,7 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     package="@PKG@" android:versionCode="@VCODE@" android:versionName="@VNAME@">
 
-  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
+  <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
 
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

@@ -26,7 +26,14 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         p = new Prefs(this);
-        web = new WebView(this);
+        try {
+            web = new WebView(this);
+        } catch (Throwable t) {
+            // no WebView at all (very old or stripped ROM): say so instead of a white screen
+            showPlain("مش قادر يفتح الواجهة",
+                    "الجهاز ده مفيهوش WebView شغال. من الإعدادات نزّل Android System WebView أو Chrome وافتح التطبيق تاني.");
+            return;
+        }
         web.setBackgroundColor(0xFF080C0B);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -36,13 +43,59 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100);
         if (Build.VERSION.SDK_INT >= 21) s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override public void onReceivedError(WebView v, int code, String desc, String failingUrl) {
+                if (failingUrl != null && failingUrl.startsWith("file://")) {
+                    showPlain("الواجهة مش بترضى تفتح",
+                            "في مشكلة في عرض الشاشة على الجهاز ده. جرّب تقفل التطبيق وتفتحه تاني، ولو فضلت، حدّث Android System WebView من المتجر.");
+                }
+            }
+        });
         web.addJavascriptInterface(new Bridge(this), "Aman");
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(web);
         try { if (p.get("device_kind", "").isEmpty()) p.put("device_kind", new DeviceInfo(this).kind()); } catch (Throwable t) { }
         loadPage(null);
         Updater.schedule(this);
+    }
+
+    /** A plain Arabic explanation on a slow, old or broken WebView - never a blank screen. */
+    private void showPlain(String title, String body) {
+        try {
+            android.widget.LinearLayout root = new android.widget.LinearLayout(this);
+            root.setOrientation(android.widget.LinearLayout.VERTICAL);
+            root.setGravity(android.view.Gravity.CENTER);
+            root.setBackgroundColor(0xFF080C0B);
+            int pad = (int) (getResources().getDisplayMetrics().density * 24);
+            root.setPadding(pad, pad, pad, pad);
+
+            android.widget.TextView t = new android.widget.TextView(this);
+            t.setText(title);
+            t.setTextSize(20);
+            t.setTextColor(0xFFEDF3F1);
+            t.setGravity(android.view.Gravity.CENTER);
+
+            android.widget.TextView b = new android.widget.TextView(this);
+            b.setText(body);
+            b.setTextSize(14);
+            b.setTextColor(0xFF9FB8B1);
+            b.setGravity(android.view.Gravity.CENTER);
+            b.setPadding(0, pad / 2, 0, pad);
+
+            android.widget.Button open = new android.widget.Button(this);
+            open.setText("افتح إعدادات التطبيق");
+            open.setAllCaps(false);
+            open.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { openSystemSetting("app"); }
+            });
+
+            root.addView(t);
+            root.addView(b);
+            root.addView(open);
+            setContentView(root);
+        } catch (Throwable t) {
+            setContentView(new android.widget.TextView(this));
+        }
     }
 
     /** The only pages a child phone may open. Everything else is a parent screen. */
@@ -122,7 +175,10 @@ public class MainActivity extends Activity {
         if ("battery".equals(which)) return new DeviceInfo(this).ignoringBatteryOptimizations();
         String mp = manifestPerm(which);
         if (mp == null) return false;
-        return checkSelfPermission(mp) == PackageManager.PERMISSION_GRANTED;
+        // Android 5 has no runtime permissions: the manifest grant is all there is
+        if (Build.VERSION.SDK_INT < 23) return true;
+        try { return checkSelfPermission(mp) == PackageManager.PERMISSION_GRANTED; }
+        catch (Throwable t) { return true; }
     }
 
     public void requestPerm(String which) {
@@ -133,8 +189,13 @@ public class MainActivity extends Activity {
         if ("battery".equals(which)) { openSystemSetting("battery"); return; }
         String mp = manifestPerm(which);
         if (mp == null) return;
-        if (checkSelfPermission(mp) == PackageManager.PERMISSION_GRANTED) return;
-        requestPermissions(new String[]{mp}, 41);
+        if (Build.VERSION.SDK_INT < 23) { Toast.makeText(this, "الإذن ده بياخده التطبيق وقت التركيب", Toast.LENGTH_SHORT).show(); return; }
+        try {
+            if (checkSelfPermission(mp) == PackageManager.PERMISSION_GRANTED) return;
+            requestPermissions(new String[]{mp}, 41);
+        } catch (Throwable t) {
+            Toast.makeText(this, "الإعداد ده مش متاح على الجهاز", Toast.LENGTH_SHORT).show();
+        }
     }
 
     public void openSystemSetting(String which) {
