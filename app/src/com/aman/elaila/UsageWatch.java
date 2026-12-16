@@ -97,6 +97,7 @@ public final class UsageWatch {
             }
             o.put("apps", apps);
             o.put("installed", installed(c));
+            o.put("dataApps", dataPerApp(c));
             o.put("dataMb", dataTodayMb(c, new Prefs(c)));
             o.put("totalMinutes", total / 60000L);
             o.put("top", top.toString());
@@ -223,6 +224,41 @@ public final class UsageWatch {
                 JSONObject o = new JSONObject();
                 o.put("pkg", pkg);
                 try { o.put("name", String.valueOf(ri.loadLabel(pm))); } catch (Throwable t) { o.put("name", pkg); }
+                out.put(o);
+            }
+        } catch (Throwable t) { }
+        return out;
+    }
+
+    /** Mobile data used today, per app, from the system's own counters. Needs usage access. */
+    static JSONArray dataPerApp(Context c) {
+        JSONArray out = new JSONArray();
+        try {
+            android.app.usage.NetworkStatsManager nsm =
+                    (android.app.usage.NetworkStatsManager) c.getSystemService(Context.NETWORK_STATS_SERVICE);
+            if (nsm == null) return out;
+            android.telephony.TelephonyManager tm =
+                    (android.telephony.TelephonyManager) c.getSystemService(Context.TELEPHONY_SERVICE);
+            String sub = tm == null ? null : tm.getSubscriberId();
+            long start = startOfDay(), now = System.currentTimeMillis();
+            android.app.usage.NetworkStats stats =
+                    nsm.querySummary(android.net.ConnectivityManager.TYPE_MOBILE, sub, start, now);
+            if (stats == null) return out;
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            android.app.usage.NetworkStats.Bucket b = new android.app.usage.NetworkStats.Bucket();
+            while (stats.hasNextBucket()) {
+                stats.getNextBucket(b);
+                long bytes = b.getRxBytes() + b.getTxBytes();
+                int uid = b.getUid();
+                if (bytes <= 0 || uid < 0) continue;
+                String[] pkgs;
+                try { pkgs = pm.getPackagesForUid(uid); } catch (Throwable t) { pkgs = null; }
+                if (pkgs == null || pkgs.length == 0) continue;
+                JSONObject o = new JSONObject();
+                o.put("pkg", pkgs[0]);
+                try { o.put("name", String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkgs[0], 0)))); }
+                catch (Throwable t) { o.put("name", pkgs[0]); }
+                o.put("mb", Math.round(bytes / 1048576.0));
                 out.put(o);
             }
         } catch (Throwable t) { }
