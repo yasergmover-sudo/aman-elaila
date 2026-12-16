@@ -287,7 +287,21 @@ public final class Store {
         } catch (Exception ex) { return err("pullSettings", r); }
     }
 
+    private static int intOf(String v) {
+        try { return Integer.parseInt(v.trim()); } catch (Exception e) { return 120; }
+    }
+
     private static void applySettings(Prefs p, JSONObject fields) throws Exception {
+        String[] switches = {"location","bedtime","notif","gallery","history","zones",
+                             "gpsalert","netalert","weekly","appblock","limit"};
+        for (String k : switches) {
+            JSONObject f = fields.optJSONObject(k);
+            if (f != null) p.setSw(k, f.optBoolean("booleanValue", p.sw(k, true)));
+        }
+        JSONObject zl = fields.optJSONObject("zoneList");
+        if (zl != null) p.put("zones_json", zl.optString("stringValue", "[]"));
+        JSONObject lm = fields.optJSONObject("limitMin");
+        if (lm != null) p.put("limit_min", lm.optString("integerValue", "120"));
         JSONObject bed = fields.optJSONObject("bedtime");
         if (bed != null) p.setSw("bedtime", bed.optBoolean("booleanValue", false));
         JSONObject start = fields.optJSONObject("winStart");
@@ -348,6 +362,32 @@ public final class Store {
         } catch (Exception ex) { return err("pushUsage", r); }
     }
 
+
+    /** The newest fix any child phone has sent: "lat,lon" or "" when there is none. */
+    static String childFix(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return "";
+            r = read(p, "families/" + f + "/devices");
+            if (!r.ok()) return "";
+            JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            if (docs == null) return "";
+            String best = "";
+            long bestTs = -1;
+            for (int i = 0; i < docs.length(); i++) {
+                JSONObject fl = docs.getJSONObject(i).optJSONObject("fields");
+                if (fl == null) continue;
+                long ts = longOf(fl.optJSONObject("ts"));
+                if (ts > bestTs && fl.optJSONObject("lat") != null) {
+                    bestTs = ts;
+                    best = fl.optJSONObject("lat").optString("doubleValue", "") + "," +
+                           (fl.optJSONObject("lon") == null ? "" : fl.optJSONObject("lon").optString("doubleValue", ""));
+                }
+            }
+            return best;
+        } catch (Exception ex) { return ""; }
+    }
 
     /** The parent side: the family's newest alerts (keyword hits, tamper warnings, check-ins). */
     static String readAlerts(Prefs p) {
@@ -544,6 +584,14 @@ public final class Store {
                     .put("location", bool(p.sw("location", true)))
                     .put("notif", bool(p.sw("notif", false)))
                     .put("gallery", bool(p.sw("gallery", false)))
+                    .put("history", bool(p.sw("history", true)))
+                    .put("zones", bool(p.sw("zones", true)))
+                    .put("gpsalert", bool(p.sw("gpsalert", true)))
+                    .put("netalert", bool(p.sw("netalert", true)))
+                    .put("weekly", bool(p.sw("weekly", true)))
+                    .put("appblock", bool(p.sw("appblock", true)))
+                    .put("limit", bool(p.sw("limit", false)))
+                    .put("limitMin", num(intOf(p.get("limit_min", "120"))))
                     .put("chat", bool(p.sw("chat", true)))
                     .put("bedtime", bool(p.sw("bedtime", false)))
                     .put("winStart", num(start))

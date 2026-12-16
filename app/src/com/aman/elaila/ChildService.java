@@ -106,6 +106,7 @@ public class ChildService extends Service implements LocationListener {
         p.put("fix_acc", String.valueOf(l.hasAccuracy() ? l.getAccuracy() : -1f));
         p.put("fix_ts", String.valueOf(l.getTime()));
         p.put("fix_src", l.getProvider() == null ? "" : l.getProvider());
+        try { Zones.check(this, p, l.getLatitude(), l.getLongitude()); } catch (Throwable t) { }
         // hand the fix to the family, but only while location sharing is on
         if (!p.sw("location", true) || Store.fam(p).isEmpty()) return;
         final double lat = l.getLatitude(), lon = l.getLongitude();
@@ -138,6 +139,12 @@ public class ChildService extends Service implements LocationListener {
                     if (UsageWatch.blockedNow(p, fg) && now - last > 15000L) {
                         Intent i = new Intent(ChildService.this, BlockActivity.class);
                         i.putExtra("app", fg);
+                        i.putExtra("reason", "app");
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } else if (UsageWatch.limitReached(ChildService.this, p) && now - last > 60000L) {
+                        Intent i = new Intent(ChildService.this, BlockActivity.class);
+                        i.putExtra("reason", "limit");
                         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                         startActivity(i);
                     }

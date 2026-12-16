@@ -44,9 +44,15 @@ public class BlockActivity extends Activity {
 
         TextView body = new TextView(this);
         String app = getIntent().getStringExtra("app");
-        body.setText(app == null || app.isEmpty()
-                ? "ولي أمرك حدّد وقت معيّن لاستخدام الموبايل، وده مش وقته."
-                : "ولي أمرك قافل التطبيق ده دلوقتي.");
+        boolean isLimit = "limit".equals(getIntent().getStringExtra("reason"));
+        if (isLimit) {
+            title.setText("خلص وقت النهاردة");
+            body.setText("الوقت اليومي اللي ولي أمرك حدده خلص. بكرة يفتح تاني — ولو محتاج وقت زيادة، كلمه.");
+        } else {
+            body.setText(app == null || app.isEmpty()
+                    ? "ولي أمرك حدّد وقت معيّن لاستخدام الموبايل، وده مش وقته."
+                    : "ولي أمرك قافل التطبيق ده دلوقتي.");
+        }
         body.setTextSize(14);
         body.setTextColor(Color.parseColor("#9FB8B1"));
         body.setGravity(Gravity.CENTER);

@@ -116,6 +116,72 @@ public class Bridge {
         }).start();
     }
 
+    /** The zones the parent has set, as the phone keeps them. */
+    @JavascriptInterface
+    public String zones() {
+        try { return new JSONObject().put("ok", true).put("items", new org.json.JSONArray(p.get("zones_json", "[]"))).toString(); }
+        catch (Exception e) { return err(e.toString()); }
+    }
+
+    /** Parent action: save a zone around the child's current place, or around a point they gave. */
+    @JavascriptInterface
+    public void addZone(final String name, final int radius, final String latArg, final String lonArg) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String r;
+                try {
+                    String lat = latArg, lon = lonArg;
+                    if (lat == null || lat.isEmpty() || lon == null || lon.isEmpty()) {
+                        String fix = Store.childFix(new Prefs(act));
+                        int comma = fix.indexOf(',');
+                        if (comma < 0) { act.emit("net:addZone", "{\"ok\":false,\"error\":\"noFix\"}"); return; }
+                        lat = fix.substring(0, comma);
+                        lon = fix.substring(comma + 1);
+                    }
+                    org.json.JSONArray list = new org.json.JSONArray(p.get("zones_json", "[]"));
+                    org.json.JSONObject z = new org.json.JSONObject()
+                            .put("name", name == null ? "" : name)
+                            .put("lat", Double.parseDouble(lat))
+                            .put("lon", Double.parseDouble(lon))
+                            .put("r", radius <= 0 ? 300 : radius);
+                    org.json.JSONArray out = new org.json.JSONArray();
+                    out.put(z);
+                    for (int i = 0; i < list.length(); i++) out.put(list.get(i));
+                    p.put("zones_json", out.toString());
+                    String child = Store.firstChild(new Prefs(act));
+                    if (child.isEmpty()) { act.emit("net:addZone", "{\"ok\":false,\"error\":\"noChild\"}"); return; }
+                    org.json.JSONObject f = new org.json.JSONObject().put("zoneList", Store.str(out.toString()));
+                    r = Store.writeSettings(new Prefs(act), child, f);
+                } catch (Exception e) { r = "{\"ok\":false}"; }
+                act.emit("net:addZone", r);
+            }
+        }).start();
+    }
+
+    /** Parent action: remove one zone by name. */
+    @JavascriptInterface
+    public void removeZone(final String name) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String r;
+                try {
+                    org.json.JSONArray list = new org.json.JSONArray(p.get("zones_json", "[]"));
+                    org.json.JSONArray out = new org.json.JSONArray();
+                    for (int i = 0; i < list.length(); i++) {
+                        org.json.JSONObject z = list.optJSONObject(i);
+                        if (z != null && !name.equals(z.optString("name", ""))) out.put(z);
+                    }
+                    p.put("zones_json", out.toString());
+                    String child = Store.firstChild(new Prefs(act));
+                    if (child.isEmpty()) { act.emit("net:addZone", "{\"ok\":false,\"error\":\"noChild\"}"); return; }
+                    org.json.JSONObject f = new org.json.JSONObject().put("zoneList", Store.str(out.toString()));
+                    r = Store.writeSettings(new Prefs(act), child, f);
+                } catch (Exception e) { r = "{\"ok\":false}"; }
+                act.emit("net:addZone", r);
+            }
+        }).start();
+    }
+
     /** Parent action: a ping the child's phone answers with a sound and a fresh location. */
     @JavascriptInterface
     public void ping() {

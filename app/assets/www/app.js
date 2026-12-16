@@ -82,6 +82,49 @@
     if (b.settingsPush) b.settingsPush('');
   }, true);
 
+  function paintZones() {
+    var b = bridge();
+    var box = document.getElementById('zone-list');
+    if (!box) return;
+    var items = [];
+    try { items = (JSON.parse(b.zones()).items) || []; } catch (e) { }
+    if (!items.length) {
+      box.innerHTML = 'مفيش مناطق لسه. اكتب اسم ودوس «أضف هنا».';
+      return;
+    }
+    var h = '';
+    for (var i = 0; i < items.length; i++) {
+      var z = items[i] || {};
+      h += '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)">' +
+        '<div class="grow"><div style="font-size:12.5px;font-weight:700;color:var(--ink)">' + esc(z.name || '') + '</div>' +
+        '<div style="font-size:10.5px;color:var(--ink3);margin-top:2px">' + esc(String(z.r || 300)) + ' متر</div></div>' +
+        '<div class="btn ghost sm" data-zone-del="' + esc(z.name || '') + '" style="height:28px;padding:0 10px;font-size:11px">امسح</div></div>';
+    }
+    box.innerHTML = h;
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var add = t.closest('[data-zone-add]');
+    if (add && bridge() && bridge().addZone) {
+      e.preventDefault();
+      var inp = document.getElementById('zone-name');
+      var name = inp ? inp.value.trim() : '';
+      var note = document.getElementById('zone-note');
+      if (!name) { if (note) note.textContent = 'اكتب اسم المنطقة الأول.'; return; }
+      if (note) note.textContent = 'بنحفظ المنطقة…';
+      bridge().addZone(name, 300, '', '');
+      return;
+    }
+    var del = t.closest('[data-zone-del]');
+    if (del && bridge() && bridge().removeZone) {
+      e.preventDefault();
+      bridge().removeZone(del.getAttribute('data-zone-del'));
+      return;
+    }
+  }, true);
+
   function paintConsent() {
     var b = bridge();
     if (!b || !b.switches) return;
@@ -136,6 +179,7 @@
       if (document.getElementById('notif-live')) b.net('notifs', '{}');
       if (document.getElementById('gal-grid')) b.net('gallery', '{}');
       if (document.getElementById('alerts-live')) b.net('alerts', '{}');
+      if (document.getElementById('zone-list')) paintZones();
       if (b.update && document.getElementById('upd-note')) b.update('state', '{}');
     }
   });
@@ -196,6 +240,14 @@
     if (ev === 'net:join') {
       if (d.ok) famShow('انضميت للعيلة', 'دلوقتي ماما تقدر تشوف موقعك وتكلمك.', null);
       else famShow('الكود مش صح', 'اتأكد من الكود واكتبه تاني. لو الكود صح وبرضه مش راضي، قول لماما.', null);
+      return;
+    }
+    if (ev === 'net:addZone') {
+      var zn = document.getElementById('zone-note');
+      if (zn) zn.textContent = d.ok ? 'المنطقة اتحفظت على موبايل الطفل.' : (d.error === 'noFix' ? 'لسه مفيش موقع من موبايل الطفل — استنى لما يبعت أول موقع.' : (d.error === 'noChild' ? 'مفيش موبايل طفل منضم للعيلة.' : 'ماحصلش، جرب تاني.'));
+      paintZones();
+      var inp2 = document.getElementById('zone-name');
+      if (d.ok && inp2) inp2.value = '';
       return;
     }
     if (ev === 'net:alerts') {

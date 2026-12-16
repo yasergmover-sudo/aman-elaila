@@ -88,6 +88,21 @@ public final class UsageWatch {
         return o;
     }
 
+    /** Minutes of real use today across the apps, for the parent's daily limit. */
+    static long minutesToday(Context c) {
+        try {
+            JSONObject o = summary(c);
+            return o.optLong("totalMinutes", 0);
+        } catch (Throwable t) { return 0; }
+    }
+
+    /** True when the parent's daily limit is switched on and today has used it up. */
+    static boolean limitReached(Context c, Prefs p) {
+        if (!p.sw("limit", false)) return false;
+        int cap = intOf(p.get("limit_min", "120"), 120);
+        return minutesToday(c) >= cap;
+    }
+
     /** True when this package should be blocked right now, by list or by the allowed-hours window. */
     static boolean blockedNow(Prefs p, String pkg) {
         if (pkg == null || pkg.isEmpty()) return false;
