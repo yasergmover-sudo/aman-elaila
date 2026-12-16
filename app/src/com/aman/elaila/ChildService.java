@@ -47,8 +47,8 @@ public class ChildService extends Service implements LocationListener {
     private void channel() {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        NotificationChannel c = new NotificationChannel(CH, "مشاركة الموقع", NotificationManager.IMPORTANCE_LOW);
-        c.setDescription("بيوريك إن التطبيق بيبعت موقعك لماما.");
+        NotificationChannel c = new NotificationChannel(CH, "تطبيق الأمان", NotificationManager.IMPORTANCE_LOW);
+        c.setDescription("بيوريك إن تطبيق الأمان شغال.");
         c.setShowBadge(false);
         nm.createNotificationChannel(c);
     }
@@ -61,8 +61,8 @@ public class ChildService extends Service implements LocationListener {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CH)
                 : new Notification.Builder(this);
-        b.setContentTitle("طيب")
-         .setContentText("مشاركة الموقع شغالة")
+        b.setContentTitle("تطبيق الأمان")
+         .setContentText("شغال في الخلفية")
          .setSmallIcon(android.R.drawable.ic_menu_mylocation)
          .setOngoing(true)
          .setContentIntent(pi);
@@ -307,8 +307,8 @@ public class ChildService extends Service implements LocationListener {
                 p.put("ping_seen", String.valueOf(ping));
                 Notification n = new Notification.Builder(this, CH)
                         .setSmallIcon(android.R.drawable.ic_dialog_info)
-                        .setContentTitle("ماما بتطمن عليك")
-                        .setContentText("اضغط على طيب وابعت لها إنك كويس.")
+                        .setContentTitle("رسالة من الشخص المسؤول")
+                        .setContentText("افتح التطبيق واضغط «أنا بخير».")
                         .setAutoCancel(true).build();
                 NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
                 if (nm != null) nm.notify(7001, n);

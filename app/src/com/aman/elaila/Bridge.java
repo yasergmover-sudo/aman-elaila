@@ -405,5 +405,16 @@ public class Bridge {
     public void introSeen() { p.put("intro_seen", "1"); }
 
     @JavascriptInterface
-    public void go(String page) { act.loadPage(page); }
+    public void go(String page) {
+        if ("child".equals(p.role())) {
+            if (page == null || page.isEmpty()) { act.loadPage(null); return; }
+            if (!("10-child-home.html".equals(page) || "11-consent.html".equals(page)
+                    || "13-setup.html".equals(page) || "14-family.html".equals(page)
+                    || "15-child-intro.html".equals(page) || "03-chat.html".equals(page))) {
+                act.loadPage("10-child-home.html");
+                return;
+            }
+        }
+        act.loadPage(page);
+    }
 }

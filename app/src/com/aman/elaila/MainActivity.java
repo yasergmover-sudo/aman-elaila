@@ -44,11 +44,23 @@ public class MainActivity extends Activity {
         Updater.schedule(this);
     }
 
+    /** The only pages a child phone may open. Everything else is a parent screen. */
+    private static boolean childPageAllowed(String page) {
+        if (page == null) return false;
+        return page.equals("10-child-home.html") || page.equals("11-consent.html")
+                || page.equals("13-setup.html") || page.equals("14-family.html")
+                || page.equals("15-child-intro.html") || page.equals("03-chat.html");
+    }
+
     /** Loads the role's home, or the role picker when no role is stored yet. */
     public void loadPage(String page) {
         String url;
         if (page != null && !page.isEmpty()) {
-            url = "file:///android_asset/www/" + page;
+            if ("child".equals(p.role()) && !childPageAllowed(page)) {
+                url = "file:///android_asset/www/10-child-home.html";
+            } else {
+                url = "file:///android_asset/www/" + page;
+            }
         } else {
             String role = p.role();
             if (role.isEmpty()) url = "file:///android_asset/www/00-role.html";

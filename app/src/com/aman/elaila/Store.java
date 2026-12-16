@@ -699,7 +699,8 @@ public final class Store {
                 o.put("ok", true);
                 o.put("uid", uid(p));
                 o.put("fam", fam(p));
-                o.put("code", code(p));
+                // the pairing code is the parent's key; a child phone never shows it again
+                o.put("code", "child".equals(p.role()) ? "" : code(p));
                 o.put("device", deviceId(p));
                 o.put("signedIn", !uid(p).isEmpty());
                 return o.toString();

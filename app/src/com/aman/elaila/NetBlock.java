@@ -75,7 +75,7 @@ public class NetBlock extends VpnService {
                 : new Notification.Builder(this);
         return b.setSmallIcon(android.R.drawable.ic_lock_lock)
                 .setContentTitle("النت مقفول دلوقتي")
-                .setContentText("ولي أمرك قفل النت. المحادثة معاه شغالة.")
+                .setContentText("النت مقفول مؤقتاً.")
                 .setOngoing(true)
                 .setContentIntent(pi)
                 .build();

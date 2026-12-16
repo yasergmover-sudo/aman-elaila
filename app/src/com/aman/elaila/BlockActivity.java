@@ -47,11 +47,11 @@ public class BlockActivity extends Activity {
         boolean isLimit = "limit".equals(getIntent().getStringExtra("reason"));
         if (isLimit) {
             title.setText("خلص وقت النهاردة");
-            body.setText("الوقت اليومي اللي ولي أمرك حدده خلص. بكرة يفتح تاني — ولو محتاج وقت زيادة، كلمه.");
+            body.setText("الوقت اليومي خلص. بكرة يفتح تاني — ولو محتاج وقت زيادة، اطلب من الشخص المسؤول.");
         } else {
             body.setText(app == null || app.isEmpty()
-                    ? "ولي أمرك حدّد وقت معيّن لاستخدام الموبايل، وده مش وقته."
-                    : "ولي أمرك قافل التطبيق ده دلوقتي.");
+                    ? "الوقت ده مش وقت استخدام الموبايل."
+                    : "التطبيق ده مقفول دلوقتي.");
         }
         body.setTextSize(14);
         body.setTextColor(Color.parseColor("#9FB8B1"));
@@ -59,7 +59,7 @@ public class BlockActivity extends Activity {
         body.setLineSpacing(6f, 1f);
 
         Button ask = new Button(this);
-        ask.setText("كلّم ولي أمرك");
+        ask.setText("اطلب مساعدة");
         ask.setAllCaps(false);
         ask.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {

@@ -10,7 +10,7 @@ FLAVOR=${1:-parent}
 VNAME=${VNAME:-0.1.0}
 VCODE=${VCODE:-1}
 PKG=com.aman.elaila.$FLAVOR
-if [ "$FLAVOR" = "child" ]; then LABEL="طيب"; else LABEL="طمنّي"; fi
+if [ "$FLAVOR" = "child" ]; then LABEL="أمان"; else LABEL="طمنّي"; fi
 WORK=$ROOT/build/$FLAVOR
 OUT=$ROOT/dist
 mkdir -p "$OUT"
@@ -21,10 +21,16 @@ sed -e "s/@PKG@/$PKG/" -e "s/@VCODE@/$VCODE/" -e "s/@VNAME@/$VNAME/" -e "s|@LABE
 
 cp -r "$ROOT/app/res" "$WORK/res"
 if [ -d "$ROOT/app/res-$FLAVOR" ]; then cp -r "$ROOT/app/res-$FLAVOR/." "$WORK/res/"; fi
+ASSETS=$ROOT/app/assets
+if [ "$FLAVOR" = "child" ]; then
+    cp -r "$ROOT/app/assets" "$WORK/assets"
+    python3 "$ROOT/tools_childify.py" "$WORK/assets" || { echo "CHILD ASSET CHECK FAILED"; exit 1; }
+    ASSETS=$WORK/assets
+fi
 "$BT/aapt2" compile --dir "$WORK/res" -o "$WORK/res.zip"
 "$BT/aapt2" link -o "$WORK/base.apk" -I "$PLAT" \
     --manifest "$WORK/AndroidManifest.xml" -R "$WORK/res.zip" \
-    -A "$ROOT/app/assets" --java "$WORK/gen" \
+    -A "$ASSETS" --java "$WORK/gen" \
     --min-sdk-version 24 --target-sdk-version 34 \
     --version-code "$VCODE" --version-name "$VNAME" --auto-add-overlay
 
