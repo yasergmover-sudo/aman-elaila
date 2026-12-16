@@ -167,6 +167,7 @@
     paintConsent();
     paintSwitches();
     paintProtection();
+    if (document.getElementById('limit-apps')) limitsLocalPaint();
     try {
       var info = JSON.parse(b.info());
       fill('model', info.model);
@@ -185,6 +186,7 @@
       if (document.getElementById('zone-list')) paintZones();
       if (document.getElementById('trail-live') || document.getElementById('week-live')) b.net('history', '{}');
       if (document.getElementById('usage-apps')) b.net('usageChild', '{}');
+      if (document.getElementById('limit-apps')) { b.net('usageChild', '{}'); b.net('appLimits', '{}'); }
       if (b.update && document.getElementById('upd-note')) b.update('state', '{}');
     }
   });
@@ -223,6 +225,24 @@
     var d = {};
     try { d = JSON.parse(json); } catch (e) { }
     if (ev === 'net:pushSwitches') { window.__amanPush(json); return; }
+    if (ev === 'net:appLimits') {
+      if (d && d.limits) LIM.caps = d.limits;
+      limitsLocalPaint();
+      return;
+    }
+    if (ev === 'net:setAppLimit') {
+      if (d && d.limits) LIM.caps = d.limits;
+      paintLimits();
+      return;
+    }
+    if (ev === 'net:pushAppLimits') {
+      var cn = document.getElementById('caps-note');
+      if (!cn) return;
+      if (d && d.ok) cn.textContent = 'اتحفظت على موبايل الطفل.';
+      else if (d && d.error === 'noChild') cn.textContent = 'مفيش موبايل طفل منضم للعيلة لحد الآن.';
+      else cn.textContent = 'ماحصلش، جرب تاني.';
+      return;
+    }
     if (ev === 'net:remoteLock') {
       var d0 = {}; try { d0 = JSON.parse(json); } catch (e) { }
       var s0 = document.getElementById('push-status');
@@ -256,6 +276,10 @@
       return;
     }
     if (ev === 'net:usageChild') {
+      LIM.total = (d && typeof d.totalMinutes === 'number') ? d.totalMinutes : LIM.total;
+      LIM.apps = (d && d.apps) ? d.apps : [];
+      LIM.installed = (d && d.installed) ? d.installed : [];
+      if (document.getElementById('limit-apps')) { limitsLocalPaint(); }
       var ub = document.getElementById('usage-apps');
       if (!ub) return;
       var apps = (d && d.apps) || [];
@@ -808,6 +832,140 @@
       return;
     }
   }, true);
+
+
+  // ---------- per-app daily limits ----------
+  var LIM = { total: -1, apps: [], installed: [], caps: {}, limitMin: 120, on: false };
+
+  function ar(n) {
+    var d = '٠١٢٣٤٥٦٧٨٩';
+    return String(n).replace(/[0-9]/g, function (c) { return d.charAt(+c); });
+  }
+
+  function mins(m) {
+    m = Math.max(0, Math.round(m || 0));
+    if (m < 60) return ar(m) + ' د';
+    var h = Math.floor(m / 60), r = m % 60;
+    return ar(h) + ' س' + (r ? ' ' + ar(r) + ' د' : '');
+  }
+
+  function paintLimits() {
+    if (!document.getElementById('limit-apps')) return;
+    var cap = LIM.on ? LIM.limitMin : 0;
+    var tot = LIM.total < 0 ? 0 : LIM.total;
+    var tEl = document.getElementById('st-total');
+    if (tEl) tEl.textContent = LIM.total < 0 ? '—' : mins(tot);
+    var cEl = document.getElementById('st-cap');
+    if (cEl) cEl.textContent = cap ? ('من حد ' + mins(cap)) : 'من غير حد يومي';
+    var lEl = document.getElementById('st-left');
+    if (lEl) {
+      if (!cap) { lEl.textContent = 'مفتوح'; lEl.className = 'chip'; }
+      else if (tot >= cap) { lEl.textContent = 'خلص'; lEl.className = 'chip amber'; }
+      else { lEl.textContent = 'فاضل ' + mins(cap - tot); lEl.className = 'chip teal'; }
+    }
+    var bar = document.getElementById('st-bar');
+    if (bar) bar.style.width = (cap ? Math.min(100, Math.round(tot * 100 / cap)) : 0) + '%';
+    var v = document.getElementById('st-limitval');
+    if (v) v.textContent = mins(LIM.limitMin);
+
+    var box = document.getElementById('limit-apps');
+    if (!box) return;
+    if (!LIM.apps.length) {
+      box.innerHTML = 'مفيش تطبيقات مستخدمة النهاردة لحد الآن. أول ما الطفل يستخدم حاجة هتظهر هنا.';
+      return;
+    }
+    var rows = [], seen = {};
+    for (var i0 = 0; i0 < LIM.apps.length; i0++) {
+      var a0 = LIM.apps[i0] || {};
+      if (!a0.pkg || seen[a0.pkg]) continue;
+      seen[a0.pkg] = 1;
+      rows.push({ pkg: a0.pkg, name: a0.name || a0.pkg, minutes: a0.minutes || 0 });
+    }
+    for (var i1 = 0; i1 < LIM.installed.length; i1++) {
+      var a1 = LIM.installed[i1] || {};
+      if (!a1.pkg || seen[a1.pkg]) continue;
+      seen[a1.pkg] = 1;
+      rows.push({ pkg: a1.pkg, name: a1.name || a1.pkg, minutes: 0 });
+    }
+    var h = '';
+    for (var i = 0; i < rows.length; i++) {
+      var a = rows[i];
+      var pkg = a.pkg;
+      if (!pkg) continue;
+      var used = a.minutes || 0;
+      var c = LIM.caps[pkg] || 0;
+      var pct = c ? Math.min(100, Math.round(used * 100 / c)) : 0;
+      h += '<div style="padding:10px 0;border-bottom:1px solid var(--line)">' +
+        '<div style="display:flex;align-items:center;gap:8px">' +
+        '<div class="grow" style="font-size:13px;font-weight:700;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(a.name || pkg) + '</div>' +
+        '<div style="flex:0 0 auto;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);border-radius:10px;padding:3px 9px">' +
+        '<span data-cap-minus="' + esc(pkg) + '" style="color:var(--ink3);cursor:pointer;font-size:14px;line-height:1">−</span>' +
+        '<span style="font-size:11.5px;font-weight:700;min-width:36px;text-align:center;white-space:nowrap">' + (c ? mins(c) : 'مفتوح') + '</span>' +
+        '<span data-cap-plus="' + esc(pkg) + '" style="color:var(--teal);cursor:pointer;font-size:14px;line-height:1">+</span></div>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:9px;margin-top:7px">' +
+        '<div class="bar" style="height:5px;flex:1"><i style="width:' + pct + '%;background:' + (c && used >= c ? '#E45B50' : 'rgba(55,203,173,.55)') + '"></i></div>' +
+        '<div style="flex:0 0 auto;font-size:11px;color:' + (c && used >= c ? '#F0897F' : 'var(--ink3)') + ';white-space:nowrap">' + mins(used) + '</div>' +
+        '</div></div>';
+    }
+    box.innerHTML = h;
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var b = bridge();
+
+    var plus = t.closest('[data-limit-plus]'), minus = t.closest('[data-limit-minus]');
+    if (plus || minus) {
+      e.preventDefault();
+      LIM.limitMin = Math.max(15, Math.min(600, LIM.limitMin + (plus ? 15 : -15)));
+      if (b && b.setLimitMin) b.setLimitMin(LIM.limitMin);
+      paintLimits();
+      if (b && b.settingsPush) b.settingsPush('');
+      return;
+    }
+
+    var cp = t.closest('[data-cap-plus]'), cm = t.closest('[data-cap-minus]');
+    if ((cp || cm) && b && b.net) {
+      e.preventDefault();
+      var pkg = (cp || cm).getAttribute(cp ? 'data-cap-plus' : 'data-cap-minus');
+      var cur = LIM.caps[pkg] || 0;
+      var next = cp ? (cur === 0 ? 30 : cur + 15) : (cur <= 15 ? 0 : cur - 15);
+      if (next > 600) next = 600;
+      LIM.caps[pkg] = next;
+      if (!next) delete LIM.caps[pkg];
+      paintLimits();
+      net('setAppLimit', { pkg: pkg, min: next });
+      return;
+    }
+
+    if (t.closest('[data-caps-save]') && b && b.net) {
+      e.preventDefault();
+      var n0 = document.getElementById('caps-note');
+      if (n0) n0.textContent = 'بنحفظ…';
+      net('pushAppLimits', {});
+      return;
+    }
+
+    if (t.closest('[data-refresh-limits]') && b && b.net) {
+      e.preventDefault();
+      net('usageChild', {});
+      net('appLimits', {});
+      return;
+    }
+  }, true);
+
+  function limitsLocalPaint() {
+    var b = bridge();
+    if (!b || !b.limitsLocal) return;
+    try {
+      var d = JSON.parse(b.limitsLocal());
+      if (typeof d.limitMin === 'number') LIM.limitMin = d.limitMin;
+      LIM.on = !!d.on;
+    } catch (e) { }
+    paintLimits();
+  }
 
   window.__amanPush = function (json) {
     var d = {};

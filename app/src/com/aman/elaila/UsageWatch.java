@@ -82,7 +82,7 @@ public final class UsageWatch {
             for (Map.Entry<String, Long> e : m.entrySet()) total += e.getValue();
             org.json.JSONArray apps = new org.json.JSONArray();
             android.content.pm.PackageManager pm = c.getPackageManager();
-            for (int i = 0; i < list.size() && i < 8; i++) {
+            for (int i = 0; i < list.size() && i < 12; i++) {
                 String pkg = list.get(i).getKey();
                 long mins = list.get(i).getValue() / 60000L;
                 if (mins <= 0) continue;
@@ -91,10 +91,12 @@ public final class UsageWatch {
                 catch (Throwable t) { label = pkg; }
                 JSONObject a = new JSONObject();
                 a.put("name", label);
+                a.put("pkg", pkg);
                 a.put("minutes", mins);
                 apps.put(a);
             }
             o.put("apps", apps);
+            o.put("installed", installed(c));
             o.put("dataMb", dataTodayMb(c, new Prefs(c)));
             o.put("totalMinutes", total / 60000L);
             o.put("top", top.toString());
@@ -200,6 +202,69 @@ public final class UsageWatch {
             long delta = Math.max(0, now - base);
             return delta / (1024L * 1024L);
         } catch (Throwable t) { return 0; }
+    }
+
+    /** The apps this phone can open, so the parent can set a limit before the app is ever used. */
+    static JSONArray installed(Context c) {
+        JSONArray out = new JSONArray();
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                    .addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+            java.util.List<android.content.pm.ResolveInfo> list = pm.queryIntentActivities(i, 0);
+            java.util.HashSet<String> seen = new java.util.HashSet<>();
+            for (android.content.pm.ResolveInfo ri : list) {
+                if (ri == null || ri.activityInfo == null) continue;
+                String pkg = ri.activityInfo.packageName;
+                if (pkg == null || pkg.isEmpty()) continue;
+                if (pkg.equals(c.getPackageName())) continue;
+                if (pkg.equals("com.android.settings")) continue;
+                if (!seen.add(pkg)) continue;
+                JSONObject o = new JSONObject();
+                o.put("pkg", pkg);
+                try { o.put("name", String.valueOf(ri.loadLabel(pm))); } catch (Throwable t) { o.put("name", pkg); }
+                out.put(o);
+            }
+        } catch (Throwable t) { }
+        return out;
+    }
+
+    /** Minutes of use today for one package. */
+    static long minutesFor(Context c, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return 0;
+        Long v = todayPerApp(c).get(pkg);
+        return v == null ? 0L : v / 60000L;
+    }
+
+    /** The parent's per-app caps, as {"package": minutes}. */
+    static JSONObject caps(Prefs p) {
+        try { return new JSONObject(p.get("app_limits", "{}")); }
+        catch (Throwable t) { return new JSONObject(); }
+    }
+
+    /** The cap in minutes the parent set for this app, or 0 when there is none. */
+    static int capFor(Prefs p, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return 0;
+        try { return caps(p).optInt(pkg, 0); } catch (Throwable t) { return 0; }
+    }
+
+    /** True when this app has used up its own daily cap today. */
+    static boolean appLimitHit(Context c, Prefs p, String pkg) {
+        if (!p.sw("applimits", false)) return false;
+        if (pkg == null || pkg.isEmpty()) return false;
+        if (pkg.equals(p.get("pkg", ""))) return false;
+        if (pkg.startsWith("com.android.systemui") || pkg.equals("com.android.settings")) return false;
+        int cap = capFor(p, pkg);
+        if (cap <= 0) return false;
+        return minutesFor(c, pkg) >= cap;
+    }
+
+    /** The app's own name for the cover screen, falling back to the package. */
+    static String labelOf(Context c, String pkg) {
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+        } catch (Throwable t) { return pkg == null ? "" : pkg; }
     }
 
     static int intOf(String s, int def) {

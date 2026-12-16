@@ -44,8 +44,13 @@ public class BlockActivity extends Activity {
 
         TextView body = new TextView(this);
         String app = getIntent().getStringExtra("app");
-        boolean isLimit = "limit".equals(getIntent().getStringExtra("reason"));
-        if (isLimit) {
+        String reason = getIntent().getStringExtra("reason");
+        boolean isLimit = "limit".equals(reason);
+        boolean isAppLimit = "applimit".equals(reason);
+        if (isAppLimit) {
+            title.setText("وقت " + (app == null || app.isEmpty() ? "التطبيق ده" : app) + " خلص");
+            body.setText("التطبيق ده له وقت محدد في اليوم، وخلص. بكرة يفتح تاني — ولو محتاج وقت زيادة، اطلب من الشخص المسؤول.");
+        } else if (isLimit) {
             title.setText("خلص وقت النهاردة");
             body.setText("الوقت اليومي خلص. بكرة يفتح تاني — ولو محتاج وقت زيادة، اطلب من الشخص المسؤول.");
         } else {
@@ -71,7 +76,7 @@ public class BlockActivity extends Activity {
             }
         });
 
-        if (isLimit) {
+        if (isLimit || isAppLimit) {
             Button more = new Button(this);
             more.setText("اطلب ١٥ دقيقة زيادة");
             more.setAllCaps(false);
@@ -80,7 +85,10 @@ public class BlockActivity extends Activity {
                     more.setText("اتبعت الطلب…");
                     new Thread(new Runnable() {
                         @Override public void run() {
-                            try { Store.sendAlert(new Prefs(BlockActivity.this), "extend", "الطفل طلب ١٥ دقيقة زيادة"); }
+                            try {
+                                Store.sendAlert(new Prefs(BlockActivity.this), "extend",
+                                        "الطفل طلب ١٥ دقيقة زيادة" + (isAppLimit && app != null ? " على " + app : ""));
+                            }
                             catch (Throwable t) { }
                         }
                     }).start();

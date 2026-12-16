@@ -189,6 +189,28 @@ public class ChildService extends Service implements LocationListener {
                                 }
                             }).start();
                         }
+                    } else if (UsageWatch.appLimitHit(ChildService.this, p, fg) && now - last > 15000L) {
+                        final String cappedApp = fg;
+                        final String cappedName = UsageWatch.labelOf(ChildService.this, fg);
+                        Intent i = new Intent(ChildService.this, BlockActivity.class);
+                        i.putExtra("app", cappedName);
+                        i.putExtra("reason", "applimit");
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                        // one word to the parent per app per day, and a line in the child's own log
+                        java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+                        String dayKey = "applimit_alert_" + cappedApp + "_" + df.format(new java.util.Date());
+                        if (!"1".equals(p.get(dayKey, ""))) {
+                            p.put(dayKey, "1");
+                            ConsentLog.add(ChildService.this, "limit_app:" + cappedName);
+                            new Thread(new Runnable() {
+                                @Override public void run() {
+                                    try {
+                                        Store.sendAlert(p, "applimit", "خلص وقت " + cappedName + " النهاردة");
+                                    } catch (Throwable t) { }
+                                }
+                            }).start();
+                        }
                     } else if (UsageWatch.limitReached(ChildService.this, p) && now - last > 60000L) {
                         Intent i = new Intent(ChildService.this, BlockActivity.class);
                         i.putExtra("reason", "limit");

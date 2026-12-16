@@ -77,7 +77,7 @@ public class Bridge {
             String[] keys = {"location","history","zones","gpsalert","netalert","limit","bedtime",
                              "appblock","notif","gallery","camera","screen","alerts","weekly",
                              "parent2","consent","chat","hide","admin","netpause","installblock","dnsfilter",
-                             "consent_notif","consent_gallery","consent_calls","consent_sms"};
+                             "consent_notif","consent_gallery","consent_calls","consent_sms","applimits"};
             for (String k : keys) o.put(k, p.sw(k, true));
             o.put("ok", true);
             return o.toString();
@@ -544,6 +544,28 @@ public class Bridge {
                 act.emit("net:pushSwitches", r);
             }
         }).start();
+    }
+
+    /** The daily limit this phone holds, and whether the two time switches are on. */
+    @JavascriptInterface
+    public String limitsLocal() {
+        try {
+            int min = 120;
+            try { min = Integer.parseInt(p.get("limit_min", "120").trim()); } catch (Exception e) { }
+            return new JSONObject().put("ok", true)
+                    .put("limitMin", min)
+                    .put("on", p.sw("limit", false))
+                    .put("appLimitsOn", p.sw("applimits", false))
+                    .toString();
+        } catch (Exception e) { return err(e.toString()); }
+    }
+
+    /** Sets the device-wide daily limit in minutes; the screen pushes it to the child. */
+    @JavascriptInterface
+    public void setLimitMin(int min) {
+        if (min < 15) min = 15;
+        if (min > 600) min = 600;
+        p.put("limit_min", String.valueOf(min));
     }
 
     /** Today's usage on this phone (the child's own numbers). */

@@ -8,4 +8,5 @@ html,body{margin:0;padding:0;height:100%;background:#080C0B;overflow:hidden;
 .screen.hasnav .body{margin-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
 .nav{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));height:calc(82px + env(safe-area-inset-bottom,0px))}
 .nav .item{cursor:pointer;-webkit-user-select:none;user-select:none}
-.body{-webkit-overflow-scrolling:touch}
+.body{-webkit-overflow-scrolling:touch;overflow-y:auto;overflow-x:hidden;padding-top:10px;padding-bottom:18px}
+.body::-webkit-scrollbar{width:0;height:0}

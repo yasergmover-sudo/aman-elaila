@@ -317,7 +317,8 @@ public final class Store {
 
     private static void applySettings(Prefs p, JSONObject fields) throws Exception {
         String[] switches = {"location","bedtime","notif","gallery","history","zones",
-                             "gpsalert","netalert","weekly","appblock","limit","netpause","dnsfilter","school","calls","sms"};
+                             "gpsalert","netalert","weekly","appblock","limit","netpause","dnsfilter","school","calls","sms",
+                             "applimits"};
         for (String k : switches) {
             JSONObject f = fields.optJSONObject(k);
             if (f != null) p.setSw(k, f.optBoolean("booleanValue", p.sw(k, true)));
@@ -386,6 +387,21 @@ public final class Store {
         if (lock != null) p.put("lock_at", lock.optString("integerValue", "0"));
         JSONObject wp = fields.optJSONObject("wallpaper");
         if (wp != null) p.put("wallpaper_b64", wp.optString("stringValue", ""));
+        JSONObject al = fields.optJSONObject("appLimits");
+        if (al != null) {
+            JSONObject mf = al.optJSONObject("mapValue") == null
+                    ? null : al.optJSONObject("mapValue").optJSONObject("fields");
+            JSONObject caps = new JSONObject();
+            if (mf != null) {
+                java.util.Iterator<String> it = mf.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    long v = longOf(mf.optJSONObject(k));
+                    if (v > 0) caps.put(k, v);
+                }
+            }
+            p.put("app_limits", caps.toString());
+        }
         p.put("block_list", joinArray(fields.optJSONObject("blocked")));
         p.put("allow_list", joinArray(fields.optJSONObject("allow")));
         p.put("settings_ts", String.valueOf(System.currentTimeMillis()));
@@ -417,6 +433,7 @@ public final class Store {
                     .put("totalMinutes", num(summary.optLong("totalMinutes", 0)))
                     .put("top", str(summary.optString("top", "")))
                     .put("apps", str(summary.optJSONArray("apps") == null ? "[]" : summary.optJSONArray("apps").toString()))
+                    .put("installed", str(summary.optJSONArray("installed") == null ? "[]" : summary.optJSONArray("installed").toString()))
                     .put("dataMb", num(summary.optLong("dataMb", 0)))
                     .put("ts", num(System.currentTimeMillis()));
             r = patch(p, "families/" + f + "/usage/" + uid(p), fields);
@@ -529,6 +546,8 @@ public final class Store {
             o.put("totalMinutes", fl == null ? 0 : longOf(fl.optJSONObject("totalMinutes")));
             String apps = fl == null || fl.optJSONObject("apps") == null ? "[]" : fl.optJSONObject("apps").optString("stringValue", "[]");
             o.put("apps", new JSONArray(apps));
+            String inst = fl == null || fl.optJSONObject("installed") == null ? "[]" : fl.optJSONObject("installed").optString("stringValue", "[]");
+            o.put("installed", new JSONArray(inst));
             o.put("dataMb", fl == null ? 0 : longOf(fl.optJSONObject("dataMb")));
             return o.toString();
         } catch (Exception ex) { return err("readUsage", r); }
@@ -798,6 +817,67 @@ public final class Store {
         } catch (Exception ex) { return ""; }
     }
 
+    /** A Firestore map of integers, for the per-app caps. */
+    private static JSONObject mapInts(JSONObject src) {
+        JSONObject out = new JSONObject();
+        try {
+            JSONObject f = new JSONObject();
+            java.util.Iterator<String> it = src.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                int v = src.optInt(k, 0);
+                if (v > 0) f.put(k, num(v));
+            }
+            out.put("mapValue", new JSONObject().put("fields", f));
+        } catch (Exception e) { }
+        return out;
+    }
+
+    /** Where this phone keeps the caps it set for one child device. */
+    private static String capsKey(String deviceId) {
+        return "app_limits_" + (deviceId == null || deviceId.isEmpty() ? "-" : deviceId);
+    }
+
+    /** The caps this phone holds for a child device. */
+    static JSONObject localCaps(Prefs p, String deviceId) {
+        try { return new JSONObject(p.get(capsKey(deviceId), "{}")); }
+        catch (Exception e) { return new JSONObject(); }
+    }
+
+    /** Reads the caps that are actually on the child's settings doc. */
+    static String readAppLimits(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            String dev = firstChildDevice(p);
+            if (dev.isEmpty()) return err("noChild", null);
+            r = read(p, "families/" + f + "/settings/" + dev);
+            JSONObject caps = new JSONObject();
+            if (r.ok()) {
+                JSONObject fl = new JSONObject(r.body).optJSONObject("fields");
+                JSONObject m = fl == null || fl.optJSONObject("appLimits") == null
+                        ? null : fl.optJSONObject("appLimits").optJSONObject("mapValue");
+                JSONObject mf = m == null ? null : m.optJSONObject("fields");
+                if (mf != null) {
+                    java.util.Iterator<String> it = mf.keys();
+                    while (it.hasNext()) {
+                        String k = it.next();
+                        caps.put(k, longOf(mf.optJSONObject(k)));
+                    }
+                }
+            }
+            // a cap the parent just set on this phone wins over the older copy on the server
+            JSONObject loc = localCaps(p, dev);
+            java.util.Iterator<String> it2 = loc.keys();
+            while (it2.hasNext()) {
+                String k = it2.next();
+                if (!caps.has(k)) caps.put(k, loc.optLong(k));
+            }
+            return new JSONObject().put("ok", true).put("device", dev).put("limits", caps).toString();
+        } catch (Exception ex) { return err("readAppLimits", r); }
+    }
+
     /** Writes the parent's switches and blocking rules to one child's settings doc. */
     static String pushSwitches(Prefs p, String childUid) {
         try {
@@ -837,7 +917,10 @@ public final class Store {
                     .put("hide", bool(p.sw("hide", false)))
                     .put("admin", bool(p.sw("admin", false)))
                     .put("blocked", arr(p.get("block_list", "")))
-                    .put("allow", arr(p.get("allow_list", "")));
+                    .put("allow", arr(p.get("allow_list", "")))
+                    .put("applimits", bool(p.sw("applimits", false)));
+            JSONObject caps = localCaps(p, childUid);
+            if (caps.length() > 0) fields.put("appLimits", mapInts(caps));
             return writeSettings(p, childUid, fields);
         } catch (Exception e) { return err("pushSwitches", null); }
     }
@@ -873,6 +956,29 @@ public final class Store {
             if ("pushGallery".equals(action)) return pushGallery(p, a.optString("items", "[]"));
             if ("pushPhoto".equals(action)) return pushPhoto(p, a.optString("id", ""), a.optString("photo", ""));
             if ("pushNotifs".equals(action)) return pushNotifs(p, a.optString("items", "[]"));
+            if ("appLimits".equals(action)) return readAppLimits(p);
+            if ("setAppLimit".equals(action)) {
+                String dev = firstChildDevice(p);
+                if (dev.isEmpty()) return err("noChild", null);
+                JSONObject caps = localCaps(p, dev);
+                String pkg = a.optString("pkg", "");
+                int min = a.optInt("min", 0);
+                if (!pkg.isEmpty()) {
+                    if (min > 0) caps.put(pkg, min); else caps.remove(pkg);
+                }
+                p.put(capsKey(dev), caps.toString());
+                JSONObject o = new JSONObject();
+                o.put("ok", true);
+                o.put("limits", caps);
+                return o.toString();
+            }
+            if ("pushAppLimits".equals(action)) {
+                String dev = firstChildDevice(p);
+                if (dev.isEmpty()) return err("noChild", null);
+                JSONObject caps = localCaps(p, dev);
+                JSONObject f = new JSONObject().put("appLimits", mapInts(caps));
+                return writeSettings(p, dev, f);
+            }
             if ("blockList".equals(action)) {
                 p.put("block_list", a.optString("list", ""));
                 p.put("win_start", String.valueOf(a.optInt("start", 22)));
