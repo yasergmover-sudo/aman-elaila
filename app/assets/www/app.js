@@ -168,6 +168,7 @@
     paintSwitches();
     paintProtection();
     if (document.getElementById('limit-apps')) limitsLocalPaint();
+    paintNsfw();
     try {
       var info = JSON.parse(b.info());
       fill('model', info.model);
@@ -225,6 +226,18 @@
     var d = {};
     try { d = JSON.parse(json); } catch (e) { }
     if (ev === 'net:pushSwitches') { window.__amanPush(json); return; }
+    if (ev === 'net:nsfwDownload') {
+      var nd = document.getElementById('nsfw-note');
+      paintNsfw();
+      if (nd) nd.textContent = (d && d.ok) ? 'الموديل نزل وجاهز.' : 'التنزيل ماحصلش. جرب تاني وانت على واي فاي.';
+      return;
+    }
+    if (ev === 'net:nsfwScan') {
+      var ns = document.getElementById('nsfw-note');
+      paintNsfw();
+      if (ns) ns.textContent = (d && d.ok) ? ('اتفحص ' + ar(d.looked || 0) + ' صورة، و' + ar(d.hits || 0) + ' عدّت الحد.') : 'الفحص مش شغال — اتأكد إن المفتاح مفتوح والموديل نزل.';
+      return;
+    }
     if (ev === 'net:appLimits') {
       if (d && d.limits) LIM.caps = d.limits;
       limitsLocalPaint();
@@ -966,6 +979,51 @@
     } catch (e) { }
     paintLimits();
   }
+
+
+  // ---------- image screening ----------
+  function paintNsfw() {
+    var b = bridge();
+    var el = document.getElementById('nsfw-state');
+    if (!el || !b || !b.nsfwState) return;
+    var d = {};
+    try { d = JSON.parse(b.nsfwState()); } catch (e) { return; }
+    var note = document.getElementById('nsfw-note');
+    if (!d.ready) {
+      el.textContent = d.got && d.got > 0 ? ('بينزّل… ' + Math.round(d.got / 1048576) + ' ميجا') : 'الموديل مش موجود — نزّله مرة واحدة';
+      if (note && d.on) note.textContent = 'المفتاح مفتوح بس الفحص مش شغال غير لما الموديل ينزل.';
+      return;
+    }
+    if (!d.consent) el.textContent = 'الموديل جاهز · مستني موافقة الطفل على الصور';
+    else if (!d.on) el.textContent = 'الموديل جاهز · المفتاح مقفول';
+    else el.textContent = 'شغال على الموبايل · حساسية ' + ar(parseInt(d.threshold || '80', 10)) + '٪';
+    if (note && d.last) {
+      try {
+        var l = JSON.parse(d.last);
+        note.textContent = 'آخر صورة عدّت الحد: ' + new Date(l.at).toLocaleString('ar-EG') + ' (' + ar(l.score) + '٪)';
+      } catch (e2) { }
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var b = bridge();
+    if (t.closest('[data-nsfw-dl]') && b && b.nsfwDownload) {
+      e.preventDefault();
+      var el = document.getElementById('nsfw-state');
+      if (el) el.textContent = 'بننزّل الموديل… (٢٣ ميجا، مرة واحدة)';
+      b.nsfwDownload();
+      return;
+    }
+    if (t.closest('[data-nsfw-scan]') && b && b.nsfwScan) {
+      e.preventDefault();
+      var n = document.getElementById('nsfw-note');
+      if (n) n.textContent = 'بنفحص آخر الصور…';
+      b.nsfwScan();
+      return;
+    }
+  }, true);
 
   window.__amanPush = function (json) {
     var d = {};

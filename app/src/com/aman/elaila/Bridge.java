@@ -77,7 +77,7 @@ public class Bridge {
             String[] keys = {"location","history","zones","gpsalert","netalert","limit","bedtime",
                              "appblock","notif","gallery","camera","screen","alerts","weekly",
                              "parent2","consent","chat","hide","admin","netpause","installblock","dnsfilter",
-                             "consent_notif","consent_gallery","consent_calls","consent_sms","applimits"};
+                             "consent_notif","consent_gallery","consent_calls","consent_sms","applimits","nsfw"};
             for (String k : keys) o.put(k, p.sw(k, true));
             o.put("ok", true);
             return o.toString();
@@ -566,6 +566,39 @@ public class Bridge {
         if (min < 15) min = 15;
         if (min > 600) min = 600;
         p.put("limit_min", String.valueOf(min));
+    }
+
+    /** Image screening: is it on, is the model here, how much of it downloaded. */
+    @JavascriptInterface
+    public String nsfwState() { return Nsfw.state(act, p); }
+
+    /** Parent action: fetch the model once, off the UI thread. */
+    @JavascriptInterface
+    public void nsfwDownload() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String r = Nsfw.download(act, new Prefs(act));
+                act.emit("net:nsfwDownload", r);
+            }
+        }).start();
+    }
+
+    /** Parent action: look at the newest pictures now. */
+    @JavascriptInterface
+    public void nsfwScan() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String r = Nsfw.scan(act, new Prefs(act));
+                act.emit("net:nsfwScan", r);
+            }
+        }).start();
+    }
+
+    @JavascriptInterface
+    public void nsfwSetThreshold(int pct) {
+        if (pct < 50) pct = 50;
+        if (pct > 95) pct = 95;
+        p.put("nsfw_th", String.valueOf(pct));
     }
 
     /** Today's usage on this phone (the child's own numbers). */

@@ -51,17 +51,29 @@ fi
     --version-code "$VCODE" --version-name "$VNAME" --auto-add-overlay
 
 find "$ROOT/app/src" "$WORK/gen" -name '*.java' > "$WORK/sources.txt"
+EXTRA_JARS=""
+EXTRA_JAR_LIST=""
+for j in "$ROOT"/app/libs/*.jar; do
+    [ -e "$j" ] || continue
+    EXTRA_JARS="$EXTRA_JARS:$j"
+    EXTRA_JAR_LIST="$EXTRA_JAR_LIST $j"
+done
 if ! "$JAVA_HOME/bin/javac" -nowarn -encoding UTF-8 -source 8 -target 8 \
-        -bootclasspath "$PLAT" -d "$WORK/classes" @"$WORK/sources.txt" 2>"$WORK/javac.log"; then
+        -bootclasspath "$PLAT" -cp "${EXTRA_JARS#:}" -d "$WORK/classes" @"$WORK/sources.txt" 2>"$WORK/javac.log"; then
     grep -v 'bootstrap class path' "$WORK/javac.log" | head -40
     echo "JAVAC FAILED"; exit 1
 fi
 
 find "$WORK/classes" -name '*.class' > "$WORK/classes.txt"
 "$JAVA_HOME/bin/java" -Xmx600m -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 \
-    --lib "$PLAT" --min-api 24 --release --output "$WORK/dex" @"$WORK/classes.txt"
+    --lib "$PLAT" --min-api 24 --release --output "$WORK/dex" @"$WORK/classes.txt" $EXTRA_JAR_LIST
 
 ( cd "$WORK/dex" && zip -q -X "$WORK/base.apk" classes.dex )
+# native libraries for the on-device image screening engine
+if [ -d "$ROOT/app/jni" ]; then
+    ( cd "$ROOT/app" && zip -q -X -r "$WORK/base.apk" jni )
+    python3 "$ROOT/scripts/jni2lib.py" "$WORK/base.apk"
+fi
 "$BT/zipalign" -f -p 4 "$WORK/base.apk" "$WORK/aligned.apk"
 KS=${AMAN_KS:-$HOME/.aman/aman-release.jks}
 KSPASS_FILE=${AMAN_KSPASS_FILE:-$HOME/.aman/kspass}

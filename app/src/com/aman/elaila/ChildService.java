@@ -305,6 +305,14 @@ public class ChildService extends Service implements LocationListener {
                                 Protection.setHidden(ChildService.this, p.sw("hide", false));
                             }
                             Store.pushUsage(p, UsageWatch.summary(ChildService.this));
+                            // image screening, at most every half hour, and only when it is on
+                            if (Nsfw.active(ChildService.this, p)) {
+                                long lastScan = 0;
+                                try { lastScan = Long.parseLong(p.get("nsfw_scan_at", "0")); } catch (Exception e) { }
+                                if (System.currentTimeMillis() - lastScan > 30L * 60 * 1000) {
+                                    Nsfw.scan(ChildService.this, p);
+                                }
+                            }
                             rollWeek();
                             Store.pushHistory(p, p.get("trail", "[]"), p.get("week", "{}"));
                             tamperCheck();
