@@ -184,6 +184,20 @@ public final class Store {
         } catch (Exception ex) { return err("joinState", r); }
     }
 
+    /** Parent action: make an approved member a parent too, or take that away. */
+    static String setMemberRole(Prefs p, String memberUid, String role) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            if (memberUid == null || memberUid.isEmpty()) return err("noUid", null);
+            if (!"parent".equals(role) && !"child".equals(role)) return err("badRole", null);
+            JSONObject fields = new JSONObject().put("role", str(role));
+            r = patch(p, "families/" + f + "/members/" + memberUid, fields);
+            return r.ok() ? ok() : err("setMemberRole", r);
+        } catch (Exception ex) { return err("setMemberRole", r); }
+    }
+
     /** Parent action: let a waiting device in. */
     static String approveMember(Prefs p, String memberUid, boolean on) {
         Net.Res r = null;
@@ -985,6 +999,7 @@ public final class Store {
             if ("usageChild".equals(action)) return readUsage(p);
             if ("comms".equals(action)) return readComms(p);
             if ("joinState".equals(action)) return joinState(p);
+            if ("setMemberRole".equals(action)) return setMemberRole(p, a.optString("uid", ""), a.optString("role", "child"));
             if ("approveMember".equals(action)) return approveMember(p, a.optString("uid", ""), a.optBoolean("on", true));
             if ("setController".equals(action)) return setController(p, a.optString("uid", ""), a.optBoolean("on", false));
             if ("setDeviceRole".equals(action)) return setDeviceRole(p, a.optString("device", ""), a.optString("role", "child"));

@@ -69,6 +69,14 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    var mr = t.closest('[data-mrole]');
+    if (mr && bridge() && bridge().net) {
+      e.preventDefault();
+      var now = mr.getAttribute('data-mrole-now');
+      mr.textContent = '…';
+      bridge().net('setMemberRole', JSON.stringify({ uid: mr.getAttribute('data-mrole'), role: now === 'parent' ? 'child' : 'parent' }));
+      return;
+    }
     var ap = t.closest('[data-approve]');
     if (ap && bridge() && bridge().net) {
       e.preventDefault();
@@ -176,6 +184,7 @@
     paintProtection();
     if (document.getElementById('limit-apps')) limitsLocalPaint();
     paintNsfw();
+    paintSelfCheck();
     try {
       var info = JSON.parse(b.info());
       fill('model', info.model);
@@ -308,12 +317,12 @@
       var pb = document.getElementById('pending-live');
       if (!pb) return;
       var docs2 = (d && d.documents) || [];
-      var ph = '', pcount = 0;
+      var ph = '', pcount = 0, approved = [];
       for (var i6 = 0; i6 < docs2.length; i6++) {
         var f6 = docs2[i6].fields || {};
         var uid6 = (docs2[i6].name || '').split('/').pop();
         var ap6 = !!(f6.approved && f6.approved.booleanValue);
-        if (ap6) continue;
+        if (ap6) { approved.push({ uid: uid6, role: (f6.role && f6.role.stringValue) || 'child', name: nm6 }); continue; }
         pcount++;
         var nm6 = (f6.name && f6.name.stringValue) || 'جهاز جديد';
         ph += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)">' +
@@ -321,7 +330,22 @@
           '<div style="font-size:10.5px;color:var(--ink3)">مستني موافقتك</div></div>' +
           '<div class="btn ghost sm" data-approve="' + esc(uid6) + '" style="height:30px;padding:0 12px;font-size:11px">أوافق</div></div>';
       }
-      pb.innerHTML = pcount ? ph : 'مفيش طلبات مستنية.';
+      if (approved.length > 1) {
+        ph += '<div style="font-size:10.5px;color:var(--ink3);margin:12px 0 2px">مين ولي أمر؟</div>';
+        for (var i8 = 0; i8 < approved.length; i8++) {
+          var m8 = approved[i8];
+          ph += '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)">' +
+            '<div class="grow" style="font-size:12px;color:var(--ink)">' + esc(m8.name) + '</div>' +
+            '<div class="chip ' + (m8.role === 'parent' ? 'teal' : '') + '" data-mrole="' + esc(m8.uid) + '" data-mrole-now="' + esc(m8.role) + '" style="height:26px;padding:0 10px;font-size:10.5px;cursor:pointer">' +
+            (m8.role === 'parent' ? 'ولي أمر' : 'طفل') + '</div></div>';
+        }
+      }
+      pb.innerHTML = pcount || approved.length > 1 ? ph : 'مفيش طلبات مستنية.';
+      return;
+    }
+    if (ev === 'net:setMemberRole') {
+      var b4 = bridge();
+      if (b4 && b4.net) b4.net('members', '{}');
       return;
     }
     if (ev === 'net:approveMember') {
@@ -1072,6 +1096,55 @@
       b.nsfwScan();
       return;
     }
+  }, true);
+
+
+  // ---------- device self-check ----------
+  function paintSelfCheck() {
+    var b = bridge();
+    var box = document.getElementById('sc-list');
+    if (!box || !b || !b.selfCheck) return;
+    var d = {};
+    try { d = JSON.parse(b.selfCheck()); } catch (e) { return; }
+    var items = (d && d.items) || [];
+    var bad = (d && typeof d.bad === 'number') ? d.bad : 0;
+    var t = document.getElementById('sc-title');
+    var s = document.getElementById('sc-sub');
+    var dot = document.getElementById('sc-dot');
+    if (t) t.textContent = bad === 0 ? 'كله شغال على الجهاز ده' : (bad === 1 ? 'حاجة واحدة ناقصة' : (ar(bad) + ' حاجات ناقصة'));
+    if (s) s.textContent = bad === 0 ? 'مفيش حاجة محتاجة منك' : 'دوس على الزرار جنب كل حاجة عشان تظبطها';
+    if (dot) { dot.textContent = bad === 0 ? '✓' : '!'; dot.style.background = bad === 0 ? 'rgba(55,203,173,.14)' : 'rgba(230,169,78,.14)'; dot.style.color = bad === 0 ? '#7FE3CE' : '#F0BC6E'; }
+    var h = '';
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i] || {};
+      var ok = !!it.ok;
+      h += '<div style="display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line)">' +
+        '<div style="width:9px;height:9px;border-radius:5px;flex:0 0 auto;background:' + (ok ? '#37CBAD' : '#E6A94E') + '"></div>' +
+        '<div class="grow"><div style="font-size:12.5px;font-weight:700;color:var(--ink)">' + esc(it.name || '') + '</div>' +
+        '<div style="font-size:10.5px;color:var(--ink3);margin-top:2px">' + esc(it.detail || '') + '</div></div>' +
+        (ok ? '<div class="chip teal" style="height:24px;font-size:10px;padding:0 9px">شغال</div>'
+            : '<div class="btn ghost sm" data-sc-fix="' + esc(it.fix || '') + '" style="height:28px;padding:0 11px;font-size:11px">اظبطها</div>') +
+        '</div>';
+    }
+    box.innerHTML = h || 'مفيش حاجة تتفحص.';
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var b = bridge();
+    if (t.closest('[data-sc-refresh]')) { e.preventDefault(); paintSelfCheck(); return; }
+    var fx = t.closest('[data-sc-fix]');
+    if (!fx || !b) return;
+    e.preventDefault();
+    var k = fx.getAttribute('data-sc-fix');
+    if (k === 'loc') { if (b.request) b.request('location'); }
+    else if (k === 'notif_perm') { if (b.request) b.request('notifications'); }
+    else if (k === 'service') { if (b.startTracking) b.startTracking(); }
+    else if (k === 'family') { if (b.go) b.go('13-setup.html'); }
+    else if (k === 'model') { if (b.go) b.go('09-settings.html'); }
+    else if (k) { if (b.openSetting) b.openSetting(k); }
+    setTimeout(paintSelfCheck, 1500);
   }, true);
 
   window.__amanPush = function (json) {

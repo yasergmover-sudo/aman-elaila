@@ -568,6 +568,10 @@ public class Bridge {
         p.put("limit_min", String.valueOf(min));
     }
 
+    /** The whole device, checked here and now: what works, what needs a switch. */
+    @JavascriptInterface
+    public String selfCheck() { return SelfCheck.run(act, p); }
+
     /** Image screening: is it on, is the model here, how much of it downloaded. */
     @JavascriptInterface
     public String nsfwState() { return Nsfw.state(act, p); }
