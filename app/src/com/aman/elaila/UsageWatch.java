@@ -67,6 +67,7 @@ public final class UsageWatch {
         JSONObject o = new JSONObject();
         try {
             Map<String, Long> m = todayPerApp(c);
+            Map<String, Integer> opens = opensToday(c);
             long total = 0;
             java.util.List<Map.Entry<String, Long>> list = new java.util.ArrayList<>(m.entrySet());
             java.util.Collections.sort(list, new java.util.Comparator<Map.Entry<String, Long>>() {
@@ -92,6 +93,8 @@ public final class UsageWatch {
                 JSONObject a = new JSONObject();
                 a.put("name", label);
                 a.put("pkg", pkg);
+                Integer oc = opens.get(pkg);
+                a.put("opens", oc == null ? 0 : oc.intValue());
                 a.put("minutes", mins);
                 apps.put(a);
             }
@@ -203,6 +206,28 @@ public final class UsageWatch {
             long delta = Math.max(0, now - base);
             return delta / (1024L * 1024L);
         } catch (Throwable t) { return 0; }
+    }
+
+    /** How many times each app was opened today. One pass over the day's events. */
+    static Map<String, Integer> opensToday(Context c) {
+        Map<String, Integer> out = new HashMap<>();
+        try {
+            UsageStatsManager usm = (UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE);
+            long start = startOfDay(), now = System.currentTimeMillis();
+            UsageEvents ev = usm.queryEvents(start, now);
+            if (ev == null) return out;
+            UsageEvents.Event e = new UsageEvents.Event();
+            while (ev.hasNextEvent()) {
+                ev.getNextEvent(e);
+                int t = e.getEventType();
+                if (t != UsageEvents.Event.MOVE_TO_FOREGROUND && t != UsageEvents.Event.ACTIVITY_RESUMED) continue;
+                String pkg = e.getPackageName();
+                if (pkg == null) continue;
+                Integer n = out.get(pkg);
+                out.put(pkg, n == null ? 1 : n + 1);
+            }
+        } catch (Throwable t) { }
+        return out;
     }
 
     /** The apps this phone can open, so the parent can set a limit before the app is ever used. */

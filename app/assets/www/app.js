@@ -879,7 +879,7 @@
       var a0 = LIM.apps[i0] || {};
       if (!a0.pkg || seen[a0.pkg]) continue;
       seen[a0.pkg] = 1;
-      rows.push({ pkg: a0.pkg, name: a0.name || a0.pkg, minutes: a0.minutes || 0 });
+      rows.push({ pkg: a0.pkg, name: a0.name || a0.pkg, minutes: a0.minutes || 0, opens: a0.opens || 0 });
     }
     for (var i1 = 0; i1 < LIM.installed.length; i1++) {
       var a1 = LIM.installed[i1] || {};
@@ -905,7 +905,7 @@
         '</div>' +
         '<div style="display:flex;align-items:center;gap:9px;margin-top:7px">' +
         '<div class="bar" style="height:5px;flex:1"><i style="width:' + pct + '%;background:' + (c && used >= c ? '#E45B50' : 'rgba(55,203,173,.55)') + '"></i></div>' +
-        '<div style="flex:0 0 auto;font-size:11px;color:' + (c && used >= c ? '#F0897F' : 'var(--ink3)') + ';white-space:nowrap">' + mins(used) + '</div>' +
+        '<div style="flex:0 0 auto;font-size:11px;color:' + (c && used >= c ? '#F0897F' : 'var(--ink3)') + ';white-space:nowrap">' + mins(used) + (a.opens ? ' · ' + ar(a.opens) + ' مرة' : '') + '</div>' +
         '</div></div>';
     }
     box.innerHTML = h;
