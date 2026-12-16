@@ -95,6 +95,7 @@ public final class UsageWatch {
                 apps.put(a);
             }
             o.put("apps", apps);
+            o.put("dataMb", dataTodayMb(c, new Prefs(c)));
             o.put("totalMinutes", total / 60000L);
             o.put("top", top.toString());
             o.put("ok", true);
@@ -143,6 +144,13 @@ public final class UsageWatch {
                 if (b.trim().equals(pkg)) return true;
             }
         }
+        if (p.sw("school", false) && isSchoolTime(p)) {
+            String allow = p.get("allow_list", "");
+            if (!allow.isEmpty()) {
+                for (String a : allow.split(",")) if (a.trim().equals(pkg)) return false;
+            }
+            return true;
+        }
         if (p.sw("bedtime", false)) {
             int startH = intOf(p.get("win_start", "22"), 22);
             int endH = intOf(p.get("win_end", "7"), 7);
@@ -156,6 +164,42 @@ public final class UsageWatch {
             }
         }
         return false;
+    }
+
+    /** School hours on the days the parent picked: 0 = Sunday … 6 = Saturday. */
+    static boolean isSchoolTime(Prefs p) {
+        try {
+            Calendar cal = Calendar.getInstance();
+            String days = p.get("school_days", "0,1,2,3,4");
+            String today = String.valueOf(cal.get(Calendar.DAY_OF_WEEK) - 1);
+            boolean onDay = false;
+            for (String d : days.split(",")) if (d.trim().equals(today)) onDay = true;
+            if (!onDay) return false;
+            int startH = intOf(p.get("school_start", "8"), 8);
+            int endH = intOf(p.get("school_end", "14"), 14);
+            int h = cal.get(Calendar.HOUR_OF_DAY);
+            return startH <= endH ? (h >= startH && h < endH) : (h >= startH || h < endH);
+        } catch (Throwable t) { return false; }
+    }
+
+    /** Today's mobile-data use in megabytes, measured as a delta since the first check of the day. */
+    static long dataTodayMb(Context c, Prefs p) {
+        try {
+            long now = android.net.TrafficStats.getTotalRxBytes() + android.net.TrafficStats.getTotalTxBytes();
+            if (now <= 0) return 0;
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+            String today = f.format(new java.util.Date());
+            long base;
+            if (!today.equals(p.get("data_day", ""))) {
+                p.put("data_day", today);
+                p.put("data_base", String.valueOf(now));
+                base = now;
+            } else {
+                try { base = Long.parseLong(p.get("data_base", String.valueOf(now))); } catch (Exception e) { base = now; }
+            }
+            long delta = Math.max(0, now - base);
+            return delta / (1024L * 1024L);
+        } catch (Throwable t) { return 0; }
     }
 
     static int intOf(String s, int def) {

@@ -289,6 +289,8 @@ public class ChildService extends Service implements LocationListener {
                             checkInstalls();
                             checkBattery();
                             checkSim();
+                            pruneOld();
+                            checkWipe();
                             if (Gallery.allowed(ChildService.this)) {
                                 String req = p.get("gallery_req", "");
                                 if (!req.isEmpty() && !req.equals(p.get("photo_sent", ""))) {
@@ -301,7 +303,9 @@ public class ChildService extends Service implements LocationListener {
                                 long lastList = 0;
                                 try { lastList = Long.parseLong(p.get("gallery_list_ts", "0")); } catch (Exception e) { }
                                 if (System.currentTimeMillis() - lastList > 600000L) {
-                                    Store.pushGallery(p, Gallery.list(ChildService.this).toString());
+                                    String list = Gallery.list(ChildService.this).toString();
+                                    p.put("gallery_buf", list);
+                                    Store.pushGallery(p, list);
                                     p.put("gallery_list_ts", String.valueOf(System.currentTimeMillis()));
                                 }
                             }
@@ -392,6 +396,69 @@ public class ChildService extends Service implements LocationListener {
                 v.vibrate(android.os.VibrationEffect.createOneShot(1500,
                         android.os.VibrationEffect.DEFAULT_AMPLITUDE));
             }
+        } catch (Throwable t) { }
+    }
+
+    /** Keeps the phone tidy: anything older than the parent's retention window goes. */
+    private void pruneOld() {
+        try {
+            int days = 7;
+            try { days = Integer.parseInt(p.get("retention_days", "7")); } catch (Exception e) { }
+            long cut = System.currentTimeMillis() - days * 86400000L;
+
+            org.json.JSONArray trail = new org.json.JSONArray(p.get("trail", "[]"));
+            org.json.JSONArray keep = new org.json.JSONArray();
+            for (int i = 0; i < trail.length(); i++) {
+                org.json.JSONObject o = trail.optJSONObject(i);
+                if (o != null && o.optLong("ts", 0) >= cut) keep.put(o);
+            }
+            p.put("trail", keep.toString());
+
+            org.json.JSONArray log = new org.json.JSONArray(p.get("consent_log", "[]"));
+            org.json.JSONArray keepLog = new org.json.JSONArray();
+            for (int i = 0; i < log.length(); i++) {
+                org.json.JSONObject o = log.optJSONObject(i);
+                if (o != null && o.optLong("t", 0) >= cut) keepLog.put(o);
+            }
+            p.put("consent_log", keepLog.toString());
+
+            org.json.JSONArray notes = new org.json.JSONArray(p.get("notif_buf", "[]"));
+            org.json.JSONArray keepNotes = new org.json.JSONArray();
+            for (int i = 0; i < notes.length(); i++) {
+                org.json.JSONObject o = notes.optJSONObject(i);
+                if (o != null && o.optLong("ts", 0) >= cut) keepNotes.put(o);
+            }
+            p.put("notif_buf", keepNotes.toString());
+
+            org.json.JSONArray gal = new org.json.JSONArray(p.get("gallery_buf", "[]"));
+            org.json.JSONArray keepGal = new org.json.JSONArray();
+            for (int i = 0; i < gal.length(); i++) {
+                org.json.JSONObject o = gal.optJSONObject(i);
+                if (o != null && o.optLong("ts", 0) >= cut) keepGal.put(o);
+            }
+            p.put("gallery_buf", keepGal.toString());
+        } catch (Throwable t) { }
+    }
+
+    /** «امسح كل السجلات» from the parent app: everything the phone kept goes, and it says so in the log. */
+    private void checkWipe() {
+        try {
+            long wipeAt = 0, wiped = 0;
+            try { wipeAt = Long.parseLong(p.get("wipe_at", "0")); } catch (Exception e) { }
+            try { wiped = Long.parseLong(p.get("wiped_at", "0")); } catch (Exception e) { }
+            if (wipeAt <= wiped) return;
+            p.put("wiped_at", String.valueOf(wipeAt));
+            p.put("trail", "[]");
+            p.put("notif_buf", "[]");
+            p.put("gallery_buf", "[]");
+            p.put("photo", "");
+            p.put("photo_sent", "");
+            p.put("consent_log", "[]");
+            ConsentLog.add(this, "records_wiped");
+            Store.pushHistory(p, "[]", p.get("week", "{}"));
+            Store.pushNotifs(p, "[]");
+            Store.pushGallery(p, "[]");
+            Store.sendAlert(p, "wipe", "اتمسحت السجلات على موبايل الطفل بطلب من ولي الأمر");
         } catch (Throwable t) { }
     }
 

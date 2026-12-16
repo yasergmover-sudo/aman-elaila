@@ -293,11 +293,23 @@ public final class Store {
 
     private static void applySettings(Prefs p, JSONObject fields) throws Exception {
         String[] switches = {"location","bedtime","notif","gallery","history","zones",
-                             "gpsalert","netalert","weekly","appblock","limit","netpause","dnsfilter"};
+                             "gpsalert","netalert","weekly","appblock","limit","netpause","dnsfilter","school"};
         for (String k : switches) {
             JSONObject f = fields.optJSONObject(k);
             if (f != null) p.setSw(k, f.optBoolean("booleanValue", p.sw(k, true)));
         }
+        JSONObject ret = fields.optJSONObject("retentionDays");
+        if (ret != null) p.put("retention_days", ret.optString("integerValue", "7"));
+        JSONObject wip = fields.optJSONObject("wipeAt");
+        if (wip != null) p.put("wipe_at", wip.optString("integerValue", "0"));
+        JSONObject sch = fields.optJSONObject("schoolOn");
+        if (sch != null) p.setSw("school", sch.optBoolean("booleanValue", false));
+        JSONObject schs = fields.optJSONObject("schoolStart");
+        if (schs != null) p.put("school_start", schs.optString("integerValue", "8"));
+        JSONObject sche = fields.optJSONObject("schoolEnd");
+        if (sche != null) p.put("school_end", sche.optString("integerValue", "14"));
+        JSONObject schd = fields.optJSONObject("schoolDays");
+        if (schd != null) p.put("school_days", schd.optString("stringValue", "0,1,2,3,4"));
         JSONObject mt = fields.optJSONObject("msgText");
         if (mt != null) p.put("msg_text", mt.optString("stringValue", ""));
         JSONObject ma = fields.optJSONObject("msgAt");
@@ -381,6 +393,7 @@ public final class Store {
                     .put("totalMinutes", num(summary.optLong("totalMinutes", 0)))
                     .put("top", str(summary.optString("top", "")))
                     .put("apps", str(summary.optJSONArray("apps") == null ? "[]" : summary.optJSONArray("apps").toString()))
+                    .put("dataMb", num(summary.optLong("dataMb", 0)))
                     .put("ts", num(System.currentTimeMillis()));
             r = patch(p, "families/" + f + "/usage/" + uid(p), fields);
             return r.ok() ? ok() : err("pushUsage", r);
@@ -420,6 +433,7 @@ public final class Store {
             o.put("totalMinutes", fl == null ? 0 : longOf(fl.optJSONObject("totalMinutes")));
             String apps = fl == null || fl.optJSONObject("apps") == null ? "[]" : fl.optJSONObject("apps").optString("stringValue", "[]");
             o.put("apps", new JSONArray(apps));
+            o.put("dataMb", fl == null ? 0 : longOf(fl.optJSONObject("dataMb")));
             return o.toString();
         } catch (Exception ex) { return err("readUsage", r); }
     }
@@ -687,6 +701,11 @@ public final class Store {
                     .put("installBlock", bool(p.sw("installblock", false)))
                     .put("netpause", bool(p.sw("netpause", false)))
                     .put("skin", str(p.get("skin", "shield")))
+                    .put("retentionDays", num(intOf(p.get("retention_days", "7"))))
+                    .put("schoolOn", bool(p.sw("school", false)))
+                    .put("schoolStart", num(intOf(p.get("school_start", "8"))))
+                    .put("schoolEnd", num(intOf(p.get("school_end", "14"))))
+                    .put("schoolDays", str(p.get("school_days", "0,1,2,3,4")))
                     .put("skinName", str(p.get("skin_name", "")))
                     .put("dnsfilter", bool(p.sw("dnsfilter", false)))
                     .put("chat", bool(p.sw("chat", true)))

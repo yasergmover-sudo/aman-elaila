@@ -223,6 +223,46 @@ public class Bridge {
         }).start();
     }
 
+    /** Parent action: how long the child's phone keeps records (7 or 30 days). */
+    @JavascriptInterface
+    public void setRetention(final int days) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                int d = days == 30 ? 30 : 7;
+                new Prefs(act).put("retention_days", String.valueOf(d));
+                String child = Store.firstChild(new Prefs(act));
+                String r;
+                if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
+                else {
+                    try {
+                        r = Store.writeSettings(new Prefs(act), child,
+                                new org.json.JSONObject().put("retentionDays", Store.num(d)));
+                    } catch (Exception e) { r = "{\"ok\":false}"; }
+                }
+                act.emit("net:retention", r);
+            }
+        }).start();
+    }
+
+    /** Parent action: delete every record the child's phone kept. */
+    @JavascriptInterface
+    public void wipeRecords() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String child = Store.firstChild(new Prefs(act));
+                String r;
+                if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
+                else {
+                    try {
+                        r = Store.writeSettings(new Prefs(act), child,
+                                new org.json.JSONObject().put("wipeAt", Store.num(System.currentTimeMillis())));
+                    } catch (Exception e) { r = "{\"ok\":false}"; }
+                }
+                act.emit("net:wipe", r);
+            }
+        }).start();
+    }
+
     /** Parent action: a message that appears over whatever the child is doing, for a set time. */
     @JavascriptInterface
     public void sendScreenMessage(final String text, final int secs) {

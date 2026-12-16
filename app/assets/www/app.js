@@ -338,6 +338,16 @@
       box2.innerHTML = h2;
       return;
     }
+    if (ev === 'net:retention') {
+      var rn8 = document.getElementById('retention-note');
+      if (rn8) rn8.textContent = d.ok ? 'المدة اتحفظت واتبعنت لموبايل الطفل.' : 'مفيش موبايل طفل منضم.';
+      return;
+    }
+    if (ev === 'net:wipe') {
+      var rn9 = document.getElementById('retention-note');
+      if (rn9) rn9.textContent = d.ok ? 'أمر المسح اتبعت. هيتنفذ على موبايل الطفل في خلال دقايق.' : 'مفيش موبايل طفل منضم.';
+      return;
+    }
     if (ev === 'net:screenMsg') {
       var rn4 = document.getElementById('remote-note');
       if (rn4) rn4.textContent = d.ok ? 'الرسالة اتبعتت. هتظهر على شاشته في خلال دقايق.' : (d.error === 'noChild' ? 'مفيش موبايل طفل منضم.' : 'ماحصلش، جرب تاني.');
@@ -591,6 +601,31 @@
       var chips = document.querySelectorAll('[data-msg-secs]');
       for (var ci2 = 0; ci2 < chips.length; ci2++) chips[ci2].className = 'chip';
       secs.className = 'chip teal';
+      return;
+    }
+
+    var ret = t.closest('[data-retention]');
+    if (ret && bridge() && bridge().setRetention) {
+      e.preventDefault();
+      var days = parseInt(ret.getAttribute('data-retention'), 10) || 7;
+      bridge().setRetention(days);
+      var rn6 = document.getElementById('retention-note');
+      if (rn6) rn6.textContent = 'بنحفظ الاختيار…';
+      return;
+    }
+
+    var wip = t.closest('[data-wipe]');
+    if (wip && bridge() && bridge().wipeRecords) {
+      e.preventDefault();
+      if (!window.__amanWipeAsked) {
+        window.__amanWipeAsked = true;
+        var rn7 = document.getElementById('retention-note');
+        if (rn7) rn7.textContent = 'دوس تاني عشان تأكد المسح.';
+        setTimeout(function () { window.__amanWipeAsked = false; }, 5000);
+        return;
+      }
+      window.__amanWipeAsked = false;
+      bridge().wipeRecords();
       return;
     }
 
