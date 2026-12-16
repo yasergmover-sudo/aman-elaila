@@ -183,6 +183,26 @@ public class Bridge {
         }).start();
     }
 
+    /** Parent action: let installs through for an hour (a new app the child needs now). */
+    @JavascriptInterface
+    public void allowInstalls(final int minutes) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String child = Store.firstChild(new Prefs(act));
+                String r;
+                if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
+                else {
+                    try {
+                        long until = System.currentTimeMillis() + (minutes <= 0 ? 60 : minutes) * 60000L;
+                        org.json.JSONObject f = new org.json.JSONObject().put("allowUntil", Store.num(until));
+                        r = Store.writeSettings(new Prefs(act), child, f);
+                    } catch (Exception e) { r = "{\"ok\":false}"; }
+                }
+                act.emit("net:allowInstalls", r);
+            }
+        }).start();
+    }
+
     /** Parent action: approve extra minutes for today. */
     @JavascriptInterface
     public void grantTime(final int minutes) {

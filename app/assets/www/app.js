@@ -300,7 +300,7 @@
         box2.innerHTML = 'مفيش تنبيهات جديدة. أول ما يحصل حاجة تستاهل، هتلاقيها هنا.';
         return;
       }
-      var names = { keyword: 'كلمة في إشعار', tamper: 'حاجة اتقفلت', checkin: 'بيطمنك', sos: 'طلب مساعدة', extend: 'طلب وقت زيادة', zone: 'دخل أو خرج من منطقة' };
+      var names = { keyword: 'كلمة في إشعار', tamper: 'حاجة اتقفلت', checkin: 'بيطمنك', sos: 'طلب مساعدة', extend: 'طلب وقت زيادة', zone: 'دخل أو خرج من منطقة', install: 'تطبيق جديد' };
       var h2 = '';
       for (var k = 0; k < items2.length && k < 12; k++) {
         var a = items2[k] || {};
@@ -315,6 +315,11 @@
           '<div style="font-size:10px;color:var(--ink3)">' + wt + '</div></div>';
       }
       box2.innerHTML = h2;
+      return;
+    }
+    if (ev === 'net:allowInstalls') {
+      var an = document.getElementById('push-status');
+      if (an) an.textContent = d.ok ? 'التثبيت اتفتح لمدة ساعة على موبايل الطفل.' : 'مفيش موبايل طفل منضم للعيلة.';
       return;
     }
     if (ev === 'net:grant') {
@@ -538,6 +543,14 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    var ai = t.closest('[data-allow-installs]');
+    if (ai && bridge() && bridge().allowInstalls) {
+      e.preventDefault();
+      bridge().allowInstalls(60);
+      ai.textContent = 'اتفتح ساعة';
+      return;
+    }
+
     var gr = t.closest('[data-grant]');
     if (gr && bridge() && bridge().grantTime) {
       e.preventDefault();

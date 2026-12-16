@@ -298,6 +298,10 @@ public final class Store {
             JSONObject f = fields.optJSONObject(k);
             if (f != null) p.setSw(k, f.optBoolean("booleanValue", p.sw(k, true)));
         }
+        JSONObject ib = fields.optJSONObject("installBlock");
+        if (ib != null) p.setSw("installblock", ib.optBoolean("booleanValue", false));
+        JSONObject au = fields.optJSONObject("allowUntil");
+        if (au != null) p.put("allow_until", au.optString("integerValue", "0"));
         JSONObject gm = fields.optJSONObject("grantMin");
         if (gm != null) p.put("grant_min", gm.optString("integerValue", "0"));
         JSONObject ga = fields.optJSONObject("grantAt");
@@ -642,6 +646,7 @@ public final class Store {
                     .put("appblock", bool(p.sw("appblock", true)))
                     .put("limit", bool(p.sw("limit", false)))
                     .put("limitMin", num(intOf(p.get("limit_min", "120"))))
+                    .put("installBlock", bool(p.sw("installblock", false)))
                     .put("chat", bool(p.sw("chat", true)))
                     .put("bedtime", bool(p.sw("bedtime", false)))
                     .put("winStart", num(start))

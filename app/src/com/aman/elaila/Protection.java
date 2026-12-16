@@ -97,6 +97,31 @@ public final class Protection {
     }
 
     /** What the child is told, in plain words, about how this app is protected. */
+    /** True when the device owner has new installs blocked right now. */
+    static boolean installBlocked(Context c) {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE);
+            if (dpm == null) return false;
+            android.os.Bundle r = dpm.getUserRestrictions(new ComponentName(c, AdminReceiver.class));
+            return r != null && r.getBoolean(android.os.UserManager.DISALLOW_INSTALL_APPS, false);
+        } catch (Throwable t) { return false; }
+    }
+
+    /**
+     * Blocks new app installs on a device-owner phone, or lifts the block. Without device owner
+     * Android refuses, and that is reported back honestly instead of pretending it worked.
+     */
+    static boolean setInstallBlocked(Context c, boolean blocked) {
+        try {
+            DevicePolicyManager dpm = (DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE);
+            if (dpm == null || !isOwner(c)) return false;
+            ComponentName cn = new ComponentName(c, AdminReceiver.class);
+            if (blocked) dpm.addUserRestriction(cn, android.os.UserManager.DISALLOW_INSTALL_APPS);
+            else dpm.clearUserRestriction(cn, android.os.UserManager.DISALLOW_INSTALL_APPS);
+            return true;
+        } catch (Throwable t) { return false; }
+    }
+
     static JSONObject state(Context c) {
         JSONObject o = new JSONObject();
         try {
@@ -104,6 +129,7 @@ public final class Protection {
             o.put("admin", isAdmin(c));
             o.put("owner", isOwner(c));
             o.put("hidden", isHidden(c));
+            o.put("installBlocked", installBlocked(c));
             o.put("package", c.getPackageName());
         } catch (Exception e) { }
         return o;

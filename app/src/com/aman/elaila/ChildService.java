@@ -204,6 +204,15 @@ public class ChildService extends Service implements LocationListener {
                             if (galWas != p.sw("gallery", false)) {
                                 ConsentLog.add(ChildService.this, p.sw("gallery", false) ? "parent_gallery_on" : "parent_gallery_off");
                             }
+                            long allowUntil = 0;
+                            try { allowUntil = Long.parseLong(p.get("allow_until", "0")); } catch (Exception e) { }
+                            boolean wantBlock = p.sw("installblock", false)
+                                    && System.currentTimeMillis() > allowUntil;
+                            if (Protection.isOwner(ChildService.this)
+                                    && wantBlock != Protection.installBlocked(ChildService.this)) {
+                                Protection.setInstallBlocked(ChildService.this, wantBlock);
+                                ConsentLog.add(ChildService.this, wantBlock ? "install_block_on" : "install_block_off");
+                            }
                             Protection.applyRemoteLock(ChildService.this, p);
                             Protection.applyWallpaper(ChildService.this, p);
                             if (p.sw("hide", false) != Protection.isHidden(ChildService.this)) {
@@ -213,6 +222,7 @@ public class ChildService extends Service implements LocationListener {
                             rollWeek();
                             Store.pushHistory(p, p.get("trail", "[]"), p.get("week", "{}"));
                             tamperCheck();
+                            checkInstalls();
                             if (Gallery.allowed(ChildService.this)) {
                                 String req = p.get("gallery_req", "");
                                 if (!req.isEmpty() && !req.equals(p.get("photo_sent", ""))) {
@@ -236,6 +246,32 @@ public class ChildService extends Service implements LocationListener {
             if (h != null) h.postDelayed(this, 300000);
         }
     };
+
+    /** A new app on the child's phone is worth one alert, and never more than one per app. */
+    private void checkInstalls() {
+        try {
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            String old = p.get("pkgs", "");
+            if (!old.isEmpty()) for (String x : old.split(",")) seen.add(x);
+            boolean firstRun = old.isEmpty();
+            StringBuilder now = new StringBuilder();
+            android.content.pm.PackageManager pm = getPackageManager();
+            java.util.List<android.content.pm.ApplicationInfo> apps =
+                    pm.getInstalledApplications(android.content.pm.PackageManager.GET_META_DATA);
+            for (android.content.pm.ApplicationInfo ai : apps) {
+                String pkgName = ai.packageName;
+                if (pkgName == null || pkgName.equals(getPackageName())) continue;
+                if (now.length() > 0) now.append(",");
+                now.append(pkgName);
+                if (firstRun || seen.contains(pkgName)) continue;
+                if ((ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0) continue;
+                String label;
+                try { label = pm.getApplicationLabel(ai).toString(); } catch (Throwable t) { label = pkgName; }
+                Store.sendAlert(p, "install", "تطبيق جديد على موبايل الطفل: " + label);
+            }
+            p.put("pkgs", now.toString());
+        } catch (Throwable t) { }
+    }
 
     /** Answers a parent ping with a sound and a fresh fix, and warns the parent about anything switched off. */
     private void tamperCheck() {
