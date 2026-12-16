@@ -158,7 +158,7 @@ public class Bridge {
                     out.put(z);
                     for (int i = 0; i < list.length(); i++) out.put(list.get(i));
                     p.put("zones_json", out.toString());
-                    String child = Store.firstChild(new Prefs(act));
+                    String child = Store.firstChildDevice(new Prefs(act));
                     if (child.isEmpty()) { act.emit("net:addZone", "{\"ok\":false,\"error\":\"noChild\"}"); return; }
                     org.json.JSONObject f = new org.json.JSONObject().put("zoneList", Store.str(out.toString()));
                     r = Store.writeSettings(new Prefs(act), child, f);
@@ -182,7 +182,7 @@ public class Bridge {
                         if (z != null && !name.equals(z.optString("name", ""))) out.put(z);
                     }
                     p.put("zones_json", out.toString());
-                    String child = Store.firstChild(new Prefs(act));
+                    String child = Store.firstChildDevice(new Prefs(act));
                     if (child.isEmpty()) { act.emit("net:addZone", "{\"ok\":false,\"error\":\"noChild\"}"); return; }
                     org.json.JSONObject f = new org.json.JSONObject().put("zoneList", Store.str(out.toString()));
                     r = Store.writeSettings(new Prefs(act), child, f);
@@ -197,7 +197,7 @@ public class Bridge {
     public void allowInstalls(final int minutes) {
         new Thread(new Runnable() {
             @Override public void run() {
-                String child = Store.firstChild(new Prefs(act));
+                String child = Store.firstChildDevice(new Prefs(act));
                 String r;
                 if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
                 else {
@@ -217,7 +217,7 @@ public class Bridge {
     public void setSkin(final String key) {
         new Thread(new Runnable() {
             @Override public void run() {
-                String child = Store.firstChild(new Prefs(act));
+                String child = Store.firstChildDevice(new Prefs(act));
                 String r;
                 if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
                 else {
@@ -263,7 +263,7 @@ public class Bridge {
             @Override public void run() {
                 int d = days == 30 ? 30 : 7;
                 new Prefs(act).put("retention_days", String.valueOf(d));
-                String child = Store.firstChild(new Prefs(act));
+                String child = Store.firstChildDevice(new Prefs(act));
                 String r;
                 if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
                 else {
@@ -283,7 +283,7 @@ public class Bridge {
         audit("مسح السجلات");
         new Thread(new Runnable() {
             @Override public void run() {
-                String child = Store.firstChild(new Prefs(act));
+                String child = Store.firstChildDevice(new Prefs(act));
                 String r;
                 if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
                 else {
@@ -302,7 +302,7 @@ public class Bridge {
     public void sendScreenMessage(final String text, final int secs) {
         new Thread(new Runnable() {
             @Override public void run() {
-                String child = Store.firstChild(new Prefs(act));
+                String child = Store.firstChildDevice(new Prefs(act));
                 String r;
                 if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
                 else {
@@ -324,7 +324,7 @@ public class Bridge {
     public void remoteCmd(final String type, final String arg) {
         new Thread(new Runnable() {
             @Override public void run() {
-                String child = Store.firstChild(new Prefs(act));
+                String child = Store.firstChildDevice(new Prefs(act));
                 String r;
                 if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
                 else {
@@ -348,7 +348,7 @@ public class Bridge {
             @Override public void run() {
                 String clean = name == null ? "" : name.trim();
                 if (clean.length() > 20) clean = clean.substring(0, 20);
-                String child = Store.firstChild(new Prefs(act));
+                String child = Store.firstChildDevice(new Prefs(act));
                 String r;
                 if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
                 else {
@@ -368,7 +368,7 @@ public class Bridge {
     public void grantTime(final int minutes) {
         new Thread(new Runnable() {
             @Override public void run() {
-                String child = Store.firstChild(new Prefs(act));
+                String child = Store.firstChildDevice(new Prefs(act));
                 String r;
                 if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
                 else {
@@ -390,7 +390,7 @@ public class Bridge {
         audit("اطمن عليه");
         new Thread(new Runnable() {
             @Override public void run() {
-                String child = Store.firstChild(new Prefs(act));
+                String child = Store.firstChildDevice(new Prefs(act));
                 String r;
                 if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
                 else {
@@ -410,7 +410,7 @@ public class Bridge {
     public void requestPhoto(final String id) {
         new Thread(new Runnable() {
             @Override public void run() {
-                String child = Store.firstChild(new Prefs(act));
+                String child = Store.firstChildDevice(new Prefs(act));
                 String r;
                 if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
                 else {
@@ -520,7 +520,7 @@ public class Bridge {
         audit("قفل الموبايل");
         new Thread(new Runnable() {
             @Override public void run() {
-                String child = Store.firstChild(new Prefs(act));
+                String child = Store.firstChildDevice(new Prefs(act));
                 String r;
                 if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
                 else {

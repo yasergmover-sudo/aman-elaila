@@ -179,6 +179,7 @@ public final class Store {
                     .put("deviceName", str(p.get("device_name", model)))
                     .put("kind", str(p.get("device_kind", "phone")))
                     .put("role", str(p.role()))
+                    .put("memberUid", str(uid(p)))
                     .put("model", str(model == null ? "" : model));
             r = patch(p, "families/" + f + "/devices/" + deviceId(p), fields);
             return r.ok() ? ok() : err("pushFix", r);
@@ -235,12 +236,31 @@ public final class Store {
         } catch (Exception ex) { return err("readSettings", r); }
     }
 
+    /** The member uid behind a device id, so a write can serve both the old and the new key. */
+    static String memberOfDevice(Prefs p, String deviceId) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return "";
+            r = read(p, "families/" + f + "/devices/" + deviceId);
+            if (!r.ok()) return "";
+            JSONObject fl = new JSONObject(r.body).optJSONObject("fields");
+            if (fl == null || fl.optJSONObject("memberUid") == null) return "";
+            return fl.optJSONObject("memberUid").optString("stringValue", "");
+        } catch (Exception e) { return ""; }
+    }
+
     static String writeSettings(Prefs p, String childUid, JSONObject fields) {
         Net.Res r = null;
         try {
             String f = fam(p);
             if (f.isEmpty()) return err("noFamily", null);
             r = patch(p, "families/" + f + "/settings/" + childUid, fields);
+            // mirror the write on the member uid, so an older install keeps working
+            String member = memberOfDevice(p, childUid);
+            if (!member.isEmpty() && !member.equals(childUid)) {
+                try { patch(p, "families/" + f + "/settings/" + member, fields); } catch (Exception e) { }
+            }
             return r.ok() ? ok() : err("writeSettings", r);
         } catch (Exception ex) { return err("writeSettings", r); }
     }
@@ -279,7 +299,8 @@ public final class Store {
         try {
             String f = fam(p);
             if (f.isEmpty()) return err("noFamily", null);
-            r = read(p, "families/" + f + "/settings/" + uid(p));
+            r = read(p, "families/" + f + "/settings/" + deviceId(p));
+            if (r.code == 404) r = read(p, "families/" + f + "/settings/" + uid(p));
             if (r.code == 404) return ok();
             if (!r.ok()) return err("pullSettings", r);
             JSONObject doc = new JSONObject(r.body);
@@ -728,6 +749,30 @@ public final class Store {
         return a;
     }
 
+    /** The first device whose role is child, or "" when there is none. */
+    static String firstChildDevice(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return "";
+            r = read(p, "families/" + f + "/devices");
+            if (!r.ok()) return "";
+            JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            if (docs == null) return "";
+            for (int i = 0; i < docs.length(); i++) {
+                JSONObject d = docs.getJSONObject(i);
+                JSONObject fl = d.optJSONObject("fields");
+                if (fl == null) continue;
+                String role = fl.optJSONObject("role") == null ? "child" : fl.optJSONObject("role").optString("stringValue", "child");
+                if ("parent".equals(role)) continue;
+                String name = d.optString("name", "");
+                int idx = name.lastIndexOf('/');
+                if (idx > 0) return name.substring(idx + 1);
+            }
+            return "";
+        } catch (Exception ex) { return ""; }
+    }
+
     /** The first child in the family (a member whose role is not parent), or "" when there is none. */
     static String firstChild(Prefs p) {
         Net.Res r = null;
@@ -756,7 +801,7 @@ public final class Store {
     /** Writes the parent's switches and blocking rules to one child's settings doc. */
     static String pushSwitches(Prefs p, String childUid) {
         try {
-            if (childUid == null || childUid.isEmpty()) childUid = firstChild(p);
+            if (childUid == null || childUid.isEmpty()) childUid = firstChildDevice(p);
             if (childUid.isEmpty()) return err("noChild", null);
             int start = 22, end = 7;
             try { start = Integer.parseInt(p.get("win_start", "22")); } catch (Exception e) { }

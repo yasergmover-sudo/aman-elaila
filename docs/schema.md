@@ -85,6 +85,28 @@ families/{fam}/consent/{childUid}
 - `settings/*` is written only by a parent-role member.
 - `messages` are append-only and the sender must equal the auth uid.
 
+## Commands (as implemented today, 0.6.1)
+
+There is no separate commands collection yet. A controller writes **fields on the target device's settings doc**
+(`families/{fam}/settings/{deviceId}`) and the device picks them up on its next sync (about every 5 minutes):
+
+| field | meaning |
+|---|---|
+| `cmdType` + `cmdArg` + `cmdAt` | one remote action; `cmdType` is `open` (arg = app name), `home`, `back`, `lock`, `close` |
+| `msgText` + `msgSecs` + `msgAt` | a message shown over whatever the device is doing, for `msgSecs` seconds |
+| `lockAt` | lock the device screen now |
+| `pingAt` | ring out loud and send a fresh fix |
+| `wipeAt` | delete every record the device kept |
+| `galleryReq` | photo id the controller wants |
+| `grantMin` + `grantAt` | extra minutes for today |
+| `allowUntil` | installs allowed until this time |
+
+Every action stamps `*At` with ms since epoch; the device runs it once and records the newer stamp locally.
+The result comes back as an alert with `kind:"remote"` and the outcome in `text`.
+
+`settings` is keyed by **deviceId** as of 0.6.1; the app also mirrors each write onto the device's
+`memberUid` key so installs from before 0.6.1 keep working. The device doc carries `memberUid` for exactly this.
+
 ## Notes for the desktop agent
 
 1. **Identity**: anonymous auth, so each install has its own uid. A computer joins the same family by
