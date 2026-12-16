@@ -16,7 +16,10 @@ import (
 	"syscall"
 )
 
-const runKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+const (
+	runKey    = `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+	uninstKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\AmanPC`
+)
 
 func installSelf(cfg *config) error {
 	dir := configDir()
@@ -61,6 +64,22 @@ func installSelf(cfg *config) error {
 		return fmt.Errorf("تسجيل البدء مع ويندوز فشل: %s", strings.TrimSpace(string(out)))
 	}
 
+	// Show up in Apps & Features as «أمان» with a normal uninstall entry.
+	uninst := [][]string{
+		{"reg", "add", uninstKey, "/v", "DisplayName", "/t", "REG_SZ", "/d", "أمان", "/f"},
+		{"reg", "add", uninstKey, "/v", "DisplayVersion", "/t", "REG_SZ", "/d", version, "/f"},
+		{"reg", "add", uninstKey, "/v", "Publisher", "/t", "REG_SZ", "/d", "أمان", "/f"},
+		{"reg", "add", uninstKey, "/v", "InstallLocation", "/t", "REG_SZ", "/d", dir, "/f"},
+		{"reg", "add", uninstKey, "/v", "DisplayIcon", "/t", "REG_SZ", "/d", dest, "/f"},
+		{"reg", "add", uninstKey, "/v", "UninstallString", "/t", "REG_SZ", "/d", `"` + dest + `" -uninstall`, "/f"},
+		{"reg", "add", uninstKey, "/v", "NoModify", "/t", "REG_DWORD", "/d", "1", "/f"},
+		{"reg", "add", uninstKey, "/v", "NoRepair", "/t", "REG_DWORD", "/d", "1", "/f"},
+	}
+	for _, args := range uninst {
+		c := hiddenCmd("reg", args[1:]...)
+		c.Run()
+	}
+
 	// Firewall rule for the local network. This is the only step that wants
 	// elevation; without it the LAN link still works after Windows asks once.
 	fw := exec.Command("netsh", "advfirewall", "firewall", "add", "rule",
@@ -75,6 +94,7 @@ func installSelf(cfg *config) error {
 }
 
 func uninstallSelf() error {
+	hiddenCmd("reg", "delete", uninstKey, "/f").Run()
 	c := exec.Command("reg", "delete", runKey, "/v", "AmanPC", "/f")
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	c.Run()
