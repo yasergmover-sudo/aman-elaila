@@ -45,6 +45,7 @@ func newServer(cfg *config, audit *auditLog) *server {
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.handleIndex)
+	mux.HandleFunc("/fonts/", s.handleFont)
 	mux.HandleFunc("/api/state", s.guard(s.handleState))
 	mux.HandleFunc("/api/frame", s.guard(s.handleFrame))
 	mux.HandleFunc("/api/stream", s.guard(s.handleStream))
@@ -105,6 +106,22 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	w.Write(b)
+}
+
+func (s *server) handleFont(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimPrefix(r.URL.Path, "/fonts/")
+	if name == "" || strings.ContainsAny(name, "/\\") || !strings.HasSuffix(name, ".ttf") {
+		http.NotFound(w, r)
+		return
+	}
+	b, err := webFS.ReadFile("web/fonts/" + name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "font/ttf")
+	w.Header().Set("Cache-Control", "public, max-age=604800")
 	w.Write(b)
 }
 

@@ -13,6 +13,10 @@
 | <img src="docs/screens/01-control.png" width="240"> | <img src="docs/screens/02-log.png" width="240"> | <img src="docs/screens/03-family.png" width="240"> |
 | **الاتصال أول مرة** | **الحسابات والتنبيهات** | **البرامج اللي اتفتحت** |
 | <img src="docs/screens/04-connect.png" width="240"> | <img src="docs/screens/05-accounts.png" width="240"> | <img src="docs/screens/06-usage.png" width="240"> |
+| **الكيبورد والقراءة** | **فتح البرامج** | **الرسالة على شاشته** |
+| <img src="docs/screens/07-keyboard.png" width="240"> | <img src="docs/screens/08-apps.png" width="240"> | <img src="docs/screens/09-message.png" width="240"> |
+
+نفس هوية تطبيق الموبايل: خط **Tajawal**، ونفس الألوان (خلفية #080C0B، تيل #37CBAD)، ونفس الأيقونة (درع رمادي محايد).
 
 ## الفحص
 
