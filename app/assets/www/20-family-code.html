@@ -47,10 +47,9 @@
       var el = document.getElementById('fc-code');
       var n = document.getElementById('fc-note');
       var txt = el ? el.textContent : '';
-      try {
-        if (navigator.clipboard) navigator.clipboard.writeText(txt);
-        if (n) n.textContent = 'اتنسخ: ' + txt;
-      } catch (err) { if (n) n.textContent = txt; }
+      var done = false;
+      try { done = window.AmanCopy ? window.AmanCopy(txt) : false; } catch (err) { done = false; }
+      if (n) n.textContent = (done ? 'اتنسخ: ' : 'الكود: ') + txt;
     }
   }, true);
   paint();

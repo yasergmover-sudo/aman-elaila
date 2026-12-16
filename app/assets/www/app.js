@@ -397,8 +397,7 @@
           var hh = '';
           for (var i = 0; i < trail.length && i < 40; i++) {
             var pt = trail[i] || {};
-            var tm = '';
-            try { tm = new Date(pt.ts || 0).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }); } catch (e4) { }
+            var tm = fmtTime(pt.ts || 0);
             hh += '<div style="display:flex;gap:9px;padding:5px 0"><div style="width:6px;height:6px;border-radius:50%;background:#37CBAD;margin-top:7px;flex:0 0 auto"></div>' +
               '<div class="grow"><div style="font-size:11.5px;color:var(--ink)">' + esc(tm) + '</div>' +
               '<div style="font-size:10px;color:var(--ink3)">' + Number(pt.lat || 0).toFixed(5) + ', ' + Number(pt.lon || 0).toFixed(5) + '</div></div></div>';
@@ -441,7 +440,7 @@
       for (var i3 = 0; i3 < calls.length && i3 < 10; i3++) {
         var c3 = calls[i3] || {};
         var tt = '';
-        try { tt = new Date(c3.ts || 0).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }); } catch (e5) { }
+        tt = fmtTime(c3.ts || 0);
         out += '<div style="display:flex;gap:9px;padding:6px 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-size:12px;color:var(--ink)">' + esc(c3.number || '') + '</div>' +
           '<div style="font-size:10px;color:var(--ink3)">' + esc(types[c3.type] || '') + ' · ' + Math.round((c3.secs || 0) / 60) + ' د</div></div>' +
@@ -450,7 +449,7 @@
       for (var i4 = 0; i4 < sms.length && i4 < 10; i4++) {
         var m3 = sms[i4] || {};
         var t2 = '';
-        try { t2 = new Date(m3.ts || 0).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }); } catch (e6) { }
+        t2 = fmtTime(m3.ts || 0);
         out += '<div style="display:flex;gap:9px;padding:6px 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-size:12px;color:var(--ink)">' + esc(m3.address || '') + '</div>' +
           '<div style="font-size:10.5px;color:var(--ink3)">' + esc(m3.text || '') + '</div></div>' +
@@ -472,8 +471,7 @@
         var kind = (f5.kind && f5.kind.stringValue) || 'phone';
         var role = (f5.role && f5.role.stringValue) || 'child';
         var ts = Number((f5.ts && f5.ts.integerValue) || 0);
-        var seen = '';
-        try { seen = ts ? new Date(ts).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '—'; } catch (e7) { }
+        var seen = ts ? fmtTime(ts) : '—';
         dh += '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-size:12.5px;font-weight:700;color:var(--ink)">' + esc(nm) + '</div>' +
           '<div style="font-size:10.5px;color:var(--ink3)">' + esc(kind === 'phone' ? 'موبايل' : (kind === 'tablet' ? 'تابلت' : 'كمبيوتر')) +
@@ -501,8 +499,7 @@
       var h2 = '';
       for (var k = 0; k < items2.length && k < 12; k++) {
         var a = items2[k] || {};
-        var wt = '';
-        try { wt = new Date(a.ts || 0).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }); } catch (e3) { }
+        var wt = fmtTime(a.ts || 0);
         var urgent = a.kind === 'sos';
         h2 += '<div style="display:flex;gap:9px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-size:12px;font-weight:700;color:' + (urgent ? '#F0897F' : 'var(--ink)') + '">' +
@@ -579,7 +576,7 @@
         }
       }
       if (!items.length) {
-        grid.innerHTML = '<div style="grid-column:1/-1">مفيش صور لسه. لو الطفل وافق وفتح «معرض الصور»، الصور هتظهر هنا.</div>';
+        grid.innerHTML = '<div style="width:100%">مفيش صور لسه. لو الطفل وافق وفتح «معرض الصور»، الصور هتظهر هنا.</div>';
         return;
       }
       var h = '';
@@ -609,10 +606,7 @@
       for (var i = 0; i < items.length && i < 15; i++) {
         var it = items[i] || {};
         var when = '';
-        try {
-          var dt = new Date(it.ts || 0);
-          when = dt.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
-        } catch (e2) { }
+        when = fmtTime(it.ts || 0);
         html += '<div style="display:flex;gap:9px;padding:8px 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-size:12.5px;font-weight:700;color:var(--ink)">' +
           esc(it.title || it.app || '') + '</div><div style="font-size:11px;color:var(--ink3);margin-top:2px">' +
@@ -931,6 +925,22 @@
     return String(n).replace(/[0-9]/g, function (c) { return d.charAt(+c); });
   }
 
+  /* Time and date without Intl: an old engine may carry no ar-EG locale data,
+     and the locale-aware formatter then throws or prints Latin digits. */
+  function pad2(n) { return (n < 10 ? '٠' : '') + ar(n); }
+  function fmtTime(ts) {
+    var d = new Date(ts || 0);
+    if (isNaN(d.getTime())) return '';
+    var h = d.getHours(), h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return ar(d.getDate()) + '/' + ar(d.getMonth() + 1) + ' ' + ar(h12) + ':' + pad2(d.getMinutes()) + (h < 12 ? ' ص' : ' م');
+  }
+  function fmtDateTime(ts) {
+    var d = new Date(ts || 0);
+    if (isNaN(d.getTime())) return '';
+    return ar(d.getDate()) + '/' + ar(d.getMonth() + 1) + '/' + ar(d.getFullYear()) + ' · ' + fmtTime(ts).replace(/^[^ ]+ /, '');
+  }
+
   function mins(m) {
     m = Math.max(0, Math.round(m || 0));
     if (m < 60) return ar(m) + ' د';
@@ -1078,7 +1088,7 @@
     if (note && d.last) {
       try {
         var l = JSON.parse(d.last);
-        note.textContent = 'آخر صورة عدّت الحد: ' + new Date(l.at).toLocaleString('ar-EG') + ' (' + ar(l.score) + '٪)';
+        note.textContent = 'آخر صورة عدّت الحد: ' + fmtDateTime(l.at) + ' (' + ar(l.score) + '٪)';
       } catch (e2) { }
     }
   }

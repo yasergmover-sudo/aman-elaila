@@ -133,6 +133,9 @@ html,body{background:#040706}
   padding:3px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.09);white-space:nowrap}
 .pin.me .ph{border-color:#fff;box-shadow:0 0 0 6px rgba(255,255,255,.1),0 6px 18px rgba(0,0,0,.5);background:#fff;color:#0A100F}
 
+/* gallery tiles: three across, without a grid */
+#gal-grid>*{flex:0 0 calc((100% - 14px)/3)}
+
 /* misc */
 .bar{height:7px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
 .bar > i{display:block;height:100%;border-radius:4px;background:var(--teal)}

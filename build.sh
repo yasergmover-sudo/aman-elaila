@@ -37,11 +37,18 @@ PYGEN
 
 cp -r "$ROOT/app/res" "$WORK/res"
 if [ -d "$ROOT/app/res-$FLAVOR" ]; then cp -r "$ROOT/app/res-$FLAVOR/." "$WORK/res/"; fi
-ASSETS=$ROOT/app/assets
+# the web layer ships in its old-engine form: same pages, ES5 scripts, no modern CSS the
+# oldest WebView cannot paint. The gate below refuses to build if that stops being true.
+ASSETS=$WORK/assets
+cp -r "$ROOT/app/assets" "$ASSETS"
+node "$ROOT/scripts/es5ify.mjs" "$ASSETS/www" "$WORK/www-es5" || { echo "ES5IFY FAILED"; exit 1; }
+rm -rf "$ASSETS/www"; mv "$WORK/www-es5" "$ASSETS/www"
+if ! node "$ROOT/scripts/es5-check.mjs" "$ASSETS/www" > "$WORK/es5-check.txt" 2>&1; then
+    cat "$WORK/es5-check.txt"; echo "ES5 GATE FAILED"; exit 1
+fi
+grep -c '^  ok' "$WORK/es5-check.txt" | sed 's/^/es5 gate: /'
 if [ "$FLAVOR" = "child" ]; then
-    cp -r "$ROOT/app/assets" "$WORK/assets"
-    python3 "$ROOT/tools_childify.py" "$WORK/assets" || { echo "CHILD ASSET CHECK FAILED"; exit 1; }
-    ASSETS=$WORK/assets
+    python3 "$ROOT/tools_childify.py" "$ASSETS" || { echo "CHILD ASSET CHECK FAILED"; exit 1; }
 fi
 "$BT/aapt2" compile --dir "$WORK/res" -o "$WORK/res.zip"
 "$BT/aapt2" link -o "$WORK/base.apk" -I "$PLAT" \
