@@ -106,7 +106,12 @@ public class ChildService extends Service implements LocationListener {
         p.put("fix_acc", String.valueOf(l.hasAccuracy() ? l.getAccuracy() : -1f));
         p.put("fix_ts", String.valueOf(l.getTime()));
         p.put("fix_src", l.getProvider() == null ? "" : l.getProvider());
-        try { Zones.check(this, p, l.getLatitude(), l.getLongitude()); } catch (Throwable t) { }
+        final double zlat = l.getLatitude(), zlon = l.getLongitude();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try { Zones.check(ChildService.this, p, zlat, zlon); } catch (Throwable t) { }
+            }
+        }).start();
         try { addTrail(l); } catch (Throwable t) { }
         // hand the fix to the family, but only while location sharing is on
         if (!p.sw("location", true) || Store.fam(p).isEmpty()) return;

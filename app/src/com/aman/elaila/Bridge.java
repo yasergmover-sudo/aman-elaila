@@ -65,8 +65,9 @@ public class Bridge {
     public String switches() {
         try {
             JSONObject o = new JSONObject();
-            String[] keys = {"location","zones","limit","bedtime","appblock","notif","gallery",
-                             "camera","screen","alerts","weekly","parent2","consent",
+            String[] keys = {"location","history","zones","gpsalert","netalert","limit","bedtime",
+                             "appblock","notif","gallery","camera","screen","alerts","weekly",
+                             "parent2","consent","chat","hide","admin",
                              "consent_notif","consent_gallery"};
             for (String k : keys) o.put(k, p.sw(k, true));
             o.put("ok", true);
