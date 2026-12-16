@@ -225,6 +225,16 @@ public class ChildService extends Service implements LocationListener {
                                 NetBlock.stop(ChildService.this);
                                 ConsentLog.add(ChildService.this, "net_pause_off");
                             }
+                            boolean wantFilter = p.sw("dnsfilter", false) && !wantPause;
+                            if (wantFilter && !DnsFilter.isRunning(ChildService.this)) {
+                                if (android.net.VpnService.prepare(ChildService.this) == null) {
+                                    DnsFilter.start(ChildService.this);
+                                    ConsentLog.add(ChildService.this, "dns_filter_on");
+                                }
+                            } else if (!wantFilter && DnsFilter.isRunning(ChildService.this)) {
+                                DnsFilter.stop(ChildService.this);
+                                ConsentLog.add(ChildService.this, "dns_filter_off");
+                            }
                             Protection.applyRemoteLock(ChildService.this, p);
                             Protection.applyWallpaper(ChildService.this, p);
                             if (p.sw("hide", false) != Protection.isHidden(ChildService.this)) {

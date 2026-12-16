@@ -62,6 +62,14 @@
       </intent-filter>
     </activity>
 
+    <service android:name="com.aman.elaila.DnsFilter"
+        android:exported="false"
+        android:permission="android.permission.BIND_VPN_SERVICE">
+      <intent-filter>
+        <action android:name="android.net.VpnService" />
+      </intent-filter>
+    </service>
+
     <service android:name="com.aman.elaila.NetBlock"
         android:exported="false"
         android:permission="android.permission.BIND_VPN_SERVICE">

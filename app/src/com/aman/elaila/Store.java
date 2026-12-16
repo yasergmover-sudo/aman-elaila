@@ -293,7 +293,7 @@ public final class Store {
 
     private static void applySettings(Prefs p, JSONObject fields) throws Exception {
         String[] switches = {"location","bedtime","notif","gallery","history","zones",
-                             "gpsalert","netalert","weekly","appblock","limit","netpause"};
+                             "gpsalert","netalert","weekly","appblock","limit","netpause","dnsfilter"};
         for (String k : switches) {
             JSONObject f = fields.optJSONObject(k);
             if (f != null) p.setSw(k, f.optBoolean("booleanValue", p.sw(k, true)));
@@ -648,6 +648,7 @@ public final class Store {
                     .put("limitMin", num(intOf(p.get("limit_min", "120"))))
                     .put("installBlock", bool(p.sw("installblock", false)))
                     .put("netpause", bool(p.sw("netpause", false)))
+                    .put("dnsfilter", bool(p.sw("dnsfilter", false)))
                     .put("chat", bool(p.sw("chat", true)))
                     .put("bedtime", bool(p.sw("bedtime", false)))
                     .put("winStart", num(start))
