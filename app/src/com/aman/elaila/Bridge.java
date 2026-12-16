@@ -183,6 +183,27 @@ public class Bridge {
         }).start();
     }
 
+    /** Parent action: approve extra minutes for today. */
+    @JavascriptInterface
+    public void grantTime(final int minutes) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String child = Store.firstChild(new Prefs(act));
+                String r;
+                if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
+                else {
+                    try {
+                        org.json.JSONObject f = new org.json.JSONObject()
+                                .put("grantMin", Store.num(minutes <= 0 ? 15 : minutes))
+                                .put("grantAt", Store.num(System.currentTimeMillis()));
+                        r = Store.writeSettings(new Prefs(act), child, f);
+                    } catch (Exception e) { r = "{\"ok\":false}"; }
+                }
+                act.emit("net:grant", r);
+            }
+        }).start();
+    }
+
     /** Parent action: a ping the child's phone answers with a sound and a fresh location. */
     @JavascriptInterface
     public void ping() {

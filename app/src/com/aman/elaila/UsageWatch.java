@@ -100,7 +100,20 @@ public final class UsageWatch {
     static boolean limitReached(Context c, Prefs p) {
         if (!p.sw("limit", false)) return false;
         int cap = intOf(p.get("limit_min", "120"), 120);
+        long granted = 0;
+        try { granted = Long.parseLong(p.get("grant_at", "0")); } catch (Exception e) { }
+        if (granted > 0 && sameDay(granted, System.currentTimeMillis())) {
+            cap += intOf(p.get("grant_min", "0"), 0);
+        }
         return minutesToday(c) >= cap;
+    }
+
+    private static boolean sameDay(long a, long b) {
+        Calendar ca = Calendar.getInstance(), cb = Calendar.getInstance();
+        ca.setTimeInMillis(a);
+        cb.setTimeInMillis(b);
+        return ca.get(Calendar.YEAR) == cb.get(Calendar.YEAR)
+                && ca.get(Calendar.DAY_OF_YEAR) == cb.get(Calendar.DAY_OF_YEAR);
     }
 
     /** True when this package should be blocked right now, by list or by the allowed-hours window. */

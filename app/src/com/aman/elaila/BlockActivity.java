@@ -71,6 +71,24 @@ public class BlockActivity extends Activity {
             }
         });
 
+        if (isLimit) {
+            Button more = new Button(this);
+            more.setText("اطلب ١٥ دقيقة زيادة");
+            more.setAllCaps(false);
+            more.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    more.setText("اتبعت الطلب…");
+                    new Thread(new Runnable() {
+                        @Override public void run() {
+                            try { Store.sendAlert(new Prefs(BlockActivity.this), "extend", "الطفل طلب ١٥ دقيقة زيادة"); }
+                            catch (Throwable t) { }
+                        }
+                    }).start();
+                }
+            });
+            root.addView(more);
+        }
+
         Button home = new Button(this);
         home.setText("رجوع للشاشة الرئيسية");
         home.setAllCaps(false);

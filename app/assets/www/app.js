@@ -300,19 +300,26 @@
         box2.innerHTML = 'مفيش تنبيهات جديدة. أول ما يحصل حاجة تستاهل، هتلاقيها هنا.';
         return;
       }
-      var names = { keyword: 'كلمة في إشعار', tamper: 'حاجة اتقفلت', checkin: 'بيطمنك', sos: 'طلب مساعدة' };
+      var names = { keyword: 'كلمة في إشعار', tamper: 'حاجة اتقفلت', checkin: 'بيطمنك', sos: 'طلب مساعدة', extend: 'طلب وقت زيادة', zone: 'دخل أو خرج من منطقة' };
       var h2 = '';
       for (var k = 0; k < items2.length && k < 12; k++) {
         var a = items2[k] || {};
         var wt = '';
         try { wt = new Date(a.ts || 0).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }); } catch (e3) { }
         var urgent = a.kind === 'sos';
-        h2 += '<div style="display:flex;gap:9px;padding:8px 0;border-bottom:1px solid var(--line)">' +
+        h2 += '<div style="display:flex;gap:9px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-size:12px;font-weight:700;color:' + (urgent ? '#F0897F' : 'var(--ink)') + '">' +
           esc(names[a.kind] || a.kind || 'تنبيه') + '</div><div style="font-size:11px;color:var(--ink3);margin-top:2px">' +
-          esc(a.text || '') + '</div></div><div style="font-size:10px;color:var(--ink3)">' + wt + '</div></div>';
+          esc(a.text || '') + '</div></div>' +
+          (a.kind === 'extend' ? '<div class="btn ghost sm" data-grant="15" style="height:28px;padding:0 10px;font-size:11px">وافق ١٥ د</div>' : '') +
+          '<div style="font-size:10px;color:var(--ink3)">' + wt + '</div></div>';
       }
       box2.innerHTML = h2;
+      return;
+    }
+    if (ev === 'net:grant') {
+      var gnote = document.getElementById('alerts-live');
+      if (gnote && !d.ok) gnote.textContent = 'مفيش موبايل طفل منضم للعيلة.';
       return;
     }
     if (ev === 'net:checkIn') {
@@ -531,6 +538,14 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    var gr = t.closest('[data-grant]');
+    if (gr && bridge() && bridge().grantTime) {
+      e.preventDefault();
+      bridge().grantTime(parseInt(gr.getAttribute('data-grant'), 10) || 15);
+      gr.textContent = 'اتبعت…';
+      return;
+    }
+
     var ci = t.closest('[data-checkin]');
     if (ci && bridge() && bridge().checkIn) {
       e.preventDefault();

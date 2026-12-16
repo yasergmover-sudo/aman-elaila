@@ -298,6 +298,10 @@ public final class Store {
             JSONObject f = fields.optJSONObject(k);
             if (f != null) p.setSw(k, f.optBoolean("booleanValue", p.sw(k, true)));
         }
+        JSONObject gm = fields.optJSONObject("grantMin");
+        if (gm != null) p.put("grant_min", gm.optString("integerValue", "0"));
+        JSONObject ga = fields.optJSONObject("grantAt");
+        if (ga != null) p.put("grant_at", ga.optString("integerValue", "0"));
         JSONObject zl = fields.optJSONObject("zoneList");
         if (zl != null) p.put("zones_json", zl.optString("stringValue", "[]"));
         JSONObject lm = fields.optJSONObject("limitMin");
