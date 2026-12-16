@@ -27,6 +27,16 @@ type config struct {
 	Relay      string `json:"relay"`
 	RetainDays int    `json:"retain_days"`
 	Shots      int    `json:"shots_minutes"`
+
+	// family side (same Firestore project as the phone app)
+	Family     string `json:"family"`
+	Role       string `json:"role"`
+	DeviceName string `json:"device_name"`
+	DeviceID   string `json:"device_id"`
+	UID        string `json:"uid"`
+	FbToken    string `json:"fb_token"`
+	FbRefresh  string `json:"fb_refresh"`
+	FbExpiry   int64  `json:"fb_expiry"`
 }
 
 func configDir() string {
@@ -112,6 +122,8 @@ func main() {
 		install  = flag.Bool("install", false, "install for the current user and start with Windows (needs one admin prompt for the firewall rule)")
 		uninst   = flag.Bool("uninstall", false, "remove autostart and the firewall rule")
 		showLink = flag.Bool("link", false, "print the control link and exit")
+		joinF    = flag.String("join", "", "family code to join (e.g. ABC123)")
+		roleF    = flag.String("role", "", "role in the family: parent or child")
 		retainF  = flag.Int("retain", 0, "days to keep history (0 = keep the saved setting)")
 		shotsF   = flag.Int("shots", -1, "screenshot every N minutes (0 = off)")
 	)
@@ -171,6 +183,31 @@ func main() {
 
 	audit := openAudit()
 	srv := newServer(cfg, audit)
+
+	fam := newFamily(cfg, audit, func(c *cmdRequest) error {
+		_, err := srv.exec(c)
+		return err
+	})
+	srv.fam = fam
+	if *joinF != "" || *roleF != "" {
+		code := *joinF
+		if code == "" {
+			code = strings.TrimPrefix(cfg.Family, "f")
+		}
+		role := *roleF
+		if role == "" {
+			role = cfg.Role
+		}
+		name := cfg.Name
+		if err := fam.join(code, role, name); err != nil {
+			fmt.Println("  الانضمام للعيلة:", err)
+		} else {
+			fmt.Printf("  انضم للعيلة %s ك%s\n", cfg.Family, arabicRole(cfg.Role))
+		}
+	}
+	if cfg.Family != "" {
+		go fam.obey(make(chan struct{}))
+	}
 	go srv.usage.watch(45 * time.Second)
 	go srv.alerts.watch(30 * time.Second)
 	go runShots(cfg)

@@ -25,6 +25,7 @@ type server struct {
 	audit   *auditLog
 	usage   *usageLog
 	alerts  *alertStore
+	fam     *family
 	started time.Time
 	streams chan struct{}
 	mu      sync.Mutex
@@ -56,6 +57,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("/api/shots", s.guard(s.handleShots))
 	mux.HandleFunc("/api/shot", s.guard(s.handleShot))
 	mux.HandleFunc("/api/settings", s.guard(s.handleSettings))
+	mux.HandleFunc("/api/family", s.guard(s.handleFamily))
 	return mux
 }
 
@@ -385,6 +387,52 @@ func (s *server) handleShot(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Write(b)
+}
+
+func (s *server) handleFamily(w http.ResponseWriter, r *http.Request) {
+	if s.fam == nil {
+		writeJSON(w, map[string]any{"ok": false, "error": "مفيش عيلة"})
+		return
+	}
+	if r.Method == http.MethodPost {
+		var body struct {
+			Op   string `json:"op"`
+			Code string `json:"code"`
+			Role string `json:"role"`
+			Name string `json:"name"`
+			Dev  string `json:"device"`
+			Type string `json:"type"`
+			Arg  string `json:"arg"`
+		}
+		json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body)
+		switch body.Op {
+		case "join":
+			if err := s.fam.join(body.Code, body.Role, body.Name); err != nil {
+				writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+				return
+			}
+			writeJSON(w, map[string]any{"ok": true, "family": s.fam.snapshot()})
+			return
+		case "send":
+			if err := s.fam.sendTo(body.Dev, body.Type, body.Arg); err != nil {
+				writeJSON(w, map[string]any{"ok": false, "error": err.Error()})
+				return
+			}
+			writeJSON(w, map[string]any{"ok": true})
+			return
+		}
+	}
+	state := s.fam.snapshot()
+	if !state.Joined {
+		writeJSON(w, map[string]any{"ok": true, "family": state, "devices": []any{}})
+		return
+	}
+	devs, err := s.fam.devices()
+	res := map[string]any{"ok": true, "family": state, "devices": devs}
+	if err != nil {
+		res["error"] = err.Error()
+	}
+	writeJSON(w, res)
 }
 
 func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {

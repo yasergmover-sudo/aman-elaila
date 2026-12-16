@@ -141,6 +141,7 @@
     <button class="btn" id="useBtn"><b>▦</b>الاستخدام</button>
     <button class="btn" id="logBtn"><b>≡</b>السجل</button>
     <button class="btn" id="zoomBtn"><b>⤢</b>تكبير</button>
+    <button class="btn" id="famBtn"><b>⌂</b>العيلة</button>
   </div>
 </div>
 
@@ -262,6 +263,23 @@
   <div class="grab"></div>
   <h3>البرامج اللي اتفتحت</h3>
   <ul class="list" id="useList"><li class="muted">بيحمّل…</li></ul>
+</div></div>
+
+<!-- family -->
+<div class="sheet" id="famSheet"><div class="panel">
+  <div class="grab"></div>
+  <h3>العيلة</h3>
+  <p class="muted" id="famNow">بيحمّل…</p>
+  <div id="famJoin">
+    <input type="text" id="famCode" placeholder="كود العيلة (٦ حروف)" dir="ltr" style="text-align:center;letter-spacing:3px">
+    <div class="row" style="margin-top:10px">
+      <button class="chip on" data-role="parent">الكمبيوتر ده ولي أمر</button>
+      <button class="chip" data-role="child">الكمبيوتر ده طفل</button>
+    </div>
+    <input type="text" id="famName" placeholder="اسم الجهاز في العيلة" style="margin-top:10px">
+    <button class="primary" id="famGo">انضم للعيلة</button>
+  </div>
+  <div id="famList"></div>
 </div></div>
 
 <div class="toast" id="toast"></div>
@@ -467,8 +485,9 @@
     if (id === 'logSheet' && el.classList.contains('open')) { loadLog(); loadSettings(); }
     if (id === 'accSheet' && el.classList.contains('open')) { loadAlerts(); loadUsers(); }
     if (id === 'useSheet' && el.classList.contains('open')) loadUsage();
+    if (id === 'famSheet' && el.classList.contains('open')) loadFamily();
   }
-  ['kbSheet','appsSheet','msgSheet','sysSheet','logSheet','qualSheet','accSheet','useSheet'].forEach(function(id){
+  ['kbSheet','appsSheet','msgSheet','sysSheet','logSheet','qualSheet','accSheet','useSheet','famSheet'].forEach(function(id){
     $(id).addEventListener('click', function(e){ if (e.target === $(id)) sheet(id, false); });
   });
   $('kbBtn').onclick = function(){ sheet('kbSheet'); };
@@ -478,6 +497,7 @@
   $('logBtn').onclick = function(){ sheet('logSheet'); };
   $('accBtn').onclick = function(){ sheet('accSheet'); };
   $('useBtn').onclick = function(){ sheet('useSheet'); };
+  $('famBtn').onclick = function(){ sheet('famSheet'); };
   $('qualBtn').onclick = function(){ sheet('qualSheet'); };
 
   $('enterBtn').onclick = function(){ cmd({action:'key', key:'enter'}); };
@@ -701,6 +721,70 @@
     if (!confirm('هيتشال كل السجل واللقطات نهائي. متأكد؟')) return;
     cmd({action:'clear'}).then(function(r){ if (r){ toast('اتمسح كله'); loadLog(); loadSettings(); loadAlerts(); loadUsage(); } });
   };
+
+  // ---------- family ----------
+  var famRole = 'parent';
+  document.querySelectorAll('#famSheet [data-role]').forEach(function(b){
+    b.onclick = function(){
+      famRole = b.dataset.role;
+      document.querySelectorAll('#famSheet [data-role]').forEach(function(o){ o.classList.toggle('on', o === b); });
+    };
+  });
+  $('famGo').onclick = function(){
+    var code = ($('famCode').value || '').trim();
+    var name = ($('famName').value || '').trim() || 'كمبيوتر';
+    if (!code) { toast('اكتب كود العيلة', true); return; }
+    $('famGo').textContent = 'بينضم…';
+    api('/api/family', {body:{op:'join', code:code, role:famRole, name:name}}).then(function(r){
+      $('famGo').textContent = 'انضم للعيلة';
+      if (!r.ok) { toast(r.error || 'فشل', true); return; }
+      toast('انضم للعيلة'); loadFamily();
+    });
+  };
+  function loadFamily(){
+    api('/api/family').then(function(r){
+      if (!r.ok) { $('famNow').textContent = r.error || 'مفيش عيلة'; return; }
+      var f = r.family || {};
+      if (!f.joined){
+        $('famNow').textContent = 'الكمبيوتر ده مش في عيلة لسه. اكتب الكود اللي في تطبيق الموبايل.';
+        $('famJoin').classList.remove('hidden');
+        $('famList').innerHTML = '';
+        return;
+      }
+      $('famNow').textContent = 'داخل عيلة ' + (f.family || '').replace(/^f/, '') + ' كـ' + (f.role === 'parent' ? 'ولي أمر' : 'طفل');
+      $('famJoin').classList.add('hidden');
+      var box = $('famList');
+      box.innerHTML = '';
+      var title = document.createElement('h3');
+      title.style.marginTop = '18px';
+      title.textContent = 'أجهزة العيلة';
+      box.appendChild(title);
+      var ul = document.createElement('ul');
+      ul.className = 'list';
+      (r.devices || []).forEach(function(d){
+        var li = document.createElement('li');
+        var sp = document.createElement('span');
+        sp.className = 'grow';
+        sp.textContent = (d.deviceName || d.id) + ' · ' + (d.kind || '') + ' · ' + (d.role === 'parent' ? 'ولي أمر' : 'طفل') + (d.online ? ' · متصل' : '');
+        li.appendChild(sp);
+        if (f.role === 'parent' && d.role === 'child' && d.id !== f.device_id){
+          var b = document.createElement('button');
+          b.className = 'pill'; b.textContent = 'رسالة';
+          b.onclick = function(){
+            var t = prompt('الرسالة اللي تظهر على شاشته:');
+            if (!t) return;
+            api('/api/family', {body:{op:'send', device:d.id, type:'msg', arg:t}}).then(function(x){
+              toast(x.ok ? 'اتبعتت' : (x.error || 'فشل'), !x.ok);
+            });
+          };
+          li.appendChild(b);
+        }
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      if (r.error) { var p = document.createElement('p'); p.className = 'muted'; p.textContent = r.error; box.appendChild(p); }
+    });
+  }
 
   // ---------- quality ----------
   document.querySelectorAll('#qualSheet [data-q]').forEach(function(b){
