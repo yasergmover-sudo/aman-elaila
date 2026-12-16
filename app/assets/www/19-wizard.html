@@ -1,0 +1,173 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="app.css"><link rel="stylesheet" href="app-shell.css"><title>إعداد أمان</title><script src="app.js"></script></head><body>
+<div class="phone"><div class="screen"><div class="statusbar"><div class="icons"></div><div>٩:٤١</div></div>
+<div class="appbar">
+  <div class="grow"><div class="h1" style="font-size:23px">إعداد أمان</div>
+    <div class="sub" id="wz-step">خطوة ١ من ٤</div></div>
+</div>
+<div class="body" style="gap:12px">
+
+  <div class="card" id="wz-1">
+    <div style="font-size:13.5px;font-weight:700;margin-bottom:6px">الجهاز ده إيه؟</div>
+    <div style="font-size:11px;color:var(--ink3);line-height:1.7;margin-bottom:12px">تطبيق واحد للعيلة كلها. ولي الأمر بيتحكم، وجهاز الطفل بيتتحكم فيه — وتقدر تغيّر بعدين.</div>
+    <div class="btn ghost" data-wz-role="parent" style="height:46px;margin-bottom:8px">ده جهاز ولي أمر</div>
+    <div class="btn ghost" data-wz-role="child" style="height:46px">ده جهاز طفل</div>
+  </div>
+
+  <div class="card" id="wz-2" style="display:none">
+    <div style="font-size:13.5px;font-weight:700;margin-bottom:6px">العيلة</div>
+    <div id="wz-fam-note" style="font-size:11px;color:var(--ink3);line-height:1.7;margin-bottom:12px">…</div>
+    <div id="wz-parent-box">
+      <div class="btn" data-wz-create style="height:46px">اعمل عيلة جديدة وطلع كود</div>
+      <div id="wz-code" style="display:none;margin-top:12px;text-align:center">
+        <div style="font-size:11px;color:var(--ink3)">الكود اللي الجهاز التاني هيكتبه</div>
+        <div id="wz-code-val" style="font-size:26px;font-weight:800;letter-spacing:4px;color:#7FE3CE;margin-top:6px">—</div>
+      </div>
+    </div>
+    <div id="wz-child-box" style="display:none">
+      <input id="wz-code-in" placeholder="اكتب كود العيلة" style="width:100%;height:44px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line2);color:var(--ink);text-align:center;font-size:16px;letter-spacing:3px;font-family:inherit">
+      <div class="btn" data-wz-join style="height:46px;margin-top:10px">ابعت طلب الانضمام</div>
+    </div>
+    <div id="wz-fam-status" style="font-size:11px;color:var(--ink3);line-height:1.7;margin-top:10px"></div>
+  </div>
+
+  <div class="card" id="wz-3" style="display:none">
+    <div style="font-size:13.5px;font-weight:700;margin-bottom:6px">الصلاحيات</div>
+    <div style="font-size:11px;color:var(--ink3);line-height:1.7;margin-bottom:10px">كل حاجة ناقصة اضغط «اظبطها». مش لازم كلها دلوقتي.</div>
+    <div id="wz-perms" style="font-size:11.5px;line-height:1.7">…</div>
+  </div>
+
+  <div class="card" id="wz-4" style="display:none">
+    <div style="font-size:13.5px;font-weight:700;margin-bottom:6px">خلصنا</div>
+    <div id="wz-done-note" style="font-size:11.5px;color:var(--ink3);line-height:1.8">التطبيق جاهز. تقدر ترجع للفحص في أي وقت من الإعدادات → «فحص الجهاز».</div>
+  </div>
+
+  <div class="btn" id="wz-next" data-wz-next style="height:48px">التالي</div>
+  <div style="text-align:center;font-size:10.5px;color:var(--ink3)" data-wz-skip style="cursor:pointer">تخطّي الإعداد</div>
+</div>
+</div></div>
+<script>
+(function () {
+  var b = function () { return window.Aman || null; };
+  var step = 1, role = '', joined = false;
+  function show(n) {
+    step = n;
+    for (var i = 1; i <= 4; i++) {
+      var el = document.getElementById('wz-' + i);
+      if (el) el.style.display = (i === n ? '' : 'none');
+    }
+    var nx = document.getElementById('wz-next');
+    if (nx) nx.style.display = (n === 1 ? 'none' : '');
+    var lbl = document.getElementById('wz-step');
+    if (lbl) lbl.textContent = 'خطوة ' + n + ' من ٤';
+    if (n === 2) prepFamily();
+    if (n === 3) paintPerms();
+    if (n === 4) finish();
+  }
+  function prepFamily() {
+    var pbox = document.getElementById('wz-parent-box'), cbox = document.getElementById('wz-child-box');
+    var note = document.getElementById('wz-fam-note');
+    if (role === 'child') {
+      pbox.style.display = 'none'; cbox.style.display = '';
+      note.textContent = 'اكتب الكود اللي ولي الأمر ادّهولك. الجهاز هيستنى موافقته قبل ما يشتغل.';
+    } else {
+      pbox.style.display = ''; cbox.style.display = 'none';
+      note.textContent = 'اعمل عيلة، وادّي الكود لأجهزة العيلة التانية.';
+    }
+  }
+  function paintPerms() {
+    var box = document.getElementById('wz-perms');
+    if (!box || !b() || !b().selfCheck) return;
+    var d = {};
+    try { d = JSON.parse(b().selfCheck()); } catch (e) { return; }
+    var items = (d.items || []).filter(function (x) { return x.id !== 'family'; });
+    var h = '';
+    items.forEach(function (it) {
+      h += '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)">' +
+        '<div class="grow"><div style="font-size:12px;color:var(--ink)">' + (it.name || '') + '</div></div>' +
+        (it.ok ? '<div class="chip teal" style="height:22px;font-size:10px">شغال</div>'
+              : '<div class="btn ghost sm" data-wz-fix="' + (it.fix || '') + '" style="height:26px;padding:0 10px;font-size:10.5px">اظبطها</div>') +
+        '</div>';
+    });
+    box.innerHTML = h || 'مفيش حاجة ناقصة.';
+  }
+  function finish() {
+    var n = document.getElementById('wz-done-note');
+    if (n && role === 'child' && !joined) n.textContent = 'الجهاز مستني موافقة ولي الأمر. أول ما يوافق، التطبيق هيشتغل لوحده.';
+    if (b() && b().wizardDone) b().wizardDone();
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var r = t.closest('[data-wz-role]');
+    if (r) {
+      e.preventDefault(); role = r.getAttribute('data-wz-role');
+      if (b() && b().setRole) b().setRole(role);
+      if (role === 'child' && b() && b().startTracking) b().startTracking();
+      show(2); return;
+    }
+    var cr = t.closest('[data-wz-create]');
+    if (cr && b()) {
+      e.preventDefault();
+      var code = '';
+      var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      for (var i = 0; i < 6; i++) code += a.charAt(Math.floor(Math.random() * a.length));
+      document.getElementById('wz-code').style.display = 'block';
+      document.getElementById('wz-code-val').textContent = code;
+      document.getElementById('wz-fam-status').textContent = 'بنعمل العيلة…';
+      b().net('create', JSON.stringify({ name: 'عيلة', code: code }));
+      return;
+    }
+    var jn = t.closest('[data-wz-join]');
+    if (jn && b()) {
+      e.preventDefault();
+      var inp = document.getElementById('wz-code-in');
+      var c = inp ? inp.value.trim().toUpperCase() : '';
+      if (!c) { document.getElementById('wz-fam-status').textContent = 'اكتب الكود الأول.'; return; }
+      document.getElementById('wz-fam-status').textContent = 'بنبعت الطلب…';
+      b().net('join', JSON.stringify({ code: c, name: 'جهاز' }));
+      return;
+    }
+    var fx = t.closest('[data-wz-fix]');
+    if (fx && b()) {
+      e.preventDefault();
+      var k = fx.getAttribute('data-wz-fix');
+      if (k === 'loc') { if (b().request) b().request('location'); }
+      else if (k === 'notif_perm') { if (b().request) b().request('notifications'); }
+      else if (k === 'service') { if (b().startTracking) b().startTracking(); }
+      else if (k) { if (b().openSetting) b().openSetting(k); }
+      setTimeout(paintPerms, 1500);
+      return;
+    }
+    if (t.closest('[data-wz-next]')) {
+      e.preventDefault();
+      if (step < 4) show(step + 1);
+      else if (b() && b().go) b().go('');
+      return;
+    }
+    if (t.closest('[data-wz-skip]')) {
+      e.preventDefault();
+      if (b() && b().wizardDone) b().wizardDone();
+      if (b() && b().go) b().go('');
+      return;
+    }
+  }, true);
+  window.amanEvent = function (ev, json) {
+    var d = {};
+    try { d = JSON.parse(json); } catch (e) { }
+    var s = document.getElementById('wz-fam-status');
+    if (ev === 'net:create') {
+      if (s) s.textContent = d.ok ? 'العيلة اتعملت. الكود اللي فوق ده اللي هتديه للأجهزة التانية.' : 'ماحصلش، جرب تاني.';
+      return;
+    }
+    if (ev === 'net:join') {
+      if (d.ok && d.pending) { joined = false; if (s) s.textContent = 'طلبك وصل — مستني موافقة ولي الأمر.'; }
+      else if (d.ok) { joined = true; if (s) s.textContent = 'انضميت للعيلة.'; }
+      else if (s) s.textContent = 'الكود مش صح. اتأكد منه.';
+      return;
+    }
+  };
+  show(1);
+})();
+</script>
+</body></html>

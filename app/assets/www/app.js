@@ -38,7 +38,9 @@
       var r = role.getAttribute('data-role');
       bridge().setRole(r);
       if (r === 'child') { bridge().addLog('location'); bridge().startTracking(); }
-      bridge().go('');
+      var seen = false;
+      try { seen = bridge().wizardSeen && bridge().wizardSeen(); } catch (e) { }
+      bridge().go(seen ? '' : '19-wizard.html');
       return;
     }
 

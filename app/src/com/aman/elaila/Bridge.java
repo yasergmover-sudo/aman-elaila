@@ -625,6 +625,13 @@ public class Bridge {
     @JavascriptInterface
     public void introSeen() { p.put("intro_seen", "1"); }
 
+    /** First-run wizard finished on this phone. */
+    @JavascriptInterface
+    public void wizardDone() { p.put("wizard_done", "1"); }
+
+    @JavascriptInterface
+    public boolean wizardSeen() { return "1".equals(p.get("wizard_done", "")); }
+
     @JavascriptInterface
     public void go(String page) {
         if ("child".equals(p.role())) {
