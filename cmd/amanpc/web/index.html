@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>أمان — الكمبيوتر</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#171a21; --card2:#1e222b; --line:#2a2f3a;
+    --ink:#e9ecf2; --ink2:#9aa3b4; --ink3:#697083;
+    --accent:#8fd6b4; --accent-d:#2f6b52; --danger:#e8766b;
+    --r:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,system-ui,sans-serif;
+    font-size:15px; overflow:hidden; overscroll-behavior:none;
+  }
+  button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  .wrap{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  header{
+    display:flex;align-items:center;gap:10px;padding:10px 14px;
+    border-bottom:1px solid var(--line);background:var(--bg);
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--ink3);flex:none}
+  .dot.on{background:var(--accent);box-shadow:0 0 0 4px rgba(143,214,180,.12)}
+  .name{font-weight:600;font-size:14px}
+  .sub{font-size:11.5px;color:var(--ink3)}
+  .spacer{flex:1}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-size:12px;color:var(--ink2);background:var(--card)}
+  .pill.on{border-color:var(--accent-d);color:var(--accent)}
+
+  #stage{flex:1;position:relative;background:#0a0c10;overflow:hidden;touch-action:none}
+  #scr{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;pointer-events:none}
+  #stage.zoom #scr{object-fit:cover}
+  #hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--ink3);font-size:13px;text-align:center;padding:20px;line-height:1.7}
+  #cursor{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid var(--accent);border-radius:50%;opacity:0;pointer-events:none;transition:opacity .15s}
+  #cursor.show{opacity:.9}
+
+  .bar{
+    display:grid;grid-template-columns:repeat(6,1fr);gap:7px;padding:9px 10px;
+    border-top:1px solid var(--line);background:var(--bg);
+  }
+  .btn{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    padding:8px 4px;border-radius:12px;background:var(--card);
+    border:1px solid var(--line);font-size:10.5px;color:var(--ink2);position:relative;
+  }
+  .btn .bdg{position:absolute;top:5px;left:8px;min-width:16px;height:16px;border-radius:9px;
+    background:var(--danger);color:#1a0e0c;font-size:10px;font-weight:700;line-height:16px;text-align:center;padding:0 4px}
+  .btn:active{background:var(--card2)}
+  .btn b{font-size:17px;line-height:1;font-weight:400}
+  .btn.hot{border-color:var(--accent-d);color:var(--accent)}
+
+  .sheet{
+    position:fixed;inset:0;background:rgba(5,7,10,.55);display:none;align-items:flex-end;z-index:40;
+  }
+  .sheet.open{display:flex}
+  .panel{
+    width:100%;max-height:86%;overflow:auto;background:var(--card);
+    border-radius:22px 22px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line);
+  }
+  .grab{width:44px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 14px}
+  h3{margin:0 0 12px;font-size:15px;font-weight:600}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{padding:9px 13px;border-radius:12px;background:var(--card2);border:1px solid var(--line);font-size:13px;color:var(--ink)}
+  .chip.on{border-color:var(--accent-d);color:var(--accent)}
+  textarea,input[type=text],input[type=password]{
+    width:100%;background:var(--card2);border:1px solid var(--line);border-radius:13px;
+    color:var(--ink);padding:12px;font-size:15px;font-family:inherit;resize:none;
+  }
+  textarea:focus,input:focus{outline:none;border-color:var(--accent-d)}
+  .primary{
+    width:100%;margin-top:12px;padding:14px;border-radius:14px;background:var(--accent);
+    color:#08150f;font-weight:700;font-size:15px;
+  }
+  .ghost{width:100%;margin-top:8px;padding:12px;border-radius:14px;border:1px solid var(--line);color:var(--ink2);font-size:14px}
+  .list{margin:0;padding:0;list-style:none}
+  .list li{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+  .list li:last-child{border:0}
+  .list .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .muted{color:var(--ink3);font-size:12px;line-height:1.7}
+  .toast{
+    position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);
+    background:var(--card2);border:1px solid var(--line);color:var(--ink);
+    padding:11px 16px;border-radius:12px;font-size:13px;opacity:0;transition:.22s;z-index:60;
+    max-width:86%;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.err{border-color:#5a2f2f;color:#f0b6ae}
+  #gate{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;justify-content:center;padding:28px;z-index:80}
+  #gate h1{font-size:22px;margin:0 0 6px}
+  #gate p{color:var(--ink2);font-size:13.5px;line-height:1.8;margin:0 0 22px}
+  .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+  .kbtn{padding:12px 0;border-radius:12px;background:var(--card2);border:1px solid var(--line);font-size:13px}
+  .kbtn:active{background:var(--line)}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <h1>أمان — الكمبيوتر</h1>
+  <p>اكتب المفتاح اللي ظهر على شاشة الكمبيوتر أول مرة شغّلت البرنامج. بيتحفظ هنا، ومش هتكتبه تاني.</p>
+  <input id="keyIn" type="password" inputmode="text" autocomplete="off" placeholder="XXXXX-XXXXX" dir="ltr" style="text-align:center;letter-spacing:3px">
+  <button class="primary" id="keyGo">اتصال</button>
+  <p class="muted" style="margin-top:16px">المفتاح موجود في الملف <span dir="ltr">config.json</span> جوه مجلد البرنامج على الكمبيوتر.</p>
+</div>
+
+<div class="wrap hidden" id="app">
+  <header>
+    <span class="dot" id="dot"></span>
+    <div>
+      <div class="name" id="devName">الكمبيوتر</div>
+      <div class="sub" id="devSub">جاري الاتصال…</div>
+    </div>
+    <span class="spacer"></span>
+    <button class="pill on" id="liveBtn">مباشر</button>
+    <button class="pill" id="qualBtn">جودة</button>
+  </header>
+
+  <div id="stage">
+    <img id="scr" alt="">
+    <div id="cursor"></div>
+    <div id="hint">اضغط «مباشر» تشوف الشاشة.<br>تقدر تدوس وتتحرك عادي، والضغط الطويل = كليك يمين.</div>
+  </div>
+
+  <div class="bar">
+    <button class="btn" id="kbBtn"><b>⌨</b>كيبورد</button>
+    <button class="btn" id="enterBtn"><b>⏎</b>إنتر</button>
+    <button class="btn" id="backBtn"><b>⌫</b>مسح</button>
+    <button class="btn" id="escBtn"><b>⎋</b>خروج</button>
+    <button class="btn" id="appsBtn"><b>▤</b>برامج</button>
+    <button class="btn" id="msgBtn"><b>✉</b>رسالة</button>
+    <button class="btn" id="sysBtn"><b>⏻</b>النظام</button>
+    <button class="btn" id="accBtn"><b>◉</b>الحسابات</button>
+    <button class="btn" id="useBtn"><b>▦</b>الاستخدام</button>
+    <button class="btn" id="logBtn"><b>≡</b>السجل</button>
+    <button class="btn" id="zoomBtn"><b>⤢</b>تكبير</button>
+  </div>
+</div>
+
+<!-- keyboard sheet -->
+<div class="sheet" id="kbSheet"><div class="panel">
+  <div class="grab"></div>
+  <h3>اكتب على الكمبيوتر</h3>
+  <textarea id="kbText" rows="3" placeholder="النص اللي عايز يكتبه في البرنامج المفتوح…"></textarea>
+  <button class="primary" id="kbSend">اكتب</button>
+  <div class="keys">
+    <button class="kbtn" data-key="enter">Enter</button>
+    <button class="kbtn" data-key="tab">Tab</button>
+    <button class="kbtn" data-key="esc">Esc</button>
+    <button class="kbtn" data-key="backspace">⌫</button>
+    <button class="kbtn" data-key="up">▲</button>
+    <button class="kbtn" data-key="down">▼</button>
+    <button class="kbtn" data-key="left">◀</button>
+    <button class="kbtn" data-key="right">▶</button>
+    <button class="kbtn" data-combo="ctrl,c">نسخ</button>
+    <button class="kbtn" data-combo="ctrl,v">لصق</button>
+    <button class="kbtn" data-combo="ctrl,a">تحديد</button>
+    <button class="kbtn" data-combo="ctrl,z">تراجع</button>
+    <button class="kbtn" data-combo="alt,f4">إغلاق</button>
+    <button class="kbtn" data-combo="ctrl,shift,esc">مدير المهام</button>
+    <button class="kbtn" data-combo="win,d">سطح المكتب</button>
+    <button class="kbtn" data-combo="win,e">الملفات</button>
+  </div>
+  <button class="ghost" id="clipGet">الصق اللي في حافظة الكمبيوتر</button>
+</div></div>
+
+<!-- apps sheet -->
+<div class="sheet" id="appsSheet"><div class="panel">
+  <div class="grab"></div>
+  <h3>افتح برنامج على الكمبيوتر</h3>
+  <div class="row" id="appChips"></div>
+  <input type="text" id="appFree" placeholder="أو اكتب اسم البرنامج أو اللينك" style="margin-top:12px">
+  <button class="primary" id="appOpen">افتح</button>
+  <h3 style="margin-top:22px">مفتوح دلوقتي</h3>
+  <ul class="list" id="runningList"><li class="muted">بيحمّل…</li></ul>
+</div></div>
+
+<!-- message sheet -->
+<div class="sheet" id="msgSheet"><div class="panel">
+  <div class="grab"></div>
+  <h3>رسالة تظهر على شاشة الكمبيوتر</h3>
+  <textarea id="msgText" rows="3" placeholder="مثال: اقفل اللعبة وذاكر"></textarea>
+  <div class="row" style="margin-top:12px">
+    <button class="chip on" data-sec="30">٣٠ ثانية</button>
+    <button class="chip" data-sec="60">دقيقة</button>
+    <button class="chip" data-sec="300">٥ دقايق</button>
+    <button class="chip" data-sec="0">لحد ما يقفلها</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button class="chip on" id="dismissChip">تختفي لو دُس عليها</button>
+  </div>
+  <button class="primary" id="msgSend">ابعتها</button>
+</div></div>
+
+<!-- system sheet -->
+<div class="sheet" id="sysSheet"><div class="panel">
+  <div class="grab"></div>
+  <h3>الكمبيوتر</h3>
+  <button class="primary" id="sysLock">اقفل الشاشة</button>
+  <button class="ghost" id="sysOff">اطفي الشاشة</button>
+  <button class="ghost" id="sysDesk">روح لسطح المكتب</button>
+  <p class="muted" style="margin-top:14px">قفل الشاشة وفتح البرامج شغالين على طول. Ctrl+Alt+Del لوحده مش ممكن من برنامج عادي — ويندوز بيمنعه.</p>
+</div></div>
+
+<!-- log sheet -->
+<div class="sheet" id="logSheet"><div class="panel">
+  <div class="grab"></div>
+  <h3>السجل — كل حاجة اتعملت</h3>
+  <div class="row" id="retainRow">
+    <button class="chip" data-retain="7">أسبوع</button>
+    <button class="chip" data-retain="30">شهر</button>
+    <button class="chip" data-retain="90">٣ شهور</button>
+    <button class="chip" data-retain="0">من غير مسح</button>
+  </div>
+  <p class="muted" style="margin:10px 0 0">الاحتفاظ: <span id="retainNow">—</span></p>
+  <h3 style="margin-top:18px">لقطات الشاشة التلقائية</h3>
+  <div class="row" id="shotRow">
+    <button class="chip" data-shots="0">مقفولة</button>
+    <button class="chip" data-shots="5">كل ٥ دقايق</button>
+    <button class="chip" data-shots="15">كل ربع ساعة</button>
+    <button class="chip" data-shots="60">كل ساعة</button>
+  </div>
+  <ul class="list" id="shotList" style="margin-top:10px"></ul>
+  <h3 style="margin-top:18px">كل العمليات</h3>
+  <ul class="list" id="logList"><li class="muted">بيحمّل…</li></ul>
+  <button class="ghost" id="clearBtn" style="border-color:#5a2f2f;color:#e8766b">امسح كل السجلات واللقطات</button>
+</div></div>
+
+<!-- quality sheet -->
+<div class="sheet" id="qualSheet"><div class="panel">
+  <div class="grab"></div>
+  <h3>جودة الصورة</h3>
+  <div class="row">
+    <button class="chip" data-q="low">خفيفة (نت ضعيف)</button>
+    <button class="chip on" data-q="mid">متوسطة</button>
+    <button class="chip" data-q="high">عالية</button>
+  </div>
+  <p class="muted" style="margin-top:14px">الجودة الأقل بتبعت صور أصغر وأسرع. جرّب «خفيفة» لو النت بطيء.</p>
+</div></div>
+
+<!-- accounts + alerts -->
+<div class="sheet" id="accSheet"><div class="panel">
+  <div class="grab"></div>
+  <h3>حسابات ويندوز</h3>
+  <p class="muted" id="accNote">لو حد عمل حساب جديد أو غيّر باسورد، هيظهر هنا. البرنامج مابيسجلش أي كتابة ولا باسوردات.</p>
+  <ul class="list" id="alertList"><li class="muted">بيحمّل…</li></ul>
+  <h3 style="margin-top:20px">الحسابات على الجهاز</h3>
+  <ul class="list" id="userList"><li class="muted">بيحمّل…</li></ul>
+</div></div>
+
+<!-- usage -->
+<div class="sheet" id="useSheet"><div class="panel">
+  <div class="grab"></div>
+  <h3>البرامج اللي اتفتحت</h3>
+  <ul class="list" id="useList"><li class="muted">بيحمّل…</li></ul>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  var KEY = localStorage.getItem('aman_key') || '';
+  var urlKey = '';
+  try { urlKey = new URLSearchParams(location.search).get('k') || ''; } catch(e){}
+  if (urlKey) { KEY = urlKey; localStorage.setItem('aman_key', KEY); }
+  var LIVE = false, ZOOM = false;
+  var Q = localStorage.getItem('aman_q') || 'mid';
+  var QP = {low:{w:820,q:45,fps:4}, mid:{w:1280,q:62,fps:6}, high:{w:1920,q:78,fps:10}};
+  var $ = function(id){ return document.getElementById(id); };
+
+  function api(path, opts){
+    opts = opts || {};
+    var sep = path.indexOf('?') >= 0 ? '&' : '?';
+    var url = path + sep + 'k=' + encodeURIComponent(KEY);
+    if (opts.body){
+      opts.method = 'POST';
+      opts.headers = {'Content-Type':'application/json'};
+      opts.body = JSON.stringify(opts.body);
+    }
+    return fetch(url, opts).then(function(r){
+      if (r.status === 401){ gate(); throw new Error('المفتاح غلط'); }
+      return r.json();
+    });
+  }
+
+  var toastT;
+  function toast(msg, err){
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (err ? ' err' : '');
+    clearTimeout(toastT);
+    toastT = setTimeout(function(){ t.className = 'toast'; }, 2400);
+  }
+
+  function gate(){
+    $('gate').classList.remove('hidden');
+    $('app').classList.add('hidden');
+  }
+
+  function cmd(body){
+    return api('/api/cmd', {body:body}).then(function(r){
+      if (!r.ok) throw new Error(r.error || 'فشل');
+      return r;
+    }).catch(function(e){ toast(e.message, true); });
+  }
+
+  // ---------- connect ----------
+  function connect(){
+    api('/api/state').then(function(s){
+      if (!s.ok) throw new Error('تعذر');
+      $('gate').classList.add('hidden');
+      $('app').classList.remove('hidden');
+      $('devName').textContent = s.name || 'الكمبيوتر';
+      var dims = s.screen ? ('\u200E' + s.screen.w + '×' + s.screen.h + '\u200E') : '';
+      $('devSub').textContent = (s.relay ? 'عن بعد · ' : 'نفس الشبكة · ') + dims;
+      $('dot').className = 'dot on';
+      localStorage.setItem('aman_key', KEY);
+      live(true);
+      refreshApps();
+      loadAlerts();
+      var want = '';
+      try { want = new URLSearchParams(location.search).get('sheet') || ''; } catch(e){}
+      if (want) setTimeout(function(){ sheet(want + 'Sheet'); }, 500);
+    }).catch(function(e){
+      $('gate').classList.remove('hidden');
+      $('keyGo').textContent = 'المفتاح مش صح — جرّب تاني';
+    });
+  }
+
+  $('keyGo').onclick = function(){
+    KEY = ($('keyIn').value || '').trim();
+    if (!KEY) return;
+    connect();
+  };
+  $('keyIn').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('keyGo').click(); });
+
+  // ---------- live view ----------
+  function live(on){
+    LIVE = on;
+    var img = $('scr');
+    if (on){
+      var p = QP[Q];
+      img.src = '/api/stream?k=' + encodeURIComponent(KEY) + '&w=' + p.w + '&q=' + p.q + '&fps=' + p.fps + '&t=' + Date.now();
+      $('hint').classList.add('hidden');
+      $('liveBtn').classList.add('on');
+    } else {
+      img.src = '';
+      $('hint').classList.remove('hidden');
+      $('liveBtn').classList.remove('on');
+    }
+  }
+  $('liveBtn').onclick = function(){ live(!LIVE); };
+  $('zoomBtn').onclick = function(){
+    ZOOM = !ZOOM;
+    $('stage').classList.toggle('zoom', ZOOM);
+    $('zoomBtn').classList.toggle('hot', ZOOM);
+  };
+
+  // ---------- pointer -> mouse ----------
+  var stage = $('stage'), cursor = $('cursor');
+  var lastMove = 0, pressTimer = null, longPressed = false, dragging = false;
+  var lastY = 0, scrollAcc = 0, lastTap = 0;
+
+  function pos(e){
+    var r = stage.getBoundingClientRect();
+    var img = $('scr');
+    // the image is letterboxed inside the stage: work in image space
+    var iw = img.naturalWidth || 16, ih = img.naturalHeight || 9;
+    var boxW = r.width, boxH = r.height;
+    var scale = Math.min(boxW / iw, boxH / ih);
+    if (ZOOM) scale = Math.max(boxW / iw, boxH / ih);
+    var dw = iw * scale, dh = ih * scale;
+    var ox = (boxW - dw) / 2, oy = (boxH - dh) / 2;
+    var x = (e.clientX - r.left - ox) / dw;
+    var y = (e.clientY - r.top - oy) / dh;
+    return {x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)),
+            px: e.clientX - r.left, py: e.clientY - r.top};
+  }
+
+  function showCursor(p){
+    cursor.style.left = p.px + 'px';
+    cursor.style.top = p.py + 'px';
+    cursor.classList.add('show');
+  }
+
+  stage.addEventListener('pointerdown', function(e){
+    if (!LIVE) return;
+    stage.setPointerCapture(e.pointerId);
+    var p = pos(e);
+    showCursor(p);
+    dragging = false;
+    longPressed = false;
+    lastY = e.clientY;
+    cmd({action:'mouse', op:'move', x:p.x, y:p.y, button:'left'});
+    pressTimer = setTimeout(function(){
+      longPressed = true;
+      cmd({action:'mouse', op:'click', x:p.x, y:p.y, button:'right'});
+      if (navigator.vibrate) navigator.vibrate(18);
+    }, 520);
+  });
+
+  stage.addEventListener('pointermove', function(e){
+    if (!LIVE) return;
+    var p = pos(e);
+    showCursor(p);
+    var now = Date.now();
+    if (e.buttons === 0 && e.pointerType === 'touch'){
+      // two-finger scroll comes through as touchmove, handled below
+      return;
+    }
+    if (e.buttons === 0) return;
+    if (Math.abs(e.clientY - lastY) > 6) dragging = true;
+    if (now - lastMove > 45){
+      lastMove = now;
+      cmd({action:'mouse', op:'move', x:p.x, y:p.y, button:'left'});
+    }
+  });
+
+  stage.addEventListener('pointerup', function(e){
+    if (!LIVE) return;
+    clearTimeout(pressTimer);
+    var p = pos(e);
+    if (longPressed) return;
+    var now = Date.now();
+    var dbl = (now - lastTap) < 300;
+    lastTap = now;
+    cmd({action:'mouse', op: dbl ? 'double' : 'click', x:p.x, y:p.y, button:'left'});
+  });
+
+  stage.addEventListener('pointercancel', function(){ clearTimeout(pressTimer); });
+
+  // two fingers: scroll
+  var touchY = 0, touching = 0;
+  stage.addEventListener('touchstart', function(e){
+    touching = e.touches.length;
+    if (touching >= 2) touchY = e.touches[0].clientY;
+  }, {passive:true});
+  stage.addEventListener('touchmove', function(e){
+    if (e.touches.length >= 2){
+      e.preventDefault();
+      var dy = e.touches[0].clientY - touchY;
+      touchY = e.touches[0].clientY;
+      scrollAcc += dy;
+      if (Math.abs(scrollAcc) > 26){
+        var steps = scrollAcc > 0 ? -1 : 1;
+        cmd({action:'scroll', dy: steps * 3, dx:0});
+        scrollAcc = 0;
+      }
+    }
+  }, {passive:false});
+
+  // ---------- sheets ----------
+  function sheet(id, on){
+    var el = $(id);
+    if (on === undefined) el.classList.toggle('open');
+    else el.classList.toggle('open', !!on);
+    if (id === 'appsSheet' && el.classList.contains('open')) refreshApps();
+    if (id === 'logSheet' && el.classList.contains('open')) { loadLog(); loadSettings(); }
+    if (id === 'accSheet' && el.classList.contains('open')) { loadAlerts(); loadUsers(); }
+    if (id === 'useSheet' && el.classList.contains('open')) loadUsage();
+  }
+  ['kbSheet','appsSheet','msgSheet','sysSheet','logSheet','qualSheet','accSheet','useSheet'].forEach(function(id){
+    $(id).addEventListener('click', function(e){ if (e.target === $(id)) sheet(id, false); });
+  });
+  $('kbBtn').onclick = function(){ sheet('kbSheet'); };
+  $('appsBtn').onclick = function(){ sheet('appsSheet'); };
+  $('msgBtn').onclick = function(){ sheet('msgSheet'); };
+  $('sysBtn').onclick = function(){ sheet('sysSheet'); };
+  $('logBtn').onclick = function(){ sheet('logSheet'); };
+  $('accBtn').onclick = function(){ sheet('accSheet'); };
+  $('useBtn').onclick = function(){ sheet('useSheet'); };
+  $('qualBtn').onclick = function(){ sheet('qualSheet'); };
+
+  $('enterBtn').onclick = function(){ cmd({action:'key', key:'enter'}); };
+  $('backBtn').onclick = function(){ cmd({action:'key', key:'backspace'}); };
+  $('escBtn').onclick = function(){ cmd({action:'key', key:'esc'}); };
+
+  $('kbSend').onclick = function(){
+    var t = $('kbText').value;
+    if (!t) return;
+    cmd({action:'text', text:t}).then(function(r){ if (r) { $('kbText').value = ''; sheet('kbSheet', false); toast('اتكتب'); } });
+  };
+  document.querySelectorAll('.kbtn').forEach(function(b){
+    b.onclick = function(){
+      if (b.dataset.key) cmd({action:'key', key:b.dataset.key});
+      else if (b.dataset.combo) cmd({action:'key', keys:b.dataset.combo.split(',')});
+    };
+  });
+  $('clipGet').onclick = function(){
+    api('/api/cmd', {body:{action:'clip', op:'get'}}).then(function(r){
+      if (r.ok && r.result && r.result.text){ $('kbText').value = r.result.text; toast('اتلصق في الخانة'); }
+      else toast('الحافظة فاضية', true);
+    });
+  };
+
+  // ---------- apps ----------
+  var suggested = [];
+  function refreshApps(){
+    api('/api/apps').then(function(r){
+      if (!r.ok) return;
+      suggested = r.suggested || [];
+      var box = $('appChips');
+      box.innerHTML = '';
+      suggested.forEach(function(a){
+        var b = document.createElement('button');
+        b.className = 'chip';
+        b.textContent = a.label;
+        b.onclick = function(){ openApp(a.target); };
+        box.appendChild(b);
+      });
+      var list = $('runningList');
+      list.innerHTML = '';
+      (r.running || []).forEach(function(t){
+        var li = document.createElement('li');
+        var s = document.createElement('span');
+        s.className = 'grow'; s.textContent = t;
+        var x = document.createElement('button');
+        x.className = 'pill'; x.textContent = 'إغلاق';
+        x.onclick = function(){ cmd({action:'app', op:'close', target:t}).then(function(){ setTimeout(refreshApps, 600); }); };
+        li.appendChild(s); li.appendChild(x);
+        list.appendChild(li);
+      });
+      if (!(r.running || []).length) list.innerHTML = '<li class="muted">مفيش نوافذ مفتوحة.</li>';
+    });
+  }
+  function openApp(target){
+    cmd({action:'app', op:'open', target:target}).then(function(r){
+      if (r){ toast('اتفتح'); sheet('appsSheet', false); setTimeout(refreshApps, 1200); }
+    });
+  }
+  $('appOpen').onclick = function(){
+    var v = $('appFree').value.trim();
+    if (!v) return;
+    openApp(v);
+    $('appFree').value = '';
+  };
+
+  // ---------- message ----------
+  var msgSec = 30, msgDismiss = true;
+  document.querySelectorAll('#msgSheet [data-sec]').forEach(function(b){
+    b.onclick = function(){
+      msgSec = parseInt(b.dataset.sec, 10);
+      document.querySelectorAll('#msgSheet [data-sec]').forEach(function(o){ o.classList.toggle('on', o === b); });
+    };
+  });
+  $('dismissChip').onclick = function(){
+    msgDismiss = !msgDismiss;
+    $('dismissChip').classList.toggle('on', msgDismiss);
+  };
+  $('msgSend').onclick = function(){
+    var t = $('msgText').value.trim();
+    if (!t) return;
+    cmd({action:'msg', text:t, seconds:msgSec, dismiss:msgDismiss}).then(function(r){
+      if (r){ $('msgText').value = ''; sheet('msgSheet', false); toast('الرسالة ظهرت على شاشته'); }
+    });
+  };
+
+  // ---------- system ----------
+  $('sysLock').onclick = function(){ cmd({action:'sys', op:'lock'}).then(function(r){ if (r) toast('اتقفل'); }); };
+  $('sysOff').onclick = function(){ cmd({action:'sys', op:'monitoroff'}).then(function(r){ if (r) toast('الشاشة طفت'); }); };
+  $('sysDesk').onclick = function(){ cmd({action:'sys', op:'desktop'}); };
+
+  // ---------- log ----------
+  function loadLog(){
+    api('/api/log?n=80').then(function(r){
+      var ul = $('logList');
+      ul.innerHTML = '';
+      (r.entries || []).forEach(function(e){
+        var li = document.createElement('li');
+        var s = document.createElement('span');
+        s.className = 'grow';
+        s.textContent = e.action + ' — ' + (e.detail || '') + (e.error ? ' ⚠ ' + e.error : '');
+        var t = document.createElement('span');
+        t.className = 'sub';
+        t.textContent = (e.at || '').slice(11);
+        li.appendChild(s); li.appendChild(t);
+        ul.appendChild(li);
+      });
+      if (!(r.entries || []).length) ul.innerHTML = '<li class="muted">لسه مفيش حاجة.</li>';
+    });
+  }
+
+  // ---------- alerts ----------
+  function loadAlerts(){
+    api('/api/alerts').then(function(r){
+      var ul = $('alertList');
+      ul.innerHTML = '';
+      (r.alerts || []).forEach(function(a){
+        var li = document.createElement('li');
+        var s1 = document.createElement('span');
+        s1.className = 'grow'; s1.textContent = a.kind;
+        var s2 = document.createElement('span');
+        s2.className = 'sub'; s2.textContent = (a.at || '').slice(5,16);
+        li.appendChild(s1); li.appendChild(s2);
+        ul.appendChild(li);
+      });
+      if (!(r.alerts || []).length) ul.innerHTML = '<li class="muted">مفيش تغييرات في الحسابات.</li>';
+      if (r.error) $('accNote').textContent = r.error + ' — شغّل البرنامج كمسؤول مرة واحدة.';
+      var b = $('accBtn');
+      var old = b.querySelector('.bdg');
+      if (old) old.remove();
+      if ((r.alerts || []).length){
+        var bd = document.createElement('span');
+        bd.className = 'bdg'; bd.textContent = r.alerts.length > 9 ? '9+' : r.alerts.length;
+        b.appendChild(bd);
+      }
+    });
+  }
+  function loadUsers(){
+    api('/api/accounts').then(function(r){
+      var ul = $('userList');
+      ul.innerHTML = '';
+      (r.users || []).forEach(function(u){
+        var li = document.createElement('li');
+        var sp = document.createElement('span');
+        sp.className = 'grow'; sp.textContent = u;
+        var b = document.createElement('button');
+        b.className = 'pill'; b.textContent = 'صفّر الباسورد';
+        b.onclick = function(){
+          if (!confirm('باسورد جديد للحساب ' + u + '؟')) return;
+          cmd({action:'account', op:'setpass', target:u}).then(function(res){
+            if (res && res.result && res.result.password){
+              alert('الباسورد الجديد: ' + res.result.password + '\n\nاكتبه دلوقتي — مش هيظهر تاني.');
+            }
+          });
+        };
+        li.appendChild(sp); li.appendChild(b);
+        ul.appendChild(li);
+      });
+      if (!(r.users || []).length) ul.innerHTML = '<li class="muted">مقدرتش أقرأ الحسابات.</li>';
+    });
+  }
+  function loadUsage(){
+    api('/api/usage?n=120').then(function(r){
+      var ul = $('useList');
+      ul.innerHTML = '';
+      (r.entries || []).forEach(function(e){
+        var li = document.createElement('li');
+        var s1 = document.createElement('span');
+        s1.className = 'grow'; s1.textContent = e.title;
+        var s2 = document.createElement('span');
+        s2.className = 'sub'; s2.textContent = (e.at || '').slice(5,16);
+        li.appendChild(s1); li.appendChild(s2);
+        ul.appendChild(li);
+      });
+      if (!(r.entries || []).length) ul.innerHTML = '<li class="muted">لسه مفيش.</li>';
+    });
+  }
+  function loadSettings(){
+    api('/api/settings').then(function(r){
+      $('retainNow').textContent = r.retain ? (r.retain + ' يوم') : 'من غير مسح';
+      document.querySelectorAll('#retainRow [data-retain]').forEach(function(b){
+        b.classList.toggle('on', String(r.retain) === b.dataset.retain);
+      });
+      document.querySelectorAll('#shotRow [data-shots]').forEach(function(b){
+        b.classList.toggle('on', String(r.shots || 0) === b.dataset.shots);
+      });
+      api('/api/shots').then(function(sh){
+        var ul = $('shotList');
+        ul.innerHTML = '';
+        (sh.shots || []).slice(0, 12).forEach(function(n){
+          var li = document.createElement('li');
+          var a = document.createElement('a');
+          a.className = 'grow'; a.textContent = n;
+          a.href = '/api/shot?k=' + encodeURIComponent(KEY) + '&name=' + encodeURIComponent(n);
+          a.target = '_blank'; a.style.color = 'var(--accent)';
+          li.appendChild(a);
+          ul.appendChild(li);
+        });
+        if (!(sh.shots || []).length) ul.innerHTML = '<li class="muted">مفيش لقطات.</li>';
+      });
+    });
+  }
+  document.querySelectorAll('#retainRow [data-retain]').forEach(function(b){
+    b.onclick = function(){
+      cmd({action:'settings', op:'retain', count:parseInt(b.dataset.retain,10)}).then(function(r){ if (r) { toast('اتظبط'); loadSettings(); } });
+    };
+  });
+  document.querySelectorAll('#shotRow [data-shots]').forEach(function(b){
+    b.onclick = function(){
+      cmd({action:'settings', op:'shots', count:parseInt(b.dataset.shots,10)}).then(function(r){ if (r) { toast('اتظبط'); loadSettings(); } });
+    };
+  });
+  $('clearBtn').onclick = function(){
+    if (!confirm('هيتشال كل السجل واللقطات نهائي. متأكد؟')) return;
+    cmd({action:'clear'}).then(function(r){ if (r){ toast('اتمسح كله'); loadLog(); loadSettings(); loadAlerts(); loadUsage(); } });
+  };
+
+  // ---------- quality ----------
+  document.querySelectorAll('#qualSheet [data-q]').forEach(function(b){
+    b.classList.toggle('on', b.dataset.q === Q);
+    b.onclick = function(){
+      Q = b.dataset.q;
+      localStorage.setItem('aman_q', Q);
+      document.querySelectorAll('#qualSheet [data-q]').forEach(function(o){ o.classList.toggle('on', o === b); });
+      sheet('qualSheet', false);
+      if (LIVE) live(true);
+    };
+  });
+
+  if (KEY) connect();
+  setInterval(function(){ if (KEY && !$('app').classList.contains('hidden')) loadAlerts(); }, 60000);
+})();
+</script>
+</body>
+</html>
