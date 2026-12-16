@@ -107,6 +107,7 @@ public class ChildService extends Service implements LocationListener {
         p.put("fix_ts", String.valueOf(l.getTime()));
         p.put("fix_src", l.getProvider() == null ? "" : l.getProvider());
         try { Zones.check(this, p, l.getLatitude(), l.getLongitude()); } catch (Throwable t) { }
+        try { addTrail(l); } catch (Throwable t) { }
         // hand the fix to the family, but only while location sharing is on
         if (!p.sw("location", true) || Store.fam(p).isEmpty()) return;
         final double lat = l.getLatitude(), lon = l.getLongitude();
@@ -118,6 +119,34 @@ public class ChildService extends Service implements LocationListener {
                 } catch (Throwable t) { p.put("push_error", String.valueOf(t)); }
             }
         }).start();
+    }
+
+    /** One point every five minutes is enough for «كان فين»، and keeps the document small. */
+    private void addTrail(Location l) {
+        if (!p.sw("history", true)) return;
+        try {
+            org.json.JSONArray old = new org.json.JSONArray(p.get("trail", "[]"));
+            long lastTs = 0;
+            if (old.length() > 0) lastTs = old.optJSONObject(0) == null ? 0 : old.optJSONObject(0).optLong("ts", 0);
+            if (l.getTime() - lastTs < 5 * 60000L) return;
+            org.json.JSONArray out = new org.json.JSONArray();
+            org.json.JSONObject o = new org.json.JSONObject()
+                    .put("lat", l.getLatitude()).put("lon", l.getLongitude()).put("ts", l.getTime());
+            out.put(o);
+            for (int i = 0; i < old.length() && i < 199; i++) out.put(old.get(i));
+            p.put("trail", out.toString());
+        } catch (Throwable t) { }
+    }
+
+    /** Today's minutes per day for the last week, kept on the phone. */
+    private void rollWeek() {
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+            String today = f.format(new java.util.Date());
+            org.json.JSONObject week = new org.json.JSONObject(p.get("week", "{}"));
+            week.put(today, UsageWatch.minutesToday(this));
+            p.put("week", week.toString());
+        } catch (Throwable t) { }
     }
 
     private final Runnable tick = new Runnable() {
@@ -176,6 +205,8 @@ public class ChildService extends Service implements LocationListener {
                                 Protection.setHidden(ChildService.this, p.sw("hide", false));
                             }
                             Store.pushUsage(p, UsageWatch.summary(ChildService.this));
+                            rollWeek();
+                            Store.pushHistory(p, p.get("trail", "[]"), p.get("week", "{}"));
                             tamperCheck();
                             if (Gallery.allowed(ChildService.this)) {
                                 String req = p.get("gallery_req", "");

@@ -363,6 +363,52 @@ public final class Store {
     }
 
 
+    /** The trail and the week's minutes ride on the device doc too. */
+    static String pushHistory(Prefs p, String trail, String week) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            JSONObject fields = new JSONObject()
+                    .put("trail", str(trail == null ? "[]" : trail))
+                    .put("week", str(week == null ? "{}" : week))
+                    .put("historyTs", num(System.currentTimeMillis()));
+            r = patchMask(p, "families/" + f + "/devices/" + deviceId(p), fields, "trail,week,historyTs");
+            return r.ok() ? ok() : err("pushHistory", r);
+        } catch (Exception ex) { return err("pushHistory", r); }
+    }
+
+    /** The parent side: the newest trail and week any child phone sent. */
+    static String readHistory(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            r = read(p, "families/" + f + "/devices");
+            if (!r.ok()) return err("readHistory", r);
+            JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            String trail = "[]", week = "{}";
+            long best = -1;
+            if (docs != null) {
+                for (int i = 0; i < docs.length(); i++) {
+                    JSONObject fl = docs.getJSONObject(i).optJSONObject("fields");
+                    if (fl == null) continue;
+                    long ts = longOf(fl.optJSONObject("historyTs"));
+                    if (ts > best && fl.optJSONObject("trail") != null) {
+                        best = ts;
+                        trail = fl.optJSONObject("trail").optString("stringValue", "[]");
+                        week = fl.optJSONObject("week") == null ? "{}" : fl.optJSONObject("week").optString("stringValue", "{}");
+                    }
+                }
+            }
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("trail", new JSONArray(trail));
+            o.put("week", new JSONObject(week));
+            return o.toString();
+        } catch (Exception ex) { return err("readHistory", r); }
+    }
+
     /** The newest fix any child phone has sent: "lat,lon" or "" when there is none. */
     static String childFix(Prefs p) {
         Net.Res r = null;
@@ -625,6 +671,7 @@ public final class Store {
             if ("pullSettings".equals(action)) return pullSettings(p);
             if ("usage".equals(action)) return UsageWatch.summary(c).toString();
             if ("notifs".equals(action)) return readNotifs(p);
+            if ("history".equals(action)) return readHistory(p);
             if ("alerts".equals(action)) return readAlerts(p);
             if ("gallery".equals(action)) return readGallery(p);
             if ("pushGallery".equals(action)) return pushGallery(p, a.optString("items", "[]"));

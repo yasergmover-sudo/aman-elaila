@@ -180,6 +180,7 @@
       if (document.getElementById('gal-grid')) b.net('gallery', '{}');
       if (document.getElementById('alerts-live')) b.net('alerts', '{}');
       if (document.getElementById('zone-list')) paintZones();
+      if (document.getElementById('trail-live') || document.getElementById('week-live')) b.net('history', '{}');
       if (b.update && document.getElementById('upd-note')) b.update('state', '{}');
     }
   });
@@ -248,6 +249,47 @@
       paintZones();
       var inp2 = document.getElementById('zone-name');
       if (d.ok && inp2) inp2.value = '';
+      return;
+    }
+    if (ev === 'net:history') {
+      var tl = document.getElementById('trail-live');
+      var wk = document.getElementById('week-live');
+      var trail = (d && d.trail) || [];
+      if (tl) {
+        if (!trail.length) tl.innerHTML = 'مفيش نقاط لسه. أول ما موبايل الطفل يبعت موقعه، المسار هيبان هنا.';
+        else {
+          var hh = '';
+          for (var i = 0; i < trail.length && i < 40; i++) {
+            var pt = trail[i] || {};
+            var tm = '';
+            try { tm = new Date(pt.ts || 0).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }); } catch (e4) { }
+            hh += '<div style="display:flex;gap:9px;padding:5px 0"><div style="width:6px;height:6px;border-radius:50%;background:#37CBAD;margin-top:7px;flex:0 0 auto"></div>' +
+              '<div class="grow"><div style="font-size:11.5px;color:var(--ink)">' + esc(tm) + '</div>' +
+              '<div style="font-size:10px;color:var(--ink3)">' + Number(pt.lat || 0).toFixed(5) + ', ' + Number(pt.lon || 0).toFixed(5) + '</div></div></div>';
+          }
+          tl.innerHTML = hh;
+        }
+      }
+      if (wk) {
+        var w = (d && d.week) || {};
+        var days = Object.keys(w).sort().slice(-7);
+        if (!days.length) wk.innerHTML = 'مفيش أرقام لسه — لازم يكون في استخدام على موبايل الطفل.';
+        else {
+          var max = 1, k;
+          for (k = 0; k < days.length; k++) max = Math.max(max, w[days[k]] || 0);
+          var hw = '';
+          for (k = 0; k < days.length; k++) {
+            var m = w[days[k]] || 0;
+            var pc = Math.round((m / max) * 100);
+            hw += '<div style="display:flex;align-items:center;gap:8px;padding:5px 0">' +
+              '<div style="width:58px;font-size:10px;color:var(--ink3)">' + esc(days[k].slice(5)) + '</div>' +
+              '<div class="grow" style="height:8px;border-radius:4px;background:rgba(255,255,255,.06);overflow:hidden">' +
+              '<div style="height:100%;width:' + pc + '%;background:#37CBAD"></div></div>' +
+              '<div style="font-size:10.5px;color:var(--ink)">' + m + 'د</div></div>';
+          }
+          wk.innerHTML = hw;
+        }
+      }
       return;
     }
     if (ev === 'net:alerts') {
