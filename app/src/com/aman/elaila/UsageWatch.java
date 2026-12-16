@@ -5,6 +5,7 @@ import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.Calendar;
@@ -79,6 +80,21 @@ public final class UsageWatch {
                 top.append(list.get(i).getKey()).append("=").append(list.get(i).getValue() / 60000L).append("m");
             }
             for (Map.Entry<String, Long> e : m.entrySet()) total += e.getValue();
+            org.json.JSONArray apps = new org.json.JSONArray();
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            for (int i = 0; i < list.size() && i < 8; i++) {
+                String pkg = list.get(i).getKey();
+                long mins = list.get(i).getValue() / 60000L;
+                if (mins <= 0) continue;
+                String label;
+                try { label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString(); }
+                catch (Throwable t) { label = pkg; }
+                JSONObject a = new JSONObject();
+                a.put("name", label);
+                a.put("minutes", mins);
+                apps.put(a);
+            }
+            o.put("apps", apps);
             o.put("totalMinutes", total / 60000L);
             o.put("top", top.toString());
             o.put("ok", true);

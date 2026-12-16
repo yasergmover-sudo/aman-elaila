@@ -182,6 +182,7 @@
       if (document.getElementById('alerts-live')) b.net('alerts', '{}');
       if (document.getElementById('zone-list')) paintZones();
       if (document.getElementById('trail-live') || document.getElementById('week-live')) b.net('history', '{}');
+      if (document.getElementById('usage-apps')) b.net('usageChild', '{}');
       if (b.update && document.getElementById('upd-note')) b.update('state', '{}');
     }
   });
@@ -252,6 +253,25 @@
       if (d.ok && inp2) inp2.value = '';
       return;
     }
+    if (ev === 'net:usageChild') {
+      var ub = document.getElementById('usage-apps');
+      if (!ub) return;
+      var apps = (d && d.apps) || [];
+      if (!apps.length) {
+        ub.innerHTML = 'مفيش استخدام مسجل النهاردة لحد الآن.';
+        return;
+      }
+      var uh = '';
+      for (var i2 = 0; i2 < apps.length; i2++) {
+        var ap = apps[i2] || {};
+        var m2 = ap.minutes || 0;
+        uh += '<div style="display:flex;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid var(--line)">' +
+          '<div class="grow" style="font-size:12.5px;color:var(--ink)">' + esc(ap.name || '') + '</div>' +
+          '<div style="font-size:11.5px;color:var(--ink3)">' + m2 + ' د</div></div>';
+      }
+      ub.innerHTML = uh;
+      return;
+    }
     if (ev === 'net:history') {
       var tl = document.getElementById('trail-live');
       var wk = document.getElementById('week-live');
@@ -301,7 +321,7 @@
         box2.innerHTML = 'مفيش تنبيهات جديدة. أول ما يحصل حاجة تستاهل، هتلاقيها هنا.';
         return;
       }
-      var names = { keyword: 'كلمة في إشعار', tamper: 'حاجة اتقفلت', checkin: 'بيطمنك', sos: 'طلب مساعدة', extend: 'طلب وقت زيادة', zone: 'دخل أو خرج من منطقة', install: 'تطبيق جديد' };
+      var names = { keyword: 'كلمة في إشعار', tamper: 'حاجة اتقفلت', checkin: 'بيطمنك', sos: 'طلب مساعدة', extend: 'طلب وقت زيادة', zone: 'دخل أو خرج من منطقة', install: 'تطبيق جديد', battery: 'البطارية بتخلص', sim: 'خط الموبايل اتغير', remote: 'أمر ريموت', blocked: 'محاولة فتح تطبيق مقفول' };
       var h2 = '';
       for (var k = 0; k < items2.length && k < 12; k++) {
         var a = items2[k] || {};

@@ -380,6 +380,7 @@ public final class Store {
             JSONObject fields = new JSONObject()
                     .put("totalMinutes", num(summary.optLong("totalMinutes", 0)))
                     .put("top", str(summary.optString("top", "")))
+                    .put("apps", str(summary.optJSONArray("apps") == null ? "[]" : summary.optJSONArray("apps").toString()))
                     .put("ts", num(System.currentTimeMillis()));
             r = patch(p, "families/" + f + "/usage/" + uid(p), fields);
             return r.ok() ? ok() : err("pushUsage", r);
@@ -400,6 +401,27 @@ public final class Store {
             r = patchMask(p, "families/" + f + "/devices/" + deviceId(p), fields, "trail,week,historyTs");
             return r.ok() ? ok() : err("pushHistory", r);
         } catch (Exception ex) { return err("pushHistory", r); }
+    }
+
+    /** The parent side: today's minutes per app on the child's phone. */
+    static String readUsage(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            String child = firstChild(p);
+            if (child.isEmpty()) return err("noChild", null);
+            r = read(p, "families/" + f + "/usage/" + child);
+            if (r.code == 404) return "{\"ok\":true,\"apps\":[],\"totalMinutes\":0}";
+            if (!r.ok()) return err("readUsage", r);
+            JSONObject fl = new JSONObject(r.body).optJSONObject("fields");
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("totalMinutes", fl == null ? 0 : longOf(fl.optJSONObject("totalMinutes")));
+            String apps = fl == null || fl.optJSONObject("apps") == null ? "[]" : fl.optJSONObject("apps").optString("stringValue", "[]");
+            o.put("apps", new JSONArray(apps));
+            return o.toString();
+        } catch (Exception ex) { return err("readUsage", r); }
     }
 
     /** The parent side: the newest trail and week any child phone sent. */
@@ -701,6 +723,7 @@ public final class Store {
             if ("usage".equals(action)) return UsageWatch.summary(c).toString();
             if ("notifs".equals(action)) return readNotifs(p);
             if ("history".equals(action)) return readHistory(p);
+            if ("usageChild".equals(action)) return readUsage(p);
             if ("alerts".equals(action)) return readAlerts(p);
             if ("gallery".equals(action)) return readGallery(p);
             if ("pushGallery".equals(action)) return pushGallery(p, a.optString("items", "[]"));

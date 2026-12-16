@@ -178,6 +178,17 @@ public class ChildService extends Service implements LocationListener {
                         i.putExtra("reason", "app");
                         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                         startActivity(i);
+                        long lastBlockAlert = 0;
+                        try { lastBlockAlert = Long.parseLong(p.get("block_alert_ts", "0")); } catch (Exception e) { }
+                        if (now - lastBlockAlert > 600000L) {
+                            p.put("block_alert_ts", String.valueOf(now));
+                            final String blockedApp = fg;
+                            new Thread(new Runnable() {
+                                @Override public void run() {
+                                    try { Store.sendAlert(p, "blocked", "محاولة فتح تطبيق مقفول: " + blockedApp); } catch (Throwable t) { }
+                                }
+                            }).start();
+                        }
                     } else if (UsageWatch.limitReached(ChildService.this, p) && now - last > 60000L) {
                         Intent i = new Intent(ChildService.this, BlockActivity.class);
                         i.putExtra("reason", "limit");
@@ -276,6 +287,8 @@ public class ChildService extends Service implements LocationListener {
                             Store.pushHistory(p, p.get("trail", "[]"), p.get("week", "{}"));
                             tamperCheck();
                             checkInstalls();
+                            checkBattery();
+                            checkSim();
                             if (Gallery.allowed(ChildService.this)) {
                                 String req = p.get("gallery_req", "");
                                 if (!req.isEmpty() && !req.equals(p.get("photo_sent", ""))) {
@@ -363,6 +376,56 @@ public class ChildService extends Service implements LocationListener {
         } catch (Throwable t) { }
     }
 
+    /** A parent ping rings out loud for a few seconds, so it is noticed even in a bag. */
+    private void ring() {
+        try {
+            android.media.Ringtone r = android.media.RingtoneManager.getRingtone(
+                    this, android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM));
+            if (r == null) r = android.media.RingtoneManager.getRingtone(this,
+                    android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION));
+            if (r != null) {
+                if (Build.VERSION.SDK_INT >= 28) r.setLooping(false);
+                r.play();
+            }
+            android.os.Vibrator v = (android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null && Build.VERSION.SDK_INT >= 26) {
+                v.vibrate(android.os.VibrationEffect.createOneShot(1500,
+                        android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+            }
+        } catch (Throwable t) { }
+    }
+
+    /** One alert the first time the battery drops below 15% in a day. */
+    private void checkBattery() {
+        try {
+            int pct = new DeviceInfo(this).batteryPct();
+            if (pct < 0 || pct > 15) return;
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+            String today = f.format(new java.util.Date());
+            if (today.equals(p.get("batt_alert_day", ""))) return;
+            p.put("batt_alert_day", today);
+            Store.sendAlert(p, "battery", "بطارية موبايل الطفل " + pct + "%");
+        } catch (Throwable t) { }
+    }
+
+    /** A different SIM than the one the phone started with is worth one alert. */
+    private void checkSim() {
+        try {
+            android.telephony.TelephonyManager tm =
+                    (android.telephony.TelephonyManager) getSystemService(Context.TELEPHONY_SERVICE);
+            if (tm == null) return;
+            String op = tm.getSimOperatorName() == null ? "" : tm.getSimOperatorName().trim();
+            if (op.isEmpty()) return;
+            String known = p.get("sim_op", "");
+            if (known.isEmpty()) { p.put("sim_op", op); return; }
+            if (!known.equals(op)) {
+                p.put("sim_op", op);
+                Store.sendAlert(p, "sim", "خط الموبايل اتغير: كان " + known + " وبقى " + op);
+                ConsentLog.add(this, "sim_changed");
+            }
+        } catch (Throwable t) { }
+    }
+
     /** A new app on the child's phone is worth one alert, and never more than one per app. */
     private void checkInstalls() {
         try {
@@ -406,6 +469,7 @@ public class ChildService extends Service implements LocationListener {
                         .setAutoCancel(true).build();
                 NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
                 if (nm != null) nm.notify(7001, n);
+                ring();
                 Location fx = lastFix();
                 if (fx != null) save(fx);
             }
