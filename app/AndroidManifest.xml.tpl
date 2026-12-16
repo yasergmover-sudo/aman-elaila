@@ -56,11 +56,10 @@
         android:launchMode="singleTask"
         android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
         android:windowSoftInputMode="adjustResize">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
+      @LAUNCHER@
     </activity>
+
+@SKIN@
 
     <service android:name="com.aman.elaila.DnsFilter"
         android:exported="false"

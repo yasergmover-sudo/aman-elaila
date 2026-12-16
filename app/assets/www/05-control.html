@@ -15,6 +15,24 @@
     </div>
     <div data-remote-lock style="margin-top:10px;height:40px;border-radius:13px;background:rgba(255,138,128,.12);color:#FF8A80;display:grid;place-items:center;font-size:12.5px;font-weight:700;cursor:pointer">اقفل موبايل الطفل دلوقتي</div>
     <div data-push-settings style="margin-top:10px;height:42px;border-radius:14px;background:rgba(45,212,168,.16);color:#7FE3CE;display:grid;place-items:center;font-size:13px;font-weight:700;cursor:pointer">احفظ وابعت للطفل</div>
+  <div class="card tight" style="padding:12px 15px">
+    <div class="sec-title" style="margin:0 0 6px;font-size:11.5px">شكل التطبيق عند الطفل</div>
+    <div style="font-size:10.5px;color:var(--ink3);line-height:1.6;margin-bottom:9px">الاسم والأيقونة اللي الطفل بيشوفها. بيتغير من هنا وبيوصل له لوحده — من غير ما تلمس موبايله. الأيقونة بتفتح التطبيق نفسه، مش شاشة مزيّفة.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:7px">
+      <span class="chip" data-skin="shield" style="height:30px;padding:0 12px;cursor:pointer">أمان</span>
+      <span class="chip" data-skin="notepad" style="height:30px;padding:0 12px;cursor:pointer">مفكرة</span>
+      <span class="chip" data-skin="calc" style="height:30px;padding:0 12px;cursor:pointer">آلة حاسبة</span>
+      <span class="chip" data-skin="tools" style="height:30px;padding:0 12px;cursor:pointer">أدوات</span>
+      <span class="chip" data-skin="clock" style="height:30px;padding:0 12px;cursor:pointer">ساعة</span>
+      <span class="chip" data-skin="weather" style="height:30px;padding:0 12px;cursor:pointer">طقس</span>
+      <span class="chip" data-skin="wallet" style="height:30px;padding:0 12px;cursor:pointer">محفظة</span>
+    </div>
+    <div style="display:flex;gap:7px;margin-top:9px">
+      <input id="skin-name" placeholder="أو اكتب اسم من عندك (يدوي)" style="flex:1;height:38px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);padding:0 12px;color:var(--ink);font-family:inherit;font-size:12px">
+      <div class="btn ghost sm" data-skin-name style="height:38px;padding:0 12px;font-size:11.5px;white-space:nowrap">احفظ الاسم</div>
+    </div>
+    <div id="skin-note" style="font-size:10.5px;color:var(--ink3);margin-top:8px">الشكل الحالي: أمان</div>
+  </div>
     <div id="push-status" style="font-size:10.5px;color:var(--ink3);text-align:center;margin-top:8px;min-height:14px"></div>
   </div>
 
@@ -43,21 +61,26 @@
   <div class="grow"><div class="t" style="font-size:13.5px">النطاقات الآمنة</div><div class="d" style="font-size:11px">تنبيه لما يخرج أو يرجع</div></div>
   <div class="sw" data-sw-ind="zones"></div></div>
     <div class="row" data-sw="gpsalert" style="cursor:pointer">
-  <div style="width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.05);color:#9FD9CC;display:grid;place-items:center;flex:0 0 auto"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/><circle cx="12" cy="12" r="7.5" opacity=".45"/></svg></div>
+  <div style="width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.05);color:#9FD9CC;display:grid;place-items:center;flex:0 0 auto"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></div>
   <div class="grow"><div class="t" style="font-size:13.5px">تنبيه لو قفل الـ GPS</div><div class="d" style="font-size:11px">يوصل على طول</div></div>
   <div class="sw" data-sw-ind="gpsalert"></div>
+    </div>
     <div class="row" data-sw="netpause" style="cursor:pointer">
   <div style="width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.05);color:#F0897F;display:grid;place-items:center;flex:0 0 auto"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l16 16"/><path d="M9 15a4 4 0 0 1 5.7-3.6"/><path d="M6 12a8 8 0 0 1 3-1.6"/></svg></div>
   <div class="grow"><div class="t" style="font-size:13.5px">اقفل النت</div><div class="d" style="font-size:11px">المحادثة بتفضل شغالة · بيبان مفتاح VPN عند الطفل</div></div>
   <div class="sw" data-sw-ind="netpause"></div>
+    </div>
     <div class="row" data-sw="dnsfilter" style="cursor:pointer">
   <div style="width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.05);color:#9FD9CC;display:grid;place-items:center;flex:0 0 auto"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 20 6v6c0 4.6-3.4 7.6-8 8.5-4.6-.9-8-3.9-8-8.5V6Z"/><path d="M9 12.2l2 2 4-4"/></svg></div>
-  <div class="grow"><div class="t" style="font-size:13.5px">فلترة المواقع (تجريبية)</div><div class="d" style="font-size:11px">بتقفل مواقع البالغين من الـ DNS · لسه محتاجة تجربة على جهاز</div></div>
-  <div class="sw" data-sw-ind="dnsfilter"></div></div></div></div>
+  <div class="grow"><div class="t" style="font-size:13.5px">فلترة المواقع (تجريبية)</div><div class="d" style="font-size:11px">بتقفل مواقع البالغين من الـ DNS · محتاجة تجربة على جهاز</div></div>
+  <div class="sw" data-sw-ind="dnsfilter"></div>
+    </div>
     <div class="row" data-sw="netalert" style="cursor:pointer">
-  <div style="width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.05);color:#9FD9CC;display:grid;place-items:center;flex:0 0 auto"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9.5a11 11 0 0 1 15 0M7.5 13a7 7 0 0 1 9 0M10.4 16.4a3 3 0 0 1 3.2 0"/><circle cx="12" cy="19.2" r=".9" fill="currentColor" stroke="none"/></svg></div>
-  <div class="grow"><div class="t" style="font-size:13.5px">تنبيه لو قفل النت</div><div class="d" style="font-size:11px">آخر ظهور بيظهر بدل الموقع</div></div>
-  <div class="sw" data-sw-ind="netalert"></div></div>
+  <div style="width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.05);color:#9FD9CC;display:grid;place-items:center;flex:0 0 auto"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a11 11 0 0 1 15 0M7.5 13a7 7 0 0 1 9 0"/><circle cx="12" cy="18" r="1.4" fill="currentColor"/></svg></div>
+  <div class="grow"><div class="t" style="font-size:13.5px">تنبيه لو قفل النت</div><div class="d" style="font-size:11px">آخر ظهور بدل الموقع</div></div>
+  <div class="sw" data-sw-ind="netalert"></div>
+    </div>
+
   </div>
   <div class="card tight" style="overflow:hidden">
     <div class="sec-title" style="margin:0 0 2px;font-size:11.5px">الحماية</div>
@@ -91,5 +114,6 @@
   <div class="row" data-go="16-gallery.html" style="cursor:pointer;border-bottom:0"><div class="grow"><div class="t" style="font-size:12.5px;color:#7FE3CE">افتح معرض الطفل</div></div><div style="font-size:16px;color:var(--ink3)">‹</div></div>
   </div>
 </div>
-<div class="scrollfade" style="bottom:0;height:90px"></div>
+
+  <div class="scrollfade" style="bottom:0;height:90px"></div>
 </div><div style="position:absolute;left:0;right:0;bottom:78px;height:46px;pointer-events:none;background:linear-gradient(180deg,rgba(8,12,11,0),rgba(8,12,11,.92) 80%)"></div><div class="nav"><div class="item" data-nav="map"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg><div class="lbl">الخريطة</div></div><div class="item" data-nav="chat"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.6a8 8 0 0 1-11.4 7.2L4 20.4l1.7-4.8A8 8 0 1 1 20.5 11.6Z"/></svg><div class="lbl">المحادثات</div></div><div class="item" data-nav="bell"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 6.6-2.6 7-2.6 8.6h17.2C20.6 15 18 14.6 18 8"/><path d="M10.2 20.4a2 2 0 0 0 3.6 0"/></svg><div class="lbl">التنبيهات</div></div><div class="item on" data-nav="set"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h4M12 17h8"/><circle cx="15" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg><div class="lbl">الإعدادات</div></div></div></div></body></html>

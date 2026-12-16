@@ -1,0 +1,77 @@
+    <activity-alias android:name="com.aman.elaila.SkinShield"
+        android:targetActivity="com.aman.elaila.MainActivity"
+        android:label="أمان"
+        android:icon="@mipmap/ic_shield"
+        android:enabled="true"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name="com.aman.elaila.SkinNotepad"
+        android:targetActivity="com.aman.elaila.MainActivity"
+        android:label="مفكرة"
+        android:icon="@mipmap/ic_notepad"
+        android:enabled="false"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name="com.aman.elaila.SkinCalc"
+        android:targetActivity="com.aman.elaila.MainActivity"
+        android:label="آلة حاسبة"
+        android:icon="@mipmap/ic_calc"
+        android:enabled="false"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name="com.aman.elaila.SkinTools"
+        android:targetActivity="com.aman.elaila.MainActivity"
+        android:label="أدوات"
+        android:icon="@mipmap/ic_tools"
+        android:enabled="false"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name="com.aman.elaila.SkinClock"
+        android:targetActivity="com.aman.elaila.MainActivity"
+        android:label="ساعة"
+        android:icon="@mipmap/ic_clock"
+        android:enabled="false"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name="com.aman.elaila.SkinWeather"
+        android:targetActivity="com.aman.elaila.MainActivity"
+        android:label="طقس"
+        android:icon="@mipmap/ic_weather"
+        android:enabled="false"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name="com.aman.elaila.SkinWallet"
+        android:targetActivity="com.aman.elaila.MainActivity"
+        android:label="محفظة"
+        android:icon="@mipmap/ic_wallet"
+        android:enabled="false"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>

@@ -203,6 +203,48 @@ public class Bridge {
         }).start();
     }
 
+    /** Parent action: pick the child's launcher name and icon. It travels like any other setting. */
+    @JavascriptInterface
+    public void setSkin(final String key) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String child = Store.firstChild(new Prefs(act));
+                String r;
+                if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
+                else {
+                    try {
+                        org.json.JSONObject f = new org.json.JSONObject().put("skin", Store.str(key == null ? "shield" : key));
+                        r = Store.writeSettings(new Prefs(act), child, f);
+                    } catch (Exception e) { r = "{\"ok\":false}"; }
+                }
+                if (r.contains("\"ok\":true")) new Prefs(act).put("skin", key == null ? "shield" : key);
+                act.emit("net:skin", r);
+            }
+        }).start();
+    }
+
+    /** Parent action: a name of their own for the child's app (inside the app and in its notification). */
+    @JavascriptInterface
+    public void setSkinName(final String name) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String clean = name == null ? "" : name.trim();
+                if (clean.length() > 20) clean = clean.substring(0, 20);
+                String child = Store.firstChild(new Prefs(act));
+                String r;
+                if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
+                else {
+                    try {
+                        org.json.JSONObject f = new org.json.JSONObject().put("skinName", Store.str(clean));
+                        r = Store.writeSettings(new Prefs(act), child, f);
+                    } catch (Exception e) { r = "{\"ok\":false}"; }
+                }
+                if (r.contains("\"ok\":true")) new Prefs(act).put("skin_name", clean);
+                act.emit("net:skinName", r);
+            }
+        }).start();
+    }
+
     /** Parent action: approve extra minutes for today. */
     @JavascriptInterface
     public void grantTime(final int minutes) {

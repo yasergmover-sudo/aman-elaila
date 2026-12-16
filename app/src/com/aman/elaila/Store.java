@@ -298,6 +298,10 @@ public final class Store {
             JSONObject f = fields.optJSONObject(k);
             if (f != null) p.setSw(k, f.optBoolean("booleanValue", p.sw(k, true)));
         }
+        JSONObject skn = fields.optJSONObject("skinName");
+        if (skn != null) p.put("skin_name", skn.optString("stringValue", ""));
+        JSONObject sk = fields.optJSONObject("skin");
+        if (sk != null) p.put("skin", sk.optString("stringValue", "shield"));
         JSONObject ib = fields.optJSONObject("installBlock");
         if (ib != null) p.setSw("installblock", ib.optBoolean("booleanValue", false));
         JSONObject au = fields.optJSONObject("allowUntil");
@@ -648,6 +652,8 @@ public final class Store {
                     .put("limitMin", num(intOf(p.get("limit_min", "120"))))
                     .put("installBlock", bool(p.sw("installblock", false)))
                     .put("netpause", bool(p.sw("netpause", false)))
+                    .put("skin", str(p.get("skin", "shield")))
+                    .put("skinName", str(p.get("skin_name", "")))
                     .put("dnsfilter", bool(p.sw("dnsfilter", false)))
                     .put("chat", bool(p.sw("chat", true)))
                     .put("bedtime", bool(p.sw("bedtime", false)))

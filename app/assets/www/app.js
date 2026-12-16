@@ -317,6 +317,16 @@
       box2.innerHTML = h2;
       return;
     }
+    if (ev === 'net:skin') {
+      var sn2 = document.getElementById('skin-note');
+      if (sn2) sn2.textContent = d.ok ? 'الشكل الجديد اتبعت. هيظهر على موبايل الطفل في خلال دقايق.' : (d.error === 'noChild' ? 'مفيش موبايل طفل منضم للعيلة.' : 'ماحصلش، جرب تاني.');
+      return;
+    }
+    if (ev === 'net:skinName') {
+      var sn4 = document.getElementById('skin-note');
+      if (sn4) sn4.textContent = d.ok ? 'الاسم اتحفظ واتبع لموبايل الطفل.' : (d.error === 'noChild' ? 'مفيش موبايل طفل منضم للعيلة.' : 'ماحصلش، جرب تاني.');
+      return;
+    }
     if (ev === 'net:allowInstalls') {
       var an = document.getElementById('push-status');
       if (an) an.textContent = d.ok ? 'التثبيت اتفتح لمدة ساعة على موبايل الطفل.' : 'مفيش موبايل طفل منضم للعيلة.';
@@ -543,6 +553,26 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    var sk = t.closest('[data-skin]');
+    if (sk && bridge() && bridge().setSkin) {
+      e.preventDefault();
+      bridge().setSkin(sk.getAttribute('data-skin'));
+      var sn = document.getElementById('skin-note');
+      if (sn) sn.textContent = 'بنبعت الشكل الجديد…';
+      return;
+    }
+
+    var skn = t.closest('[data-skin-name]');
+    if (skn && bridge() && bridge().setSkinName) {
+      e.preventDefault();
+      var si = document.getElementById('skin-name');
+      var nm = si ? si.value.trim() : '';
+      var sn3 = document.getElementById('skin-note');
+      if (!nm) { if (sn3) sn3.textContent = 'اكتب الاسم الأول.'; return; }
+      bridge().setSkinName(nm);
+      return;
+    }
+
     var ai = t.closest('[data-allow-installs]');
     if (ai && bridge() && bridge().allowInstalls) {
       e.preventDefault();

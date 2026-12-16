@@ -16,8 +16,24 @@ OUT=$ROOT/dist
 mkdir -p "$OUT"
 rm -rf "$WORK"; mkdir -p "$WORK/classes" "$WORK/dex" "$WORK/gen"
 
-sed -e "s/@PKG@/$PKG/" -e "s/@VCODE@/$VCODE/" -e "s/@VNAME@/$VNAME/" -e "s|@LABEL@|$LABEL|" \
-    "$ROOT/app/AndroidManifest.xml.tpl" > "$WORK/AndroidManifest.xml"
+LAUNCHER='      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>'
+SKIN_XML=""
+if [ "$FLAVOR" = "child" ]; then
+    # a child phone gets its launcher entry from one skin alias at a time, never from MainActivity
+    LAUNCHER=""
+    SKIN_XML=$(cat "$ROOT/app/skin-aliases.xml")
+fi
+python3 - "$ROOT/app/AndroidManifest.xml.tpl" "$WORK/AndroidManifest.xml" "$PKG" "$VCODE" "$VNAME" "$LABEL" "$LAUNCHER" "$SKIN_XML" <<'PYGEN'
+import sys
+tpl, out, pkg, vcode, vname, label, launcher, skin = sys.argv[1:9]
+s = open(tpl, encoding='utf-8').read()
+s = (s.replace('@PKG@', pkg).replace('@VCODE@', vcode).replace('@VNAME@', vname)
+      .replace('@LABEL@', label).replace('@LAUNCHER@', launcher).replace('@SKIN@', skin))
+open(out, 'w', encoding='utf-8').write(s)
+PYGEN
 
 cp -r "$ROOT/app/res" "$WORK/res"
 if [ -d "$ROOT/app/res-$FLAVOR" ]; then cp -r "$ROOT/app/res-$FLAVOR/." "$WORK/res/"; fi

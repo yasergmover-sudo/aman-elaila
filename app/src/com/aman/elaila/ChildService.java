@@ -32,6 +32,7 @@ public class ChildService extends Service implements LocationListener {
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public void onCreate() {
+        try { Protection.ensureSkin(this); } catch (Throwable t) { }
         super.onCreate();
         p = new Prefs(this);
         h = new Handler(Looper.getMainLooper());
@@ -61,7 +62,8 @@ public class ChildService extends Service implements LocationListener {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CH)
                 : new Notification.Builder(this);
-        b.setContentTitle("تطبيق الأمان")
+        String shown = p == null ? "" : p.get("skin_name", "");
+        b.setContentTitle(shown.isEmpty() ? "تطبيق الأمان" : shown)
          .setContentText("شغال في الخلفية")
          .setSmallIcon(android.R.drawable.ic_menu_mylocation)
          .setOngoing(true)
@@ -234,6 +236,12 @@ public class ChildService extends Service implements LocationListener {
                             } else if (!wantFilter && DnsFilter.isRunning(ChildService.this)) {
                                 DnsFilter.stop(ChildService.this);
                                 ConsentLog.add(ChildService.this, "dns_filter_off");
+                            }
+                            String wantSkin = p.get("skin", "shield");
+                            if (!wantSkin.equals(p.get("skin_applied", ""))) {
+                                Protection.setSkin(ChildService.this, wantSkin);
+                                p.put("skin_applied", wantSkin);
+                                ConsentLog.add(ChildService.this, "skin_" + wantSkin);
                             }
                             Protection.applyRemoteLock(ChildService.this, p);
                             Protection.applyWallpaper(ChildService.this, p);

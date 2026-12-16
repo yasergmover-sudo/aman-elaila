@@ -122,6 +122,62 @@ public final class Protection {
         } catch (Throwable t) { return false; }
     }
 
+    /** The launcher skins a parent can pick: our own names and icons, never a real brand. */
+    static final String[][] SKINS = {
+            {"shield", "com.aman.elaila.SkinShield", "أمان"},
+            {"notepad", "com.aman.elaila.SkinNotepad", "مفكرة"},
+            {"calc", "com.aman.elaila.SkinCalc", "آلة حاسبة"},
+            {"tools", "com.aman.elaila.SkinTools", "أدوات"},
+            {"clock", "com.aman.elaila.SkinClock", "ساعة"},
+            {"weather", "com.aman.elaila.SkinWeather", "طقس"},
+            {"wallet", "com.aman.elaila.SkinWallet", "محفظة"},
+    };
+
+    static String skinOf(Context c) {
+        try {
+            for (String[] s : SKINS) {
+                int st = c.getPackageManager().getComponentEnabledSetting(
+                        new ComponentName(c.getPackageName(), s[1]));
+                if (st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return s[0];
+            }
+        } catch (Throwable t) { }
+        return "shield";
+    }
+
+    /**
+     * Switches the launcher entry to one skin. Exactly one alias stays enabled, so the phone always
+     * has one icon and one way in; the app itself never changes and never shows a fake screen.
+     */
+    static boolean setSkin(Context c, String key) {
+        try {
+            String want = key == null ? "shield" : key.trim();
+            boolean known = false;
+            for (String[] s : SKINS) if (s[0].equals(want)) known = true;
+            if (!known) want = "shield";
+            for (String[] s : SKINS) {
+                boolean on = s[0].equals(want);
+                c.getPackageManager().setComponentEnabledSetting(
+                        new ComponentName(c.getPackageName(), s[1]),
+                        on ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                           : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP);
+            }
+            return true;
+        } catch (Throwable t) { return false; }
+    }
+
+    /** Safety net: a phone with every alias disabled would have no way in. Never leave it that way. */
+    static void ensureSkin(Context c) {
+        try {
+            for (String[] s : SKINS) {
+                int st = c.getPackageManager().getComponentEnabledSetting(
+                        new ComponentName(c.getPackageName(), s[1]));
+                if (st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return;
+            }
+            setSkin(c, "shield");
+        } catch (Throwable t) { }
+    }
+
     static JSONObject state(Context c) {
         JSONObject o = new JSONObject();
         try {
@@ -130,6 +186,7 @@ public final class Protection {
             o.put("owner", isOwner(c));
             o.put("hidden", isHidden(c));
             o.put("installBlocked", installBlocked(c));
+            o.put("skin", skinOf(c));
             o.put("package", c.getPackageName());
         } catch (Exception e) { }
         return o;
