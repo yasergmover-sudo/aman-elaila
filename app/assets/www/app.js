@@ -242,6 +242,7 @@
   }
 
   window.amanEvent = function (ev, json) {
+    if (ev === 'perm:changed') { paintPerms(); paintSelfCheck(); paintNsfw(); return; }
     var d = {};
     try { d = JSON.parse(json); } catch (e) { }
     if (ev === 'net:pushSwitches') { window.__amanPush(json); return; }
@@ -959,7 +960,9 @@
     var box = document.getElementById('limit-apps');
     if (!box) return;
     if (!LIM.apps.length) {
-      box.innerHTML = 'مفيش تطبيقات مستخدمة النهاردة لحد الآن. أول ما الطفل يستخدم حاجة هتظهر هنا.';
+      box.innerHTML = LIM.usageAccess === false
+        ? 'الأرقام مش واصلة لأن إذن «الوصول للاستخدام» مش متفعّل على موبايل الطفل. من شاشة «فحص الجهاز» تقدر تظبطه.'
+        : 'مفيش تطبيقات مستخدمة النهاردة لحد الآن. أول ما الطفل يستخدم حاجة هتظهر هنا.';
       return;
     }
     var rows = [], seen = {};

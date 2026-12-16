@@ -483,6 +483,7 @@ public final class Store {
                     .put("top", str(summary.optString("top", "")))
                     .put("apps", str(summary.optJSONArray("apps") == null ? "[]" : summary.optJSONArray("apps").toString()))
                     .put("installed", str(summary.optJSONArray("installed") == null ? "[]" : summary.optJSONArray("installed").toString()))
+                    .put("usageAccess", bool(summary.optBoolean("usageAccess", false)))
                     .put("dataMb", num(summary.optLong("dataMb", 0)))
                     .put("ts", num(System.currentTimeMillis()));
             r = patch(p, "families/" + f + "/usage/" + uid(p), fields);
@@ -597,6 +598,8 @@ public final class Store {
             o.put("apps", new JSONArray(apps));
             String inst = fl == null || fl.optJSONObject("installed") == null ? "[]" : fl.optJSONObject("installed").optString("stringValue", "[]");
             o.put("installed", new JSONArray(inst));
+            o.put("usageAccess", fl != null && fl.optJSONObject("usageAccess") != null
+                    && fl.optJSONObject("usageAccess").optBoolean("booleanValue", false));
             o.put("dataMb", fl == null ? 0 : longOf(fl.optJSONObject("dataMb")));
             return o.toString();
         } catch (Exception ex) { return err("readUsage", r); }

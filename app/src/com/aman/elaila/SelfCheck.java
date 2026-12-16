@@ -16,6 +16,11 @@ import org.json.JSONObject;
 public final class SelfCheck {
     private SelfCheck() { }
 
+    private static String mediaPerm() {
+        return Build.VERSION.SDK_INT >= 33 ? "android.permission.READ_MEDIA_IMAGES"
+                : android.Manifest.permission.READ_EXTERNAL_STORAGE;
+    }
+
     private static boolean granted(Context c, String perm) {
         try {
             if (Build.VERSION.SDK_INT < 23) return true;
@@ -98,6 +103,22 @@ public final class SelfCheck {
             add(a, "family", "الربط بالعيلة", famOk ? "الجهاز مربوط بعيلة" : "الجهاز مش مربوط بعيلة لسه", famOk, "family");
             if (p.sw("nsfw", false)) {
                 add(a, "model", "موديل فحص الصور", Nsfw.ready(c) ? "الموديل موجود" : "المفتاح مفتوح والموديل مش منزّل", Nsfw.ready(c), "model");
+                add(a, "media", "الوصول للصور", "الفحص بيقرا صور الجهاز", granted(c, mediaPerm()), "media");
+            }
+            if (p.sw("gallery", false)) {
+                add(a, "media2", "الوصول للصور", "معرض الصور محتاج إذن الصور", granted(c, mediaPerm()), "media");
+            }
+            if (p.sw("calls", false)) {
+                add(a, "calls", "سجل المكالمات", "مفتاح المكالمات مفتوح ومحتاج الإذن", granted(c, android.Manifest.permission.READ_CALL_LOG), "calls");
+            }
+            if (p.sw("sms", false)) {
+                add(a, "sms", "الرسائل", "مفتاح الرسائل مفتوح ومحتاج الإذن", granted(c, android.Manifest.permission.READ_SMS), "sms");
+            }
+            if (!p.get("fgs_error", "").isEmpty()) {
+                add(a, "fgs", "خدمة المتابعة", "آخر محاولة تشغيل فشلت — غالباً بسبب قيود الخلفية", false, "battery");
+            }
+            if (!p.get("boot_error", "").isEmpty()) {
+                add(a, "boot", "التشغيل بعد إعادة الجهاز", "النظام منع التشغيل التلقائي — افتح التطبيق مرة", false, "battery");
             }
             int bad = 0;
             for (int i = 0; i < a.length(); i++) if (!a.optJSONObject(i).optBoolean("ok")) bad++;

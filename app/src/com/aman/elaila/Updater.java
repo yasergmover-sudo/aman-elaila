@@ -207,7 +207,10 @@ public final class Updater {
 
     // ---------- download ----------
     static File target(Context c) {
-        File dir = new File(c.getExternalFilesDir(null), "updates");
+        File base = c.getExternalFilesDir(null);
+        // storage can be unmounted; fall back to internal storage instead of crashing
+        if (base == null) base = c.getFilesDir();
+        File dir = new File(base, "updates");
         if (!dir.exists()) dir.mkdirs();
         return new File(dir, "update.apk");
     }

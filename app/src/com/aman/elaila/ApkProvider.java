@@ -7,18 +7,16 @@ import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 
 /** Serves exactly one file, the downloaded update APK, so the installer can read it on Android 7+. */
 public class ApkProvider extends ContentProvider {
     @Override public boolean onCreate() { return true; }
 
-    @Override public ParcelFileDescriptor openFile(Uri uri, String mode) {
-        File f = new File(getContext().getExternalFilesDir(null), "updates/update.apk");
-        try {
-            return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
-        } catch (Exception e) {
-            return null;
-        }
+    @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+        File f = Updater.target(getContext());
+        if (f == null || !f.exists()) throw new FileNotFoundException("update apk missing");
+        return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
     @Override public Cursor query(Uri u, String[] p, String s, String[] a, String o) { return null; }

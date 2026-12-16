@@ -101,6 +101,7 @@ public final class UsageWatch {
             o.put("apps", apps);
             o.put("installed", installed(c));
             o.put("dataApps", dataPerApp(c));
+            o.put("usageAccess", hasAccess(c));
             o.put("dataMb", dataTodayMb(c, new Prefs(c)));
             o.put("totalMinutes", total / 60000L);
             o.put("top", top.toString());

@@ -441,7 +441,10 @@ public class Bridge {
     public void pushNotifsNow() { NotifWatch.push(act, p); }
 
     @JavascriptInterface
-    public void setRole(String role) { p.setRole(role); }
+    public void setRole(String role) {
+        p.setRole(role);
+        if ("child".equals(role)) { try { act.askNotifications(); } catch (Throwable t) { } }
+    }
 
     @JavascriptInterface
     public void setName(String n) { p.setName(n); }

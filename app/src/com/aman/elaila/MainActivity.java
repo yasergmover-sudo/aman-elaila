@@ -182,7 +182,15 @@ public class MainActivity extends Activity {
         if (permGranted("location") && "child".equals(p.role()) && p.sw("location", true)) {
             startChildService();
         }
-        web.reload();
+        // repaint the screen in place: reloading threw away whatever step the user was on
+        emit("perm:changed", "{}");
+    }
+
+    /** Asks for the one runtime permission the app itself needs to be visible. */
+    public void askNotifications() {
+        try {
+            if (Build.VERSION.SDK_INT >= 33) requestPerm("notifications");
+        } catch (Throwable t) { }
     }
 
     /** Starts tracking only when location is already granted; a foreground service cannot start without it. */
