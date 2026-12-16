@@ -180,6 +180,7 @@
       if (document.getElementById('notif-live')) b.net('notifs', '{}');
       if (document.getElementById('gal-grid')) b.net('gallery', '{}');
       if (document.getElementById('alerts-live')) b.net('alerts', '{}');
+      if (document.getElementById('comms-live')) b.net('comms', '{}');
       if (document.getElementById('zone-list')) paintZones();
       if (document.getElementById('trail-live') || document.getElementById('week-live')) b.net('history', '{}');
       if (document.getElementById('usage-apps')) b.net('usageChild', '{}');
@@ -311,6 +312,37 @@
           wk.innerHTML = hw;
         }
       }
+      return;
+    }
+    if (ev === 'net:comms') {
+      var cb2 = document.getElementById('comms-live');
+      if (!cb2) return;
+      var calls = (d && d.calls) || [], sms = (d && d.sms) || [];
+      if (!calls.length && !sms.length) {
+        cb2.innerHTML = 'مفيش مكالمات أو رسائل معروضة. لو مفعّلتش المفتاح أو الطفل لسه ماوافقش، مش هيبان حاجة.';
+        return;
+      }
+      var out = '';
+      var types = { 1: 'وارد', 2: 'صادر', 3: 'فات', 4: 'معلّق', 5: 'مرفوض' };
+      for (var i3 = 0; i3 < calls.length && i3 < 10; i3++) {
+        var c3 = calls[i3] || {};
+        var tt = '';
+        try { tt = new Date(c3.ts || 0).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }); } catch (e5) { }
+        out += '<div style="display:flex;gap:9px;padding:6px 0;border-bottom:1px solid var(--line)">' +
+          '<div class="grow"><div style="font-size:12px;color:var(--ink)">' + esc(c3.number || '') + '</div>' +
+          '<div style="font-size:10px;color:var(--ink3)">' + esc(types[c3.type] || '') + ' · ' + Math.round((c3.secs || 0) / 60) + ' د</div></div>' +
+          '<div style="font-size:10px;color:var(--ink3)">' + esc(tt) + '</div></div>';
+      }
+      for (var i4 = 0; i4 < sms.length && i4 < 10; i4++) {
+        var m3 = sms[i4] || {};
+        var t2 = '';
+        try { t2 = new Date(m3.ts || 0).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }); } catch (e6) { }
+        out += '<div style="display:flex;gap:9px;padding:6px 0;border-bottom:1px solid var(--line)">' +
+          '<div class="grow"><div style="font-size:12px;color:var(--ink)">' + esc(m3.address || '') + '</div>' +
+          '<div style="font-size:10.5px;color:var(--ink3)">' + esc(m3.text || '') + '</div></div>' +
+          '<div style="font-size:10px;color:var(--ink3)">' + esc(t2) + '</div></div>';
+      }
+      cb2.innerHTML = out;
       return;
     }
     if (ev === 'net:alerts') {

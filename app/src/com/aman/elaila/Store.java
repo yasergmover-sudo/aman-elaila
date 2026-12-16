@@ -293,7 +293,7 @@ public final class Store {
 
     private static void applySettings(Prefs p, JSONObject fields) throws Exception {
         String[] switches = {"location","bedtime","notif","gallery","history","zones",
-                             "gpsalert","netalert","weekly","appblock","limit","netpause","dnsfilter","school"};
+                             "gpsalert","netalert","weekly","appblock","limit","netpause","dnsfilter","school","calls","sms"};
         for (String k : switches) {
             JSONObject f = fields.optJSONObject(k);
             if (f != null) p.setSw(k, f.optBoolean("booleanValue", p.sw(k, true)));
@@ -414,6 +414,52 @@ public final class Store {
             r = patchMask(p, "families/" + f + "/devices/" + deviceId(p), fields, "trail,week,historyTs");
             return r.ok() ? ok() : err("pushHistory", r);
         } catch (Exception ex) { return err("pushHistory", r); }
+    }
+
+    /** Calls and messages, as the child agreed to share them. */
+    static String pushComms(Prefs p, String calls, String sms) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            JSONObject fields = new JSONObject()
+                    .put("calls", str(calls == null ? "[]" : calls))
+                    .put("sms", str(sms == null ? "[]" : sms))
+                    .put("commsTs", num(System.currentTimeMillis()));
+            r = patchMask(p, "families/" + f + "/devices/" + deviceId(p), fields, "calls,sms,commsTs");
+            return r.ok() ? ok() : err("pushComms", r);
+        } catch (Exception ex) { return err("pushComms", r); }
+    }
+
+    /** The parent side: the newest calls and messages any child phone sent. */
+    static String readComms(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            r = read(p, "families/" + f + "/devices");
+            if (!r.ok()) return err("readComms", r);
+            JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            String calls = "[]", sms = "[]";
+            long best = -1;
+            if (docs != null) {
+                for (int i = 0; i < docs.length(); i++) {
+                    JSONObject fl = docs.getJSONObject(i).optJSONObject("fields");
+                    if (fl == null) continue;
+                    long ts = longOf(fl.optJSONObject("commsTs"));
+                    if (ts > best) {
+                        best = ts;
+                        calls = fl.optJSONObject("calls") == null ? "[]" : fl.optJSONObject("calls").optString("stringValue", "[]");
+                        sms = fl.optJSONObject("sms") == null ? "[]" : fl.optJSONObject("sms").optString("stringValue", "[]");
+                    }
+                }
+            }
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("calls", new JSONArray(calls));
+            o.put("sms", new JSONArray(sms));
+            return o.toString();
+        } catch (Exception ex) { return err("readComms", r); }
     }
 
     /** The parent side: today's minutes per app on the child's phone. */
@@ -701,6 +747,8 @@ public final class Store {
                     .put("installBlock", bool(p.sw("installblock", false)))
                     .put("netpause", bool(p.sw("netpause", false)))
                     .put("skin", str(p.get("skin", "shield")))
+                    .put("calls", bool(p.sw("calls", false)))
+                    .put("sms", bool(p.sw("sms", false)))
                     .put("retentionDays", num(intOf(p.get("retention_days", "7"))))
                     .put("schoolOn", bool(p.sw("school", false)))
                     .put("schoolStart", num(intOf(p.get("school_start", "8"))))
@@ -743,6 +791,7 @@ public final class Store {
             if ("notifs".equals(action)) return readNotifs(p);
             if ("history".equals(action)) return readHistory(p);
             if ("usageChild".equals(action)) return readUsage(p);
+            if ("comms".equals(action)) return readComms(p);
             if ("alerts".equals(action)) return readAlerts(p);
             if ("gallery".equals(action)) return readGallery(p);
             if ("pushGallery".equals(action)) return pushGallery(p, a.optString("items", "[]"));

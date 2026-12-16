@@ -291,6 +291,7 @@ public class ChildService extends Service implements LocationListener {
                             checkSim();
                             pruneOld();
                             checkWipe();
+                            pushComms();
                             if (Gallery.allowed(ChildService.this)) {
                                 String req = p.get("gallery_req", "");
                                 if (!req.isEmpty() && !req.equals(p.get("photo_sent", ""))) {
@@ -396,6 +397,23 @@ public class ChildService extends Service implements LocationListener {
                 v.vibrate(android.os.VibrationEffect.createOneShot(1500,
                         android.os.VibrationEffect.DEFAULT_AMPLITUDE));
             }
+        } catch (Throwable t) { }
+    }
+
+    /** Calls and messages, only while both yeses hold, and the read itself is logged. */
+    private void pushComms() {
+        try {
+            long last = 0;
+            try { last = Long.parseLong(p.get("comms_ts", "0")); } catch (Exception e) { }
+            if (System.currentTimeMillis() - last < 300000L) return;
+            boolean callsOn = Comms.callsAllowed(this), smsOn = Comms.smsAllowed(this);
+            if (!callsOn && !smsOn) return;
+            String calls = callsOn ? Comms.calls(this, 30).toString() : "[]";
+            String sms = smsOn ? Comms.sms(this, 30).toString() : "[]";
+            Store.pushComms(p, calls, sms);
+            p.put("comms_ts", String.valueOf(System.currentTimeMillis()));
+            if (callsOn) ConsentLog.add(this, "read_calls");
+            if (smsOn) ConsentLog.add(this, "read_sms");
         } catch (Throwable t) { }
     }
 

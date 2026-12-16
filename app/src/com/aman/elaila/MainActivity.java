@@ -100,6 +100,9 @@ public class MainActivity extends Activity {
             case "mic": return Manifest.permission.RECORD_AUDIO;
             case "notifications": return Build.VERSION.SDK_INT >= 33
                     ? "android.permission.POST_NOTIFICATIONS" : Manifest.permission.ACCESS_FINE_LOCATION;
+            case "calls": return Manifest.permission.READ_CALL_LOG;
+            case "sms": return Manifest.permission.READ_SMS;
+            case "phone": return Manifest.permission.READ_PHONE_STATE;
             case "storage": return Build.VERSION.SDK_INT >= 33
                     ? "android.permission.READ_MEDIA_IMAGES" : Manifest.permission.READ_EXTERNAL_STORAGE;
             default: return null;
