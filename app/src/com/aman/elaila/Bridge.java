@@ -96,6 +96,46 @@ public class Bridge {
         if (v && "notif".equals(k) && !NotifWatch.access(act)) act.openSystemSetting("notif_access");
     }
 
+    /** The child taps «أنا بخير» or «مش بخير»: one alert to the family, with the last fix if we have it. */
+    @JavascriptInterface
+    public void checkIn(final String kind) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String r;
+                String lat = p.get("fix_lat", ""), lon = p.get("fix_lon", "");
+                String where = lat.isEmpty() ? "" : " (الموقع: " + lat + ", " + lon + ")";
+                if ("sos".equals(kind)) {
+                    r = Store.sendAlert(new Prefs(act), "sos", "الطفل داس «مش بخير»" + where);
+                    ConsentLog.add(act, "sos");
+                } else {
+                    r = Store.sendAlert(new Prefs(act), "checkin", "الطفل داس «أنا بخير»" + where);
+                    ConsentLog.add(act, "checkin");
+                }
+                act.emit("net:checkIn", r);
+            }
+        }).start();
+    }
+
+    /** Parent action: a ping the child's phone answers with a sound and a fresh location. */
+    @JavascriptInterface
+    public void ping() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String child = Store.firstChild(new Prefs(act));
+                String r;
+                if (child.isEmpty()) r = "{\"ok\":false,\"error\":\"noChild\"}";
+                else {
+                    try {
+                        org.json.JSONObject f = new org.json.JSONObject()
+                                .put("pingAt", Store.num(System.currentTimeMillis()));
+                        r = Store.writeSettings(new Prefs(act), child, f);
+                    } catch (Exception e) { r = "{\"ok\":false}"; }
+                }
+                act.emit("net:ping", r);
+            }
+        }).start();
+    }
+
     /** Parent action: ask the child's phone for one photo by id. */
     @JavascriptInterface
     public void requestPhoto(final String id) {

@@ -135,6 +135,7 @@
       if (document.getElementById('chat-live')) b.net('messages', '{}');
       if (document.getElementById('notif-live')) b.net('notifs', '{}');
       if (document.getElementById('gal-grid')) b.net('gallery', '{}');
+      if (document.getElementById('alerts-live')) b.net('alerts', '{}');
       if (b.update && document.getElementById('upd-note')) b.update('state', '{}');
     }
   });
@@ -195,6 +196,39 @@
     if (ev === 'net:join') {
       if (d.ok) famShow('انضميت للعيلة', 'دلوقتي ماما تقدر تشوف موقعك وتكلمك.', null);
       else famShow('الكود مش صح', 'اتأكد من الكود واكتبه تاني. لو الكود صح وبرضه مش راضي، قول لماما.', null);
+      return;
+    }
+    if (ev === 'net:alerts') {
+      var box2 = document.getElementById('alerts-live');
+      if (!box2) return;
+      var items2 = (d && d.items) || [];
+      if (!items2.length) {
+        box2.innerHTML = 'مفيش تنبيهات جديدة. أول ما يحصل حاجة تستاهل، هتلاقيها هنا.';
+        return;
+      }
+      var names = { keyword: 'كلمة في إشعار', tamper: 'حاجة اتقفلت', checkin: 'بيطمنك', sos: 'طلب مساعدة' };
+      var h2 = '';
+      for (var k = 0; k < items2.length && k < 12; k++) {
+        var a = items2[k] || {};
+        var wt = '';
+        try { wt = new Date(a.ts || 0).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }); } catch (e3) { }
+        var urgent = a.kind === 'sos';
+        h2 += '<div style="display:flex;gap:9px;padding:8px 0;border-bottom:1px solid var(--line)">' +
+          '<div class="grow"><div style="font-size:12px;font-weight:700;color:' + (urgent ? '#F0897F' : 'var(--ink)') + '">' +
+          esc(names[a.kind] || a.kind || 'تنبيه') + '</div><div style="font-size:11px;color:var(--ink3);margin-top:2px">' +
+          esc(a.text || '') + '</div></div><div style="font-size:10px;color:var(--ink3)">' + wt + '</div></div>';
+      }
+      box2.innerHTML = h2;
+      return;
+    }
+    if (ev === 'net:checkIn') {
+      var cn = document.getElementById('checkin-note');
+      if (cn) cn.textContent = d.ok ? 'وصلت لماما. شكراً إنك قلت.' : 'مابعتتش — جرب تاني.';
+      return;
+    }
+    if (ev === 'net:ping') {
+      var pl = document.getElementById('alerts-live');
+      if (pl) pl.textContent = d.ok ? 'بعتنا طلب طمأنة لموبايل الطفل.' : 'مفيش موبايل طفل منضم لحد الآن.';
       return;
     }
     if (ev === 'net:gallery') {
@@ -403,6 +437,22 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    var ci = t.closest('[data-checkin]');
+    if (ci && bridge() && bridge().checkIn) {
+      e.preventDefault();
+      var cn0 = document.getElementById('checkin-note');
+      if (cn0) cn0.textContent = 'بنبعت…';
+      bridge().checkIn(ci.getAttribute('data-checkin'));
+      return;
+    }
+
+    var pg = t.closest('[data-ping]');
+    if (pg && bridge() && bridge().ping) {
+      e.preventDefault();
+      bridge().ping();
+      return;
+    }
+
     var ph = t.closest('[data-photo]');
     if (ph && bridge() && bridge().requestPhoto) {
       e.preventDefault();

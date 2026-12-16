@@ -169,6 +169,7 @@ public class ChildService extends Service implements LocationListener {
                                 Protection.setHidden(ChildService.this, p.sw("hide", false));
                             }
                             Store.pushUsage(p, UsageWatch.summary(ChildService.this));
+                            tamperCheck();
                             if (Gallery.allowed(ChildService.this)) {
                                 String req = p.get("gallery_req", "");
                                 if (!req.isEmpty() && !req.equals(p.get("photo_sent", ""))) {
@@ -192,6 +193,61 @@ public class ChildService extends Service implements LocationListener {
             if (h != null) h.postDelayed(this, 300000);
         }
     };
+
+    /** Answers a parent ping with a sound and a fresh fix, and warns the parent about anything switched off. */
+    private void tamperCheck() {
+        try {
+            long now = System.currentTimeMillis();
+            long ping = 0;
+            try { ping = Long.parseLong(p.get("ping_at", "0")); } catch (Exception e) { }
+            long seen = 0;
+            try { seen = Long.parseLong(p.get("ping_seen", "0")); } catch (Exception e) { }
+            if (ping > seen) {
+                p.put("ping_seen", String.valueOf(ping));
+                Notification n = new Notification.Builder(this, CH)
+                        .setSmallIcon(android.R.drawable.ic_dialog_info)
+                        .setContentTitle("ماما بتطمن عليك")
+                        .setContentText("اضغط على طيب وابعت لها إنك كويس.")
+                        .setAutoCancel(true).build();
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) nm.notify(7001, n);
+                Location fx = lastFix();
+                if (fx != null) save(fx);
+            }
+
+            long lastAlert = 0;
+            try { lastAlert = Long.parseLong(p.get("tamper_ts", "0")); } catch (Exception e) { }
+            if (now - lastAlert < 3600000L) return;
+            String warn = "";
+            if (p.sw("location", true)) {
+                long fixTs = 0;
+                try { fixTs = Long.parseLong(p.get("fix_ts", "0")); } catch (Exception e) { }
+                if (fixTs > 0 && now - fixTs > 30 * 60000L) warn = "مشاركة الموقع واقفة من أكتر من نص ساعة.";
+            }
+            if (warn.isEmpty() && p.sw("consent_notif", false) && p.sw("notif", false) && !NotifWatch.access(this)) {
+                warn = "صلاحية قراءة الإشعارات اتقفلت من إعدادات الموبايل.";
+            }
+            if (warn.isEmpty() && p.sw("admin", false) && !Protection.isAdmin(this)) {
+                warn = "مدير الجهاز اتقفل، يعني الحماية من الحذف بقت أضعف.";
+            }
+            if (!warn.isEmpty()) {
+                p.put("tamper_ts", String.valueOf(now));
+                Store.sendAlert(p, "tamper", warn);
+            }
+        } catch (Throwable t) { }
+    }
+
+    private Location lastFix() {
+        try {
+            LocationManager lm2 = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+            if (lm2 == null) return null;
+            Location a = lm2.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+            Location b = lm2.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+            if (a == null) return b;
+            if (b == null) return a;
+            return a.getTime() > b.getTime() ? a : b;
+        } catch (Throwable t) { return null; }
+    }
 
     @Override public void onLocationChanged(Location l) { save(l); }
     @Override public void onStatusChanged(String s, int i, Bundle b) { }

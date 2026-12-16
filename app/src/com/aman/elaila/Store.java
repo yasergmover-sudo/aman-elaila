@@ -298,6 +298,8 @@ public final class Store {
         if (ntf != null) p.setSw("notif", ntf.optBoolean("booleanValue", false));
         JSONObject gal = fields.optJSONObject("gallery");
         if (gal != null) p.setSw("gallery", gal.optBoolean("booleanValue", false));
+        JSONObject ping = fields.optJSONObject("pingAt");
+        if (ping != null) p.put("ping_at", ping.optString("integerValue", "0"));
         JSONObject greq = fields.optJSONObject("galleryReq");
         if (greq != null) p.put("gallery_req", greq.optString("stringValue", ""));
         JSONObject loc = fields.optJSONObject("location");
@@ -346,6 +348,34 @@ public final class Store {
         } catch (Exception ex) { return err("pushUsage", r); }
     }
 
+
+    /** The parent side: the family's newest alerts (keyword hits, tamper warnings, check-ins). */
+    static String readAlerts(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            r = read(p, "families/" + f + "/alerts?pageSize=30");
+            if (!r.ok()) return err("readAlerts", r);
+            JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            JSONArray items = new JSONArray();
+            if (docs != null) {
+                for (int i = 0; i < docs.length(); i++) {
+                    JSONObject fl = docs.getJSONObject(i).optJSONObject("fields");
+                    if (fl == null) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("kind", fl.optJSONObject("kind") == null ? "" : fl.optJSONObject("kind").optString("stringValue", ""));
+                    o.put("text", fl.optJSONObject("text") == null ? "" : fl.optJSONObject("text").optString("stringValue", ""));
+                    o.put("ts", longOf(fl.optJSONObject("ts")));
+                    items.put(o);
+                }
+            }
+            JSONObject o = new JSONObject();
+            o.put("ok", true);
+            o.put("items", items);
+            return o.toString();
+        } catch (Exception ex) { return err("readAlerts", r); }
+    }
 
     /** The child's recent notifications ride on its device doc, so no new collection or rule is needed. */
     static String pushNotifs(Prefs p, String json) {
@@ -547,6 +577,7 @@ public final class Store {
             if ("pullSettings".equals(action)) return pullSettings(p);
             if ("usage".equals(action)) return UsageWatch.summary(c).toString();
             if ("notifs".equals(action)) return readNotifs(p);
+            if ("alerts".equals(action)) return readAlerts(p);
             if ("gallery".equals(action)) return readGallery(p);
             if ("pushGallery".equals(action)) return pushGallery(p, a.optString("items", "[]"));
             if ("pushPhoto".equals(action)) return pushPhoto(p, a.optString("id", ""), a.optString("photo", ""));

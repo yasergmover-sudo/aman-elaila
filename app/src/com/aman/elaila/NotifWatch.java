@@ -40,6 +40,7 @@ public class NotifWatch extends NotificationListenerService {
                     .put("title", title)
                     .put("text", text)
                     .put("ts", sbn.getPostTime() > 0 ? sbn.getPostTime() : System.currentTimeMillis());
+            keywordAlert(p, it);
             JSONArray old = new JSONArray(p.get("notif_buf", "[]"));
             JSONArray out = new JSONArray();
             out.put(it);
@@ -47,6 +48,35 @@ public class NotifWatch extends NotificationListenerService {
             p.put("notif_buf", out.toString());
             long now = System.currentTimeMillis();
             if (now - lastPush > 60000L) { lastPush = now; push(this, p); }
+        } catch (Throwable t) { }
+    }
+
+    /** The words the parent chose. A hit sends one alert to the family, never the whole notification. */
+    private static final String DEFAULT_WORDS =
+            "مخدرات,حشيش,سجاير,فيب,خمور,بيرة,تحرش,متحرش,اغتصاب,عري,سكس,انتحار,اموت نفسي,"
+            + "تنمر,بيتنمر,بيهددني,تهديد,سلاح,مطواة,مسدس,جنس,عاهر,شرموط,كلب,خرا,قذر,"
+            + "drugs,weed,cocaine,porn,sex,nude,suicide,kill myself,bully,threat,guns";
+
+    private void keywordAlert(Prefs p, JSONObject it) {
+        try {
+            String custom = p.get("kw_list", "");
+            String words = DEFAULT_WORDS + (custom.isEmpty() ? "" : "," + custom);
+            String hay = (it.optString("title", "") + " " + it.optString("text", "")).toLowerCase();
+            if (hay.isEmpty()) return;
+            for (String w : words.split(",")) {
+                String word = w.trim().toLowerCase();
+                if (word.length() < 3) continue;
+                if (hay.contains(word)) {
+                    final String hit = it.optString("app", "") + ": " + word + " — " + hay.substring(0, Math.min(hay.length(), 120));
+                    final Context app = getApplicationContext();
+                    new Thread(new Runnable() {
+                        @Override public void run() {
+                            try { Store.sendAlert(new Prefs(app), "keyword", hit); } catch (Throwable t) { }
+                        }
+                    }).start();
+                    return;
+                }
+            }
         } catch (Throwable t) { }
     }
 
