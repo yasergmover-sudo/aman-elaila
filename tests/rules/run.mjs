@@ -71,7 +71,7 @@ async function seed() {
   await call('PATCH', `/families/${FAM}/settings/dev1`, { body: doc({ bedtime: bool(true) }) });
   await call('PATCH', `/families/${FAM}/settings/${KID1}`, { body: doc({ bedtime: bool(true) }) });
   await call('PATCH', `/families/${FAM}/settings/dev2`, { body: doc({ bedtime: bool(false) }) });   // KID2's, seeded on purpose
-  await call('PATCH', `/families/${FAM}/usage/${KID2}`, { body: doc({ minutes: num(20), ts: num(Date.now()) }) });
+  await call('PATCH', `/families/${FAM}/usage/${KID2}`, { body: doc({ totalMinutes: num(20), ts: num(Date.now()) }) });
 }
 
 const run = async () => {
@@ -81,8 +81,10 @@ const run = async () => {
   check('a stranger cannot list families', (await call('GET', '/families', { uid: STRANGER })).status, 'deny');
   check('a stranger cannot list codes', (await call('GET', '/codes', { uid: STRANGER })).status, 'deny');
   check('a child cannot list families either', (await call('GET', '/families', { uid: KID1 })).status, 'deny');
-  check('a joining phone can still read the family it has the code for',
-        (await call('GET', `/families/${FAM}`, { uid: STRANGER })).status, 'allow');
+  // the family document is members-only: its id is the family's first code, so a stranger who can
+  // read it by id reads the current code back after a rotation. The join is checked at the write.
+  check('a non-member cannot read the family document, even with its first code',
+        (await call('GET', `/families/${FAM}`, { uid: STRANGER })).status, 'deny');
 
   // --- joining
   check('a stranger cannot join as a parent',
@@ -214,6 +216,40 @@ const run = async () => {
 
   // --- a child reading the family roster is intended, pinned so tightening it is a decision
   check('a child can read the family roster', (await call('GET', `/families/${FAM}/members`, { uid: KID1 })).status, 'allow');
+
+  // --- rotation: the old code has to stop working, and it has to stop working for a request too
+  const PEND = 'uid-pend';
+  const NEWCODE2 = 'NEWC2345';
+  await call('PATCH', `/families/${FAM}/members/${PEND}`,
+    { body: doc({ role: str('child'), approved: bool(false), code: str(CODE), name: str('مستني') }) });
+  check('a parent can rotate the code',
+        (await call('PATCH', `/families/${FAM}`, { uid: MOM, body: doc({ owner: str(MOM), code: str(NEWCODE2), codeUntil: num(Date.now() + 60000), name: str('عيلة') }) })).status, 'allow');
+  check('a parent can point the index at the new code',
+        (await call('PATCH', `/codes/${NEWCODE2}`, { uid: MOM, body: doc({ fam: str(FAM), until: num(Date.now() + 60000) }) })).status, 'allow');
+  check('a parent can delete the retired index entry',
+        (await call('DELETE', `/codes/${CODE}`, { uid: MOM })).status, 'allow');
+  check('someone holding the old code cannot read the family document after the rotation',
+        (await call('GET', `/families/${FAM}`, { uid: STRANGER })).status, 'deny');
+  check('the old code no longer joins',
+        (await call('PATCH', `/families/${FAM}/members/${STRANGER}`, { uid: STRANGER, body: doc({ role: str('child'), approved: bool(false), code: str(CODE) }) })).status, 'deny');
+  check('the new code joins',
+        (await call('PATCH', `/families/${FAM}/members/uid-fresh`, { uid: 'uid-fresh', body: doc({ role: str('child'), approved: bool(false), code: str(NEWCODE2) }) })).status, 'allow');
+  check('a request made with the old code cannot be updated after a rotation',
+        (await call('PATCH', `/families/${FAM}/members/${PEND}`, { uid: PEND, body: doc({ role: str('child'), approved: bool(false), code: str(CODE), name: str('اسم جديد') }) })).status, 'deny');
+  check('a request made with the old code cannot be approved after a rotation',
+        (await call('PATCH', `/families/${FAM}/members/${PEND}`, { uid: MOM, body: doc({ role: str('child'), approved: bool(true), code: str(CODE), name: str('مستني') }) })).status, 'deny');
+  check('a request made with the current code can be approved',
+        (await call('PATCH', `/families/${FAM}/members/uid-fresh`, { uid: MOM, body: doc({ role: str('child'), approved: bool(true), code: str(NEWCODE2), name: str('جديد') }) })).status, 'allow');
+
+  // --- the numbers a parent reads cannot be forged by a modified child client
+  check('a child can write its own usage',
+        (await call('PATCH', `/families/${FAM}/usage/${KID1}`, { uid: KID1, body: doc({ totalMinutes: num(40), apps: str('[]'), installed: str('[]'), usageAccess: bool(true), dataMb: num(3), ts: num(Date.now()) }) })).status, 'allow');
+  check('a child cannot add a field of its own to usage',
+        (await call('PATCH', `/families/${FAM}/usage/${KID1}`, { uid: KID1, body: doc({ totalMinutes: num(40), bonus: num(99) }) })).status, 'deny');
+  check('a child cannot write usage as text where a number belongs',
+        (await call('PATCH', `/families/${FAM}/usage/${KID1}`, { uid: KID1, body: doc({ totalMinutes: str('0') }) })).status, 'deny');
+  check('a child cannot write another child usage',
+        (await call('PATCH', `/families/${FAM}/usage/${KID2}`, { uid: KID1, body: doc({ totalMinutes: num(1) }) })).status, 'deny');
 
   console.log('');
   console.log(`rules: ${allowed} allowed, ${denied} refused, ${failures} wrong (${allowed + denied + failures} cases)`);

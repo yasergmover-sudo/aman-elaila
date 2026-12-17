@@ -125,7 +125,7 @@ public final class Store {
             String f = "f" + joinCode.trim().toUpperCase();
             JSONObject fields = new JSONObject()
                     .put("owner", str(uid(p)))
-                    .put("code", str(joinCode))
+                    .put("code", str(joinCode.trim().toUpperCase()))
                     .put("codeUntil", num(System.currentTimeMillis() + CODE_DAYS * 24L * 3600L * 1000L))
                     .put("name", str(name))
                     .put("created", num(System.currentTimeMillis()));
@@ -138,10 +138,13 @@ public final class Store {
                     .put("joined", num(System.currentTimeMillis()));
             r = patch(p, "families/" + f + "/members/" + uid(p), m);
             if (!r.ok()) return err("createOwnerMember", r);
-            // the code index, so this family can change its code later without changing its id
-            patch(p, "codes/" + joinCode.trim().toUpperCase(),
+            // the code index, so this family can change its code later without changing its id,
+            // and so a joining phone can find the family without reading the family document.
+            // Checked: an index write that fails silently leaves a family nobody can join.
+            Net.Res idx = patch(p, "codes/" + joinCode.trim().toUpperCase(),
                     new JSONObject().put("fam", str(f))
                             .put("until", num(System.currentTimeMillis() + CODE_DAYS * 24L * 3600L * 1000L)));
+            if (!idx.ok()) return err("createFamilyIndex", idx);
             p.put("fam", f);
             p.put("code", joinCode);
             JSONObject res = new JSONObject(ok());
@@ -152,23 +155,6 @@ public final class Store {
 
     /** How long a family code may be used to pair a new phone. */
     static final int CODE_DAYS = 30;
-
-    /** True when the family document carries a code that has not expired. */
-    static boolean codeLive(String famJson) {
-        try {
-            JSONObject doc = new JSONObject(famJson);
-            JSONObject fields = doc.optJSONObject("fields");
-            if (fields == null) fields = doc;
-            JSONObject until = fields.optJSONObject("codeUntil");
-            if (until == null) return true;                 // families made before expiry existed
-            long ms = 0;
-            String iv = until.optString("integerValue", "");
-            if (!iv.isEmpty()) ms = Long.parseLong(iv);
-            else if (until.opt("doubleValue") != null) ms = (long) until.optDouble("doubleValue", 0);
-            if (ms <= 0) return true;
-            return System.currentTimeMillis() < ms;
-        } catch (Exception e) { return true; }
-    }
 
     static String joinFamily(Prefs p, String f, String joinCode, String name) {
         Net.Res r = null;
@@ -187,30 +173,27 @@ public final class Store {
                         f = fr.optString("stringValue");
                 }
             }
-            Net.Res famDoc = read(p, "families/" + f);
-            // an index entry can only be created for a code string its writer already knows, and a
-            // squatted entry must not lock the real family out: if the family it points at does not
-            // carry this code, the old "f"+code id is the right answer
-            if (famDoc.ok()) {
-                JSONObject ff = new JSONObject(famDoc.body).optJSONObject("fields");
-                JSONObject fc = ff == null ? null : ff.optJSONObject("code");
-                String famCode = fc == null ? "" : fc.optString("stringValue", "");
-                if (!famCode.isEmpty() && !famCode.equalsIgnoreCase(typed)) {
-                    f = "f" + typed;
-                    famDoc = read(p, "families/" + f);
-                }
-            }
-            if (famDoc.code == 404) return err("noFamily", null);
-            if (!famDoc.ok()) return err("readFamily", famDoc);
-            if (!codeLive(famDoc.body)) return "{\"ok\":false,\"error\":\"codeExpired\"}";
+            // No read of families/{fam} on purpose: a non-member may not read it (its id is the
+            // family's first code, so a readable document would give the current code back to
+            // whoever knew the old one), and the join does not need it. The rules compare the code
+            // we send with the family's current one and refuse a wrong or retired code at the
+            // write. A squatted index entry cannot lock the real family out either: if the family
+            // the index points at refuses the write, the "f"+code id is tried once.
             JSONObject m = new JSONObject()
                     .put("role", str("child"))
-                    .put("code", str(joinCode))
+                    .put("code", str(typed))
                     .put("name", str(name))
                     .put("approved", bool(false))
                     .put("joined", num(System.currentTimeMillis()));
             r = patch(p, "families/" + f + "/members/" + uid(p), m);
-            if (!r.ok()) return err("joinFamily", r);
+            if (!r.ok() && r.code == 403 && !f.equals("f" + typed)) {
+                Net.Res alt = patch(p, "families/" + ("f" + typed) + "/members/" + uid(p), m);
+                if (alt.ok()) { f = "f" + typed; r = alt; }
+            }
+            if (!r.ok()) {
+                if (r.code == 403) return "{\"ok\":false,\"error\":\"codeRefused\"}";
+                return err("joinFamily", r);
+            }
             p.put("fam", f);
             p.put("code", joinCode);
             p.put("pending", "1");
@@ -237,15 +220,46 @@ public final class Store {
             r = patchMask(p, "families/" + f,
                     new JSONObject().put("code", str(code)).put("codeUntil", num(until)), "code,codeUntil");
             if (!r.ok()) return err("rotateCode", r);
-            // the old code's index entry is harmless (the member rule compares the family's current
-            // code), but leaving it lying around invites a future bug
+            // The old code's index entry no longer proves anything (the member rule compares the
+            // family's current code), but leaving it invites a later bug. Delete it and read it
+            // back: a delete whose answer nobody checks is not a delete.
+            boolean oldCleared = true;
             String prev = p.get("code", "");
             if (!prev.isEmpty() && !prev.equalsIgnoreCase(code)) {
-                try { Net.call("DELETE", Net.DOCS + "codes/" + prev.toUpperCase() + "?key=" + Net.KEY, token(p), null); }
-                catch (Exception ignored) { }
+                try {
+                    Net.call("DELETE", Net.DOCS + "codes/" + prev.toUpperCase() + "?key=" + Net.KEY, token(p), null);
+                    Net.Res chk = read(p, "codes/" + prev.toUpperCase());
+                    oldCleared = (chk.code == 404);
+                } catch (Exception ex) { oldCleared = false; }
             }
+            // Rotation invalidates the requests made with the old code: drop the waiting rows, so
+            // a parent is never shown a request that the rules will refuse to approve.
+            int pendingCleared = 0;
+            try {
+                Net.Res list = read(p, "families/" + f + "/members");
+                if (list.ok()) {
+                    JSONArray docs = new JSONObject(list.body).optJSONArray("documents");
+                    for (int i = 0; docs != null && i < docs.length(); i++) {
+                        JSONObject d = docs.getJSONObject(i);
+                        JSONObject fl = d.optJSONObject("fields");
+                        if (fl == null) continue;
+                        JSONObject ap = fl.optJSONObject("approved");
+                        if (ap != null && ap.optBoolean("booleanValue", false)) continue;
+                        String nm = d.optString("name", "");
+                        int cut = nm.lastIndexOf('/');
+                        if (cut <= 0) continue;
+                        String muid = nm.substring(cut + 1);
+                        Net.Res del = Net.call("DELETE",
+                                Net.DOCS + "families/" + f + "/members/" + muid + "?key=" + Net.KEY, token(p), null);
+                        if (del.ok() || del.code == 404) pendingCleared++;
+                    }
+                }
+            } catch (Exception ex) { }
             p.put("code", code);
-            return ok();
+            JSONObject res = new JSONObject(ok());
+            res.put("oldIndexCleared", oldCleared);
+            res.put("pendingCleared", pendingCleared);
+            return res.toString();
         } catch (Exception ex) { return err("rotateCode", r); }
     }
 
@@ -304,6 +318,19 @@ public final class Store {
                 JSONObject role = mf == null ? null : mf.optJSONObject("role");
                 String rv = role == null ? "" : role.optString("stringValue", "");
                 if (!rv.isEmpty() && !"child".equals(rv)) return err("notAChild", m);
+                // a rotation invalidates the requests made with the old code: the rules refuse
+                // this too, but saying it here lets the screen explain instead of doing nothing
+                JSONObject cd = mf == null ? null : mf.optJSONObject("code");
+                String rowCode = cd == null ? "" : cd.optString("stringValue", "");
+                if (on && !rowCode.isEmpty()) {
+                    Net.Res fdoc = read(p, "families/" + f);
+                    if (fdoc.ok()) {
+                        JSONObject ff = new JSONObject(fdoc.body).optJSONObject("fields");
+                        JSONObject fc = ff == null ? null : ff.optJSONObject("code");
+                        String famCode = fc == null ? "" : fc.optString("stringValue", "");
+                        if (!famCode.isEmpty() && !famCode.equalsIgnoreCase(rowCode)) return err("codeRotated", m);
+                    }
+                }
             }
             JSONObject fields = new JSONObject().put("approved", bool(on));
             r = patch(p, "families/" + f + "/members/" + memberUid, fields);

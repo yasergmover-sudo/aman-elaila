@@ -98,9 +98,33 @@ service cloud.firestore {
               (request.resource.data.gallery is string && request.resource.data.gallery.size() <= 200000));
     }
 
+    // Screen-time numbers a child writes are read by a parent as if they were true, so the shape
+    // is fixed here: only these fields, only these types. A modified child client cannot invent a
+    // field or hand over a string where a number belongs.
+    function usageFieldsOk() {
+      return request.resource.data.keys().hasOnly([
+               'totalMinutes', 'top', 'apps', 'installed', 'usageAccess', 'dataMb', 'ts']) &&
+             (!('totalMinutes' in request.resource.data) ||
+              (request.resource.data.totalMinutes is number &&
+               request.resource.data.totalMinutes >= 0 && request.resource.data.totalMinutes <= 1440)) &&
+             (!('top' in request.resource.data) ||
+              (request.resource.data.top is string && request.resource.data.top.size() <= 500)) &&
+             (!('apps' in request.resource.data) ||
+              (request.resource.data.apps is string && request.resource.data.apps.size() <= 100000)) &&
+             (!('installed' in request.resource.data) ||
+              (request.resource.data.installed is string && request.resource.data.installed.size() <= 200000)) &&
+             (!('usageAccess' in request.resource.data) || request.resource.data.usageAccess is bool) &&
+             (!('dataMb' in request.resource.data) ||
+              (request.resource.data.dataMb is number &&
+               request.resource.data.dataMb >= 0 && request.resource.data.dataMb <= 1000000)) &&
+             (!('ts' in request.resource.data) || request.resource.data.ts is number);
+    }
+
     // The family document's id is its first code ("f" + code), so a new code cannot change the
     // id. This index maps a current code to its family; the member-create rule still compares the
-    // typed code with the family document's own code field, so a stale entry proves nothing.
+    // typed code with the family document's own code field, so a stale entry proves nothing. It is
+    // also the only way a joining phone learns the family id, because the family document itself
+    // is not readable by a non-member: that is what makes a rotation lock the old code out.
     match /codes/{code} {
       allow get:    if signedIn();   // a joining phone looks its code up by document id, never by query
       allow list:   if false;        // a list here would hand out every family's code at once
@@ -112,10 +136,11 @@ service cloud.firestore {
     match /families/{fam} {
       // a parent creates the family; the code is what a second phone types in
       allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
-      // A joining phone is not a member yet and has to read this document to find out whether the
-      // code it was given is live. get only: the document holds the code, and a list would hand
-      // out every family's code, owner and name in one query.
-      allow get:    if signedIn();
+      // Members only, and get only. The id is "f" + the family's FIRST code, so a document any
+      // signed-in phone could read by id would hand the current code back to whoever knew the old
+      // one: rotating the code would lock nobody out. The join path never reads this document -
+      // it finds the family through codes/{typed} and the rules compare the typed code below.
+      allow get:    if inFamily(fam);
       allow list:   if false;
       allow update: if isParent(fam);
       allow delete: if false;
@@ -135,17 +160,28 @@ service cloud.firestore {
           // child: the role is not the client's to choose
           (uid == request.auth.uid && request.resource.data.approved == false &&
            request.resource.data.role == 'child' &&
-           request.resource.data.code == famDoc(fam).data.code &&
+           request.resource.data.code.upper() == famDoc(fam).data.code.upper() &&
            (!('codeUntil' in famDoc(fam).data) ||
             request.time.toMillis() < famDoc(fam).data.codeUntil)));
         // a parent approves a waiting device and may change its role; a member may change its own
-        // name and nothing else - not its role, not its approval, not its controller flag
+        // name and nothing else - not its role, not its approval, not its controller flag.
+        // A rotation has to invalidate the requests made with the old code, not just block new
+        // ones: a row may only be approved, or re-joined, while the code on it is still the
+        // family's current code. The checks that gate a create are run again here, where the
+        // retried join actually lands.
         allow update: if (isParent(fam) &&
-                         (uid != famDoc(fam).data.owner || request.resource.data.role == resource.data.role)) ||
+                         (uid != famDoc(fam).data.owner || request.resource.data.role == resource.data.role) &&
+                         (!(resource.data.approved == false && request.resource.data.approved == true) ||
+                          !('code' in resource.data) ||
+                          resource.data.code.upper() == famDoc(fam).data.code.upper())) ||
           (uid == request.auth.uid &&
            request.resource.data.role == resource.data.role &&
            request.resource.data.approved == resource.data.approved &&
-           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'joined', 'code']));
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'joined', 'code']) &&
+           ('code' in request.resource.data) &&
+           request.resource.data.code.upper() == famDoc(fam).data.code.upper() &&
+           (!('codeUntil' in famDoc(fam).data) ||
+            request.time.toMillis() < famDoc(fam).data.codeUntil));
         allow delete: if isParent(fam) || uid == request.auth.uid;
       }
 
@@ -195,7 +231,8 @@ service cloud.firestore {
       match /usage/{childId} {
         allow get:   if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);
         allow list:  if isParent(fam);
-        allow write: if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);
+        allow write: if inFamily(fam) && usageFieldsOk() &&
+                        (isParent(fam) || childId == request.auth.uid);
       }
 
       // the child's own consent record

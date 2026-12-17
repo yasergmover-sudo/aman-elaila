@@ -33,7 +33,7 @@ present('a device write is bound to the device that already owns it',
         '(resource == null || resource.data.memberUid == request.auth.uid)');
 present('settings and consent are answered by the device document, or by the uid for older installs',
         'function mine(fam, id) { return isOwnDevice(fam, id) || id == request.auth.uid; }');
-present('a joining phone can read the family document it has the code for', 'allow get:    if signedIn();');
+present('the family document is readable by its members only', 'allow get:    if inFamily(fam);');
 present('the families collection cannot be listed', 'allow list:   if false;');
 present('a waiting phone joins as a child, not as a parent',
         "request.resource.data.role == 'child' &&");
