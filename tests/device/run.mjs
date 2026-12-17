@@ -38,6 +38,12 @@ async function test(area, name, fn) {
 /** Controls whose job is to open a system screen; the assertion is that one really opens. */
 const OPENS_SYSTEM_SCREEN = new Set(['data-perm', 'data-prot-admin']);
 
+/** Controls that redraw the screen from the state it already holds. With nothing new to show,
+ *  a correct refresh changes nothing, so the assertion is that it runs cleanly and leaves the
+ *  screen intact - not that something moved. (Whether it should say "بيتحدّث…" is a separate
+ *  question about the app's manners, and it is written down in docs/releases/0.7.9.md.) */
+const REFRESHES = new Set(['data-refresh-limits', 'data-prot-refresh', 'data-sc-refresh']);
+
 const TABS = { map: '01-home.html', chat: '03-chat.html', bell: '04-alerts.html', set: '09-settings.html' };
 
 const state = () => `JSON.stringify((function(){
@@ -255,6 +261,14 @@ async function main() {
           adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });   // back to the app
           await sleep(600);
           return 'opened ' + act.split('/')[0];
+        }
+
+        if (REFRESHES.has(c.attr)) {
+          await sleep(800);
+          if (page.errors.length) throw new Error('page error: ' + page.errors.join(' / '));
+          const len = await page.js('document.body.innerText.trim().length');
+          if (len < 20) throw new Error('the screen went blank after the refresh (' + len + ' chars)');
+          return 'refreshed, screen still shows ' + len + ' chars';
         }
 
         // the app must react: a new page, new text, or a changed bridge state
