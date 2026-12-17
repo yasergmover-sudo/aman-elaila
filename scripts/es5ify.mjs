@@ -5,7 +5,8 @@ import fs from 'fs';
 import path from 'path';
 
 const G = process.env.NPM_GLOBAL_ROOT || '/usr/lib/node_modules';
-const cheerio = await import(G + '/cheerio/dist/esm/index.js');
+// cheerio lives in node_modules on CI and in the global root on the build box
+const cheerio = await import('cheerio').catch(() => import(G + '/cheerio/dist/esm/index.js'));
 
 const SRC = process.argv[2];
 const OUT = process.argv[3];

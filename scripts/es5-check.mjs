@@ -6,7 +6,8 @@ import path from 'path';
 const G = process.env.NPM_GLOBAL_ROOT || '/usr/lib/node_modules';
 const { createRequire } = await import('module');
 const require_ = createRequire(import.meta.url);
-const espree = require_(G + '/eslint/node_modules/espree');
+let espree;
+try { espree = require_('espree'); } catch (e) { espree = require_(G + '/eslint/node_modules/espree'); }
 const cheerio = await import(G + '/cheerio/dist/esm/index.js');
 
 const DIR = process.argv[2];
