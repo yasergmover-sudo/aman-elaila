@@ -44,6 +44,9 @@
       return;
     }
 
+    var hretry = t.closest('[data-home-retry]');
+    if (hretry) { e.preventDefault(); homeStart(); return; }
+
     var perm = t.closest('[data-perm]');
     if (perm && bridge()) {
       e.preventDefault();
@@ -203,7 +206,7 @@
       if (document.getElementById('comms-live')) b.net('comms', '{}');
       if (document.getElementById('devices-live')) b.net('devices', '{}');
       if (document.getElementById('pending-live')) b.net('members', '{}');
-      if (document.getElementById('home-live')) { b.net('members', '{}'); b.net('devices', '{}'); }
+      if (document.getElementById('home-live')) homeStart();
       if (document.getElementById('zone-list')) paintZones();
       if (document.getElementById('trail-live') || document.getElementById('week-live')) b.net('history', '{}');
       if (document.getElementById('usage-apps')) b.net('usageChild', '{}');
@@ -220,51 +223,103 @@
     b.net(action, JSON.stringify(arg || {}));
   }
 
-  // ---------- parent home: what the family actually reported, or an honest empty state ----------
-  var homeMembers = null, homeDevices = null;
+  // ---------- parent home: three honest states, refreshed while it is open ----------
+  var homeMembers = null, homeDevices = null, homeFailed = false, homeTimer = null;
 
   function homeClock(d) {
     var h = d.getHours(), m = d.getMinutes();
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
   }
 
-  function homePaint() {
-    var el = document.getElementById('home-live');
-    if (!el) return;
-    if (homeMembers === null && homeDevices === null) return;
+  /** Approved child members: a child who joined but has not sent a location yet still counts. */
+  function homeChildMembers() {
+    var out = [], docs = homeMembers || [];
+    for (var i = 0; i < docs.length; i++) {
+      var f = (docs[i] && docs[i].fields) || {};
+      var approved = !!(f.approved && f.approved.booleanValue);
+      var role = (f.role && f.role.stringValue) || 'child';
+      if (!approved || role === 'parent') continue;
+      out.push((f.name && f.name.stringValue) || 'جهاز طفل');
+    }
+    return out;
+  }
+
+  function homeDevicesOfChildren() {
     var kids = [], devs = homeDevices || [];
     for (var i = 0; i < devs.length; i++) {
       var f = (devs[i] && devs[i].fields) || {};
       if (((f.role && f.role.stringValue) || 'child') === 'parent') continue;
-      var name = (f.deviceName && f.deviceName.stringValue) || 'جهاز';
       var raw = f.ts && (f.ts.timestampValue || f.ts.integerValue || f.ts.doubleValue);
       var when = null;
       if (raw) { var t = new Date(typeof raw === 'string' ? raw : Number(raw)); if (!isNaN(t.getTime())) when = t; }
       var braw = f.battery && (f.battery.integerValue !== undefined ? f.battery.integerValue : f.battery.doubleValue);
       var bat = (braw === undefined || braw === null || isNaN(Number(braw))) ? null : Number(braw);
-      kids.push({ name: name, when: when, battery: bat });
+      kids.push({ name: (f.deviceName && f.deviceName.stringValue) || 'جهاز', when: when, battery: bat });
     }
+    return kids;
+  }
+
+  function homeCard(inner) { return '<div style="text-align:center;padding:6px 2px">' + inner + '</div>'; }
+
+  function homePaint() {
+    var el = document.getElementById('home-live');
+    if (!el) return;
+    if (homeMembers === null && homeDevices === null && !homeFailed) return;   // still loading
     var sub = document.getElementById('home-sub');
-    if (sub) sub.textContent = kids.length ? (kids.length + ' جهاز على العيلة') : 'مفيش أجهزة على العيلة لسه';
-    if (!kids.length) {
-      el.innerHTML = '<div style="text-align:center;padding:6px 2px">' +
-        '<div style="font-size:15px;font-weight:700;margin-bottom:6px">لسه مفيش أطفال على العيلة دي</div>' +
-        '<div style="font-size:12px;color:var(--ink3);line-height:1.85">أول ما تضيف جهاز طفل من شاشة العيلة ويوافق على الانضمام، هيظهر هنا بآخر موقع وآخر ظهور بعتهم هو.</div>' +
-        '<div class="btn" data-go="14-family.html" style="height:42px;margin-top:12px;display:flex;align-items:center;justify-content:center">افتح شاشة العيلة</div>' +
-        '</div>';
+
+    if (homeFailed) {
+      if (sub) sub.textContent = 'مش عارفين نجيب البيانات';
+      el.innerHTML = homeCard(
+        '<div style="font-size:15px;font-weight:700;margin-bottom:6px">مش عارفين نجيب بيانات العيلة دلوقتي</div>' +
+        '<div style="font-size:12px;color:var(--ink3);line-height:1.85">يمكن النت واقف أو مفيش عيلة متعمولة على الجهاز ده. جرّب تاني، ولو فضلت كده افتح شاشة العيلة.</div>' +
+        '<div class="btn" data-home-retry style="height:42px;margin-top:12px;display:flex;align-items:center;justify-content:center">جرّب تاني</div>');
       return;
     }
-    var h = '';
-    for (var k = 0; k < kids.length; k++) {
-      var c = kids[k];
-      h += '<div style="display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--line)">' +
-        '<div class="av round" style="width:34px;height:34px;font-size:13px">' + esc(c.name.charAt(0)) + '</div>' +
-        '<div class="grow"><div style="font-size:13px;font-weight:700">' + esc(c.name) + '</div>' +
-        '<div style="font-size:10.5px;color:var(--ink3)">' +
-        (c.when ? 'آخر ظهور ' + homeClock(c.when) : 'لسه مجاش موقع') +
-        (c.battery === null ? '' : ' · بطارية ' + c.battery + '٪') + '</div></div></div>';
+
+    var kids = homeDevicesOfChildren(), members = homeChildMembers();
+    if (sub) sub.textContent = members.length ? (members.length + ' جهاز طفل على العيلة') : 'مفيش أطفال على العيلة';
+
+    if (kids.length) {
+      var h = '';
+      for (var k = 0; k < kids.length; k++) {
+        var c = kids[k];
+        h += '<div style="display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--line)">' +
+          '<div class="av round" style="width:34px;height:34px;font-size:13px">' + esc(c.name.charAt(0)) + '</div>' +
+          '<div class="grow"><div style="font-size:13px;font-weight:700">' + esc(c.name) + '</div>' +
+          '<div style="font-size:10.5px;color:var(--ink3)">' +
+          (c.when ? 'آخر موقع وصل ' + homeClock(c.when) : 'لسه مجاش موقع من الجهاز ده') +
+          (c.battery === null ? '' : ' · بطارية ' + c.battery + '٪') + '</div></div></div>';
+      }
+      el.innerHTML = h;
+      return;
     }
-    el.innerHTML = h;
+
+    if (members.length) {
+      el.innerHTML = homeCard(
+        '<div style="font-size:15px;font-weight:700;margin-bottom:6px">فيه ' + members.length + ' جهاز طفل على العيلة</div>' +
+        '<div style="font-size:12px;color:var(--ink3);line-height:1.85">لسه مجاش منهم موقع. أول ما موبايل الطفل يدّي إذن الموقع ويبعت أول تحديث، هتلاقي آخر موقع والبطارية هنا. لو استمر كده، افتح شاشة العيلة وشوف جهاز الطفل واقف عند أنهي خطوة.</div>' +
+        '<div class="btn" data-go="14-family.html" style="height:42px;margin-top:12px;display:flex;align-items:center;justify-content:center">افتح شاشة العيلة</div>');
+      return;
+    }
+
+    el.innerHTML = homeCard(
+      '<div style="font-size:15px;font-weight:700;margin-bottom:6px">لسه مفيش أطفال على العيلة دي</div>' +
+      '<div style="font-size:12px;color:var(--ink3);line-height:1.85">أول ما تضيف جهاز طفل من شاشة العيلة ويوافق على الانضمام، هيظهر هنا بآخر موقع وآخر تحديث بعتهم هو.</div>' +
+      '<div class="btn" data-go="14-family.html" style="height:42px;margin-top:12px;display:flex;align-items:center;justify-content:center">افتح شاشة العيلة</div>');
+  }
+
+  /** Fetch, then keep fetching while this page is open: last fix and battery must not go stale. */
+  function homeStart() {
+    if (!document.getElementById('home-live')) return;
+    homeMembers = null; homeDevices = null; homeFailed = false;
+    homePaint();
+    net('members', {});
+    net('devices', {});
+    if (homeTimer) clearInterval(homeTimer);
+    homeTimer = setInterval(function () { net('devices', {}); net('members', {}); }, 30000);
+    setTimeout(function () {
+      if (!homeFailed && homeMembers === null && homeDevices === null) { homeFailed = true; homePaint(); }
+    }, 15000);
   }
 
   function genCode() {
@@ -365,7 +420,7 @@
       return;
     }
     if (ev === 'net:members') {
-      homeMembers = (d && d.documents) || [];
+      if (d && d.ok === false) { homeFailed = true; } else { homeMembers = (d && d.documents) || []; }
       homePaint();
       var pb = document.getElementById('pending-live');
       if (!pb) return;
@@ -509,7 +564,7 @@
       return;
     }
     if (ev === 'net:devices') {
-      homeDevices = (d && d.documents) || [];
+      if (d && d.ok === false) { homeFailed = true; } else { homeDevices = (d && d.documents) || []; }
       homePaint();
       var db = document.getElementById('devices-live');
       if (!db) return;
@@ -755,13 +810,13 @@
     try { d = JSON.parse(json); } catch (e) { }
     if (action === 'check') {
       if (!d.ok) { updNote('مقدرناش نوصل لجيت هَب. جرب تاني بعد شوية.', false); return; }
-      if (d.error) {
-        updNote('مش عارفين نوصل لآخر نسخة على جيت هَب دلوقتي (' + d.error + '). جرب تاني بعد شوية، أو نزّل النسخة الجديدة من صفحة الإصدارات.', false);
+      if (d.legacy) {
+        updNote('النسخة اللي على الموبايل ده من قبل ما أمان يبقى تطبيق واحد، ومش هتتحدّث لوحدها. شيل التطبيق من الموبايل وثبّت نسخة أمان الجديدة مرة واحدة من صفحة الإصدارات، وبعد كده التحديث هيرجع يشتغل لوحده.', false);
         updShowInstall(false);
         return;
       }
-      if (d.legacy) {
-        updNote('النسخة اللي على الموبايل ده من قبل ما أمان يبقى تطبيق واحد، ومش هتتحدّث لوحدها. شيل التطبيق من الموبايل وثبّت نسخة أمان الجديدة مرة واحدة من صفحة الإصدارات، وبعد كده التحديث هيرجع يشتغل لوحده.', false);
+      if (d.error) {
+        updNote('مش عارفين نوصل لآخر نسخة على جيت هَب دلوقتي (' + d.error + '). جرب تاني بعد شوية، أو نزّل النسخة الجديدة من صفحة الإصدارات.', false);
         updShowInstall(false);
         return;
       }
