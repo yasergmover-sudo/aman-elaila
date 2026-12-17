@@ -1,0 +1,136 @@
+// Exercises firestore.rules against the real Firestore emulator, including the cases that must be
+// refused. A rule that is present and wrong passes a text check; only this can tell the difference.
+//
+//   npx firebase-tools emulators:exec --only firestore --project aman-rules-test "node tests/rules/run.mjs"
+//
+// Admin writes (seeding) use the emulator's "owner" token, which bypasses rules. Every assertion
+// then runs as a real signed-in user with an unsigned token, the same way the app signs in.
+const PROJECT = process.env.GCLOUD_PROJECT || 'aman-rules-test';
+const HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
+const BASE = `http://${HOST}/v1/projects/${PROJECT}/databases/(default)/documents`;
+
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+function token(uid) {
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64({ alg: 'none', typ: 'JWT' });
+  const body = b64({
+    iss: `https://securetoken.google.com/${PROJECT}`,
+    aud: PROJECT, sub: uid, user_id: uid, iat: now, exp: now + 3600,
+    firebase: { sign_in_provider: 'anonymous' }
+  });
+  return `${head}.${body}.`;
+}
+
+async function call(method, path, { uid = 'owner', body } = {}) {
+  const res = await fetch(BASE + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (uid === 'owner' ? 'owner' : token(uid)) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return { status: res.status, text: await res.text() };
+}
+
+const str = (v) => ({ stringValue: v });
+const num = (v) => ({ integerValue: String(v) });
+const bool = (v) => ({ booleanValue: v });
+const doc = (fields) => ({ fields });
+
+let failures = 0;
+function check(name, got, want) {
+  const ok = want === 'allow' ? got < 300 : got >= 400;
+  if (ok) { console.log('ok    ' + name + ' (' + got + ')'); return; }
+  console.error('FAIL  ' + name + ': got ' + got + ', wanted ' + want);
+  failures++;
+}
+
+const FAM = 'fABCD2345';          // the family id is "f" + its first code
+const OTHER = 'fZZZZ9999';
+const MOM = 'uid-mom';
+const KID1 = 'uid-kid1';
+const KID2 = 'uid-kid2';
+const STRANGER = 'uid-stranger';
+const CODE = 'ABCD2345';
+
+async function seed() {
+  const until = Date.now() + 30 * 24 * 3600 * 1000;
+  await call('PATCH', `/families/${FAM}`, { body: doc({ owner: str(MOM), code: str(CODE), codeUntil: num(until), name: str('عيلة') }) });
+  await call('PATCH', `/families/${OTHER}`, { body: doc({ owner: str('uid-other'), code: str('ZZZZ9999'), name: str('عيلة تانية') }) });
+  await call('PATCH', `/codes/${CODE}`, { body: doc({ fam: str(FAM), until: num(until) }) });
+  await call('PATCH', `/families/${FAM}/members/${MOM}`, { body: doc({ role: str('parent'), approved: bool(true), name: str('ماما') }) });
+  await call('PATCH', `/families/${FAM}/members/${KID1}`, { body: doc({ role: str('child'), approved: bool(true), name: str('طفل') }) });
+  await call('PATCH', `/families/${FAM}/members/${KID2}`, { body: doc({ role: str('child'), approved: bool(true), name: str('طفل تاني') }) });
+  await call('PATCH', `/families/${FAM}/devices/dev1`, { body: doc({ memberUid: str(KID1), role: str('child'), lat: { doubleValue: 30.1 }, lon: { doubleValue: 31.2 }, battery: num(50), ts: num(Date.now()) }) });
+  await call('PATCH', `/families/${FAM}/devices/dev2`, { body: doc({ memberUid: str(KID2), role: str('child'), lat: { doubleValue: 30.3 }, lon: { doubleValue: 31.4 }, battery: num(70), ts: num(Date.now()) }) });
+  await call('PATCH', `/families/${FAM}/settings/dev1`, { body: doc({ bedtime: bool(true) }) });
+  await call('PATCH', `/families/${FAM}/settings/${KID1}`, { body: doc({ bedtime: bool(true) }) });
+}
+
+const run = async () => {
+  await seed();
+
+  // --- the two leaks that shipped: listing a collection that carries a secret
+  check('a stranger cannot list families', (await call('GET', '/families', { uid: STRANGER })).status, 'deny');
+  check('a stranger cannot list codes', (await call('GET', '/codes', { uid: STRANGER })).status, 'deny');
+  check('a child cannot list families either', (await call('GET', '/families', { uid: KID1 })).status, 'deny');
+  check('a joining phone can still read the family it has the code for',
+        (await call('GET', `/families/${FAM}`, { uid: STRANGER })).status, 'allow');
+
+  // --- joining
+  check('a stranger cannot join as a parent',
+        (await call('PATCH', `/families/${FAM}/members/${STRANGER}`, { uid: STRANGER, body: doc({ role: str('parent'), approved: bool(false), code: str(CODE) }) })).status, 'deny');
+  check('a stranger with the wrong code cannot join',
+        (await call('PATCH', `/families/${FAM}/members/${STRANGER}`, { uid: STRANGER, body: doc({ role: str('child'), approved: bool(false), code: str('WRONG123') }) })).status, 'deny');
+  check('a stranger with the right code joins as a child',
+        (await call('PATCH', `/families/${FAM}/members/${STRANGER}`, { uid: STRANGER, body: doc({ role: str('child'), approved: bool(false), code: str(CODE) }) })).status, 'allow');
+  await call('PATCH', `/families/${FAM}/members/${STRANGER}`, { uid: STRANGER, body: doc({ role: str('child'), approved: bool(false), code: str(CODE) }) });
+  check('a waiting phone cannot approve itself',
+        (await call('PATCH', `/families/${FAM}/members/${STRANGER}`, { uid: STRANGER, body: doc({ role: str('child'), approved: bool(true), code: str(CODE) }) })).status, 'deny');
+
+  // --- expired code
+  const past = Date.now() - 24 * 3600 * 1000;
+  await call('PATCH', `/families/${OTHER}`, { body: doc({ owner: str('uid-other'), code: str('ZZZZ9999'), codeUntil: num(past), name: str('عيلة تانية') }) });
+  check('an expired code cannot join',
+        (await call('PATCH', `/families/${OTHER}/members/uid-late`, { uid: 'uid-late', body: doc({ role: str('child'), approved: bool(false), code: str('ZZZZ9999') }) })).status, 'deny');
+
+  // --- reading other children
+  check('a child reads its own device', (await call('GET', `/families/${FAM}/devices/dev1`, { uid: KID1 })).status, 'allow');
+  check('a child cannot read another child\'s device', (await call('GET', `/families/${FAM}/devices/dev2`, { uid: KID1 })).status, 'deny');
+  check('a child cannot list every device', (await call('GET', `/families/${FAM}/devices`, { uid: KID1 })).status, 'deny');
+  check('a parent reads every device', (await call('GET', `/families/${FAM}/devices`, { uid: MOM })).status, 'allow');
+  check('a stranger reads no device', (await call('GET', `/families/${FAM}/devices/dev1`, { uid: STRANGER })).status, 'deny');
+
+  // --- a child writing things it should not
+  check('a child cannot write another child\'s device',
+        (await call('PATCH', `/families/${FAM}/devices/dev2`, { uid: KID1, body: doc({ memberUid: str(KID1), role: str('child'), lat: { doubleValue: 1 }, lon: { doubleValue: 1 }, battery: num(10), ts: num(Date.now()) }) })).status, 'deny');
+  check('a child cannot invent a field on its own device',
+        (await call('PATCH', `/families/${FAM}/devices/dev1`, { uid: KID1, body: doc({ memberUid: str(KID1), role: str('child'), lat: { doubleValue: 30 }, lon: { doubleValue: 31 }, battery: num(10), ts: num(Date.now()), evil: str('x') }) })).status, 'deny');
+  check('a child cannot push a battery of 999',
+        (await call('PATCH', `/families/${FAM}/devices/dev1`, { uid: KID1, body: doc({ memberUid: str(KID1), role: str('child'), lat: { doubleValue: 30 }, lon: { doubleValue: 31 }, battery: num(999), ts: num(Date.now()) }) })).status, 'deny');
+  check('a child can push its own honest fix',
+        (await call('PATCH', `/families/${FAM}/devices/dev1`, { uid: KID1, body: doc({ memberUid: str(KID1), role: str('child'), lat: { doubleValue: 30.2 }, lon: { doubleValue: 31.3 }, battery: num(44), ts: num(Date.now()) }) })).status, 'allow');
+  check('a child cannot make itself a parent',
+        (await call('PATCH', `/families/${FAM}/members/${KID1}`, { uid: KID1, body: doc({ role: str('parent'), approved: bool(true), name: str('طفل') }) })).status, 'deny');
+  check('a child can change its own name',
+        (await call('PATCH', `/families/${FAM}/members/${KID1}`, { uid: KID1, body: doc({ role: str('child'), approved: bool(true), name: str('اسم جديد') }) })).status, 'allow');
+  check('a child cannot approve a waiting phone',
+        (await call('PATCH', `/families/${FAM}/members/${STRANGER}`, { uid: KID1, body: doc({ role: str('child'), approved: bool(true), code: str(CODE) }) })).status, 'deny');
+
+  // --- settings, both key paths the app writes
+  check('a child reads its settings by device id', (await call('GET', `/families/${FAM}/settings/dev1`, { uid: KID1 })).status, 'allow');
+  check('a child reads its settings by uid (older installs)', (await call('GET', `/families/${FAM}/settings/${KID1}`, { uid: KID1 })).status, 'allow');
+  check('a child cannot read another child\'s settings', (await call('GET', `/families/${FAM}/settings/dev2`, { uid: KID1 })).status, 'deny');
+  check('a child cannot list settings', (await call('GET', `/families/${FAM}/settings`, { uid: KID1 })).status, 'deny');
+  check('a parent reads every setting', (await call('GET', `/families/${FAM}/settings`, { uid: MOM })).status, 'allow');
+
+  // --- messages
+  check('a family member sends a message as itself',
+        (await call('PATCH', `/families/${FAM}/messages/m1`, { uid: KID1, body: doc({ sender: str(KID1), text: str('أهلا'), ts: num(Date.now()) }) })).status, 'allow');
+  check('nobody sends a message as someone else',
+        (await call('PATCH', `/families/${FAM}/messages/m2`, { uid: KID1, body: doc({ sender: str(MOM), text: str('انتحال'), ts: num(Date.now()) }) })).status, 'deny');
+
+  console.log('');
+  console.log(failures ? `rules: ${failures} case(s) wrong` : 'rules: every case behaved as the rules intend');
+  process.exit(failures ? 1 : 0);
+};
+
+run().catch((e) => { console.error('rules harness crashed: ' + e.message); process.exit(2); });
