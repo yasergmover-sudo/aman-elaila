@@ -44,10 +44,10 @@ jobs:
       - name: Throwaway signing key for the test build
         run: |
           mkdir -p "$HOME/.aman"
-          keytool -genkeypair -keystore "$HOME/.aman/aman-release-v2.jks" -alias aman \
+          keytool -genkeypair -keystore "$HOME/.aman/aman-release-v3.jks" -alias aman \
             -keyalg RSA -keysize 2048 -validity 10000 -storepass citestpass -keypass citestpass \
             -dname "CN=CI Test,O=Aman,C=EG"
-          printf 'citestpass' > "$HOME/.aman/kspass-v2"
+          printf 'citestpass' > "$HOME/.aman/kspass-v3"
 
       - name: Build the test APK
         id: build
