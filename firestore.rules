@@ -49,10 +49,23 @@ service cloud.firestore {
         allow delete: if isParent(fam) || uid == request.auth.uid;
       }
 
-      // one doc per child phone: last fix, battery, online, tracking state
+      // one doc per child phone: last fix, battery, online, tracking state.
+      // A device writes its own document and nobody else's, it cannot claim a role other than
+      // the one its member row has, and what it writes has to look like a fix.
       match /devices/{deviceId} {
-        allow read:  if inFamily(fam);
-        allow write: if inFamily(fam);
+        allow read: if inFamily(fam);
+        allow create, update: if inFamily(fam) && (
+          isParent(fam) ||
+          (request.resource.data.memberUid == request.auth.uid &&
+           request.resource.data.role == memberData(fam).role &&
+           request.resource.data.lat is number &&
+           request.resource.data.lat >= -90 && request.resource.data.lat <= 90 &&
+           request.resource.data.lon is number &&
+           request.resource.data.lon >= -180 && request.resource.data.lon <= 180 &&
+           request.resource.data.battery is number &&
+           request.resource.data.battery >= 0 && request.resource.data.battery <= 100 &&
+           request.resource.data.ts is number));
+        allow delete: if isParent(fam);
       }
 
       match /messages/{msgId} {
@@ -61,11 +74,15 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      // an alert says who sent it, and it cannot be longer than a sentence or two
       match /alerts/{alertId} {
         allow read:  if inFamily(fam);
-        allow create: if inFamily(fam);
-        allow update: if isParent(fam);
-        allow delete: if isParent(fam);
+        allow create: if inFamily(fam) &&
+          request.resource.data.from == request.auth.uid &&
+          request.resource.data.text is string &&
+          request.resource.data.text.size() <= 500 &&
+          request.resource.data.ts is number;
+        allow update, delete: if isParent(fam);
       }
 
       // the switches the parent sets per child; the child app reads them and obeys
@@ -74,10 +91,11 @@ service cloud.firestore {
         allow write: if isParent(fam);
       }
 
-      // the child's own consent record, which the child can read
+      // the child's own consent record, which the child can read and only the child writes;
+      // a parent may clear or correct it
       match /consent/{childId} {
         allow read:   if inFamily(fam);
-        allow create: if inFamily(fam);
+        allow create: if inFamily(fam) && (childId == request.auth.uid || isParent(fam));
         allow update, delete: if isParent(fam);
       }
     }
