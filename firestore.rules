@@ -138,7 +138,7 @@ service cloud.firestore {
       // a parent may clear or correct it
       match /consent/{childId} {
         allow read:   if inFamily(fam) && (isParent(fam) || isOwnDevice(fam, childId));
-        allow create: if inFamily(fam) && (childId == request.auth.uid || isParent(fam));
+        allow create: if inFamily(fam) && (isParent(fam) || isOwnDevice(fam, childId));
         allow update, delete: if isParent(fam);
       }
     }
