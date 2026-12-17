@@ -378,20 +378,21 @@ public final class Store {
             String f = fam(p);
             if (f.isEmpty()) return err("noFamily", null);
             if (memberUid == null || memberUid.isEmpty()) return err("noUid", null);
-            // never the owner, and never an approved member: this is for the waiting room only
+            // never the owner, and never an approved member: this is for the waiting room only.
+            // Both guards fail closed: a read that does not answer is not permission to delete. A
+            // 404 on the row is different - it means already gone, which is the outcome we want.
             Net.Res famRes = read(p, "families/" + f);
-            if (famRes.ok()) {
-                JSONObject ff = new JSONObject(famRes.body).optJSONObject("fields");
-                JSONObject ow = ff == null ? null : ff.optJSONObject("owner");
-                String ownerUid = ow == null ? "" : ow.optString("stringValue", "");
-                if (ownerUid.equals(memberUid)) return err("ownerRow", famRes);
-            }
+            if (!famRes.ok()) return err("removeMemberNoFamily", famRes);
+            JSONObject ff = new JSONObject(famRes.body).optJSONObject("fields");
+            JSONObject ow = ff == null ? null : ff.optJSONObject("owner");
+            String ownerUid = ow == null ? "" : ow.optString("stringValue", "");
+            if (ownerUid.equals(memberUid)) return err("ownerRow", famRes);
             Net.Res m = read(p, "families/" + f + "/members/" + memberUid);
-            if (m.ok()) {
-                JSONObject mf = new JSONObject(m.body).optJSONObject("fields");
-                JSONObject ap = mf == null ? null : mf.optJSONObject("approved");
-                if (ap != null && ap.optBoolean("booleanValue", false)) return err("notPending", m);
-            }
+            if (m.code == 404) return ok();                 // already gone
+            if (!m.ok()) return err("removeMemberNoRow", m);
+            JSONObject mf = new JSONObject(m.body).optJSONObject("fields");
+            JSONObject ap = mf == null ? null : mf.optJSONObject("approved");
+            if (ap != null && ap.optBoolean("booleanValue", false)) return err("notPending", m);
             r = Net.call("DELETE", Net.DOCS + "families/" + f + "/members/" + memberUid + "?key=" + Net.KEY, token(p), null);
             if (r.code == 404) return ok();                 // already gone is the same outcome
             return r.ok() ? ok() : err("removeMember", r);
