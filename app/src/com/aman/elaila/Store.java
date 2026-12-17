@@ -230,7 +230,7 @@ public final class Store {
             String prev = p.get("code", "");
             if (!prev.isEmpty() && !prev.equalsIgnoreCase(code)) {
                 try { Net.call("DELETE", Net.DOCS + "codes/" + prev.toUpperCase() + "?key=" + Net.KEY, token(p), null); }
-                catch (Exception e) { }
+                catch (Exception ignored) { }
             }
             p.put("code", code);
             return ok();
