@@ -57,16 +57,34 @@ export class Page {
         page.errors.push((m.params.args || []).map(a => a.value || a.description).join(' '));
       }
     };
+    ws.onclose = () => {
+      for (const [, p] of page.pending) p.rej(new Error('the devtools socket closed'));
+      page.pending.clear();
+    };
     await page.send('Runtime.enable', {});
     await page.send('Page.enable', {});
     return page;
   }
 
-  send(method, params) {
+  /**
+   * Every request has a deadline. Without one, a WebView that died or a socket that went quiet
+   * leaves the promise pending forever and the whole suite hangs with no output.
+   */
+  send(method, params, timeoutMs = 20000) {
     return new Promise((res, rej) => {
       const id = ++this.id;
-      this.pending.set(id, { res, rej });
-      this.ws.send(JSON.stringify({ id, method, params }));
+      const timer = setTimeout(() => {
+        if (this.pending.has(id)) {
+          this.pending.delete(id);
+          rej(new Error('the page did not answer ' + method + ' within ' + Math.round(timeoutMs / 1000) + 's'));
+        }
+      }, timeoutMs);
+      this.pending.set(id, {
+        res: v => { clearTimeout(timer); res(v); },
+        rej: e => { clearTimeout(timer); rej(e); }
+      });
+      try { this.ws.send(JSON.stringify({ id, method, params })); }
+      catch (e) { clearTimeout(timer); this.pending.delete(id); rej(e); }
     });
   }
 
