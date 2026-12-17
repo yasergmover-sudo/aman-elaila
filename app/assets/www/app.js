@@ -703,6 +703,11 @@
     try { d = JSON.parse(json); } catch (e) { }
     if (action === 'check') {
       if (!d.ok) { updNote('مقدرناش نوصل لجيت هَب. جرب تاني بعد شوية.', false); return; }
+      if (d.legacy) {
+        updNote('النسخة اللي على الموبايل ده من قبل ما أمان يبقى تطبيق واحد، ومش هتتحدّث لوحدها. شيل التطبيق من الموبايل وثبّت نسخة أمان الجديدة مرة واحدة من صفحة الإصدارات، وبعد كده التحديث هيرجع يشتغل لوحده.', false);
+        updShowInstall(false);
+        return;
+      }
       if (d.newer) {
         updNote('فيه نسخة ' + d.latest + ' جاهزة. بننزّلها دلوقتي...', true);
         updShowInstall(false);

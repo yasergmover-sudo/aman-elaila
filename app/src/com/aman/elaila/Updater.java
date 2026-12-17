@@ -44,6 +44,15 @@ public final class Updater {
         return c.getPackageName().endsWith(".child") ? "child" : "parent";
     }
 
+    /**
+     * True for a phone still running one of the two apps from before 0.6.0. The single app has a
+     * different package name, so it cannot install over them: the only route is one uninstall and
+     * one install, and the app has to say so instead of quietly reporting "no update".
+     */
+    static boolean legacySplit(Context c) {
+        return !"com.aman.elaila".equals(c.getPackageName());
+    }
+
     static long installedCode(Context c) {
         try {
             PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
@@ -353,6 +362,7 @@ public final class Updater {
                 o.put("size", i.size);
                 o.put("auto", p.sw("autoupdate", true));
                 o.put("lastCheck", p.get("upd_last_check", ""));
+                o.put("legacy", legacySplit(c));
                 String err = p.get("upd_error", "");
                 if (!err.isEmpty()) o.put("error", err);
                 return o.toString();
