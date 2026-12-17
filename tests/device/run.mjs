@@ -17,9 +17,18 @@ function record(area, name, ok, detail) {
   console.log(`${mark}  ${area}  ${name}${detail ? '  — ' + detail : ''}`);
 }
 
+/** A step that never comes back is a failure with a name, not a job that hangs until it is killed. */
+function withTimeout(promise, ms, what) {
+  let t;
+  const guard = new Promise((_, reject) => {
+    t = setTimeout(() => reject(new Error('did not finish within ' + Math.round(ms / 1000) + 's: ' + what)), ms);
+  });
+  return Promise.race([promise, guard]).finally(() => clearTimeout(t));
+}
+
 async function test(area, name, fn) {
   try {
-    const detail = await fn();
+    const detail = await withTimeout(Promise.resolve().then(fn), 60000, name);
     record(area, name, true, typeof detail === 'string' ? detail : '');
   } catch (e) {
     record(area, name, false, String(e.message || e).slice(0, 300));
