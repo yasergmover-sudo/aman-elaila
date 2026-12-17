@@ -21,6 +21,19 @@ public class Bridge {
         this.dev = new DeviceInfo(a);
     }
 
+    /** Background work that always reports back: a thread that dies silently leaves the
+     *  screen waiting for an answer that never comes. */
+    private void bg(final String event, final java.util.concurrent.Callable<String> work) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String r;
+                try { r = work.call(); }
+                catch (Throwable t) { r = "{\"ok\":false,\"error\":\"crash\"}"; }
+                act.emit(event, r);
+            }
+        }).start();
+    }
+
     /** Every control action is written to the family log with who did it. */
     private void audit(final String what) {
         new Thread(new Runnable() {
@@ -596,23 +609,17 @@ public class Bridge {
     /** Parent action: fetch the model once, off the UI thread. */
     @JavascriptInterface
     public void nsfwDownload() {
-        new Thread(new Runnable() {
-            @Override public void run() {
-                String r = Nsfw.download(act, new Prefs(act));
-                act.emit("net:nsfwDownload", r);
-            }
-        }).start();
+        bg("net:nsfwDownload", new java.util.concurrent.Callable<String>() {
+            @Override public String call() { return Nsfw.download(act, new Prefs(act)); }
+        });
     }
 
     /** Parent action: look at the newest pictures now. */
     @JavascriptInterface
     public void nsfwScan() {
-        new Thread(new Runnable() {
-            @Override public void run() {
-                String r = Nsfw.scan(act, new Prefs(act));
-                act.emit("net:nsfwScan", r);
-            }
-        }).start();
+        bg("net:nsfwScan", new java.util.concurrent.Callable<String>() {
+            @Override public String call() { return Nsfw.scan(act, new Prefs(act)); }
+        });
     }
 
     @JavascriptInterface
