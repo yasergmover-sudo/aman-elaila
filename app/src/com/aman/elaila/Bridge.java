@@ -117,6 +117,11 @@ public class Bridge {
         p.setSw("consent_" + k, v);
         addLog((v ? "consent_" : "revoke_") + k);
         if (v && "notif".equals(k) && !NotifWatch.access(act)) act.openSystemSetting("notif_access");
+        // consent has to control the operation, not only record a flag: taking it back stops the
+        // thing it was given for
+        if ("location".equals(k)) {
+            if (v) act.startChildService(); else act.stopChildService();
+        }
     }
 
     /** The child taps «أنا بخير» or «مش بخير»: one alert to the family, with the last fix if we have it. */
