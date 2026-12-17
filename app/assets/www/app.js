@@ -587,6 +587,8 @@
       var db = document.getElementById('devices-live');
       if (!db) return;
       var docs = (d && d.documents) || [];
+      var noDev = netRefused(d, 'أجهزة العيلة');
+      if (noDev) { db.innerHTML = noDev; return; }
       if (!docs.length) { db.innerHTML = 'مفيش أجهزة مسجلة لسه.'; return; }
       var dh = '';
       for (var i5 = 0; i5 < docs.length; i5++) {
@@ -616,6 +618,8 @@
       var box2 = document.getElementById('alerts-live');
       if (!box2) return;
       var items2 = (d && d.items) || [];
+      var noAlerts = netRefused(d, 'التنبيهات');
+      if (noAlerts) { box2.innerHTML = noAlerts; return; }
       if (!items2.length) {
         box2.innerHTML = 'مفيش تنبيهات جديدة. أول ما يحصل حاجة تستاهل، هتلاقيها هنا.';
         return;
@@ -753,6 +757,8 @@
     if (ev === 'net:messages') {
       var list = document.getElementById('chat-live');
       if (!list) return;
+      var noMsg = netRefused(d, 'الرسايل');
+      if (noMsg) { list.innerHTML = '<div style="font-size:12px;color:#F0897F;line-height:1.7">' + noMsg + '</div>'; return; }
       var docs = (d && d.documents) || [];
       list.innerHTML = '';
       for (var i = 0; i < docs.length; i++) {
@@ -1355,6 +1361,16 @@
   }, true);
 
   document.addEventListener('visibilitychange', function () { if (!document.hidden) paintPerms(); });
+
+  /** A refused read is not an empty one. Saying «nothing yet» when the server said no is how a
+   *  rule that stops the data looks like a child whose phone has nothing to say. */
+  function netRefused(d, what) {
+    if (d && d.ok === false) {
+      return 'مقدرناش نجيب ' + what + ': السيرفر رفض الطلب (' +
+        ((d && d.error) ? String(d.error) : 'مش مسموح') + '). ده مش «مفيش»، ده منع.';
+    }
+    return '';
+  }
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')

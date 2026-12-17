@@ -36,9 +36,14 @@ const bool = (v) => ({ booleanValue: v });
 const doc = (fields) => ({ fields });
 
 let failures = 0;
+let allowed = 0, denied = 0;
 function check(name, got, want) {
   const ok = want === 'allow' ? got < 300 : got >= 400;
-  if (ok) { console.log('ok    ' + name + ' (' + got + ')'); return; }
+  if (ok) {
+    if (want === 'allow') allowed++; else denied++;
+    console.log('ok    ' + name + ' (' + got + ')');
+    return;
+  }
   console.error('FAIL  ' + name + ': got ' + got + ', wanted ' + want);
   failures++;
 }
@@ -170,7 +175,9 @@ const run = async () => {
         (await call('PATCH', `/families/${FAM}/messages/m2`, { uid: KID1, body: doc({ sender: str(MOM), text: str('انتحال'), ts: num(Date.now()) }) })).status, 'deny');
 
   console.log('');
-  console.log(failures ? `rules: ${failures} case(s) wrong` : 'rules: every case behaved as the rules intend');
+  console.log('');
+  console.log(`rules: ${allowed} allowed, ${denied} refused, ${failures} wrong (${allowed + denied + failures} cases)`);
+  console.log(failures ? 'rules: something is wrong' : 'rules: every case behaved as the rules intend');
   process.exit(failures ? 1 : 0);
 };
 

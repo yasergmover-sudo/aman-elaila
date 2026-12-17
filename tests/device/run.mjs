@@ -168,6 +168,14 @@ async function main() {
     return n + ' screenshots';
   });
 
+  await test('screens', 'a refused read is not shown as an empty one', async () => {
+    const refused = await page.js('netRefused({ ok: false, error: "permission" }, "الأجهزة")');
+    if (!refused || refused.indexOf('رفض') < 0) throw new Error('a refusal reads as: ' + refused);
+    const empty = await page.js('netRefused({ ok: true, documents: [] }, "الأجهزة")');
+    if (empty !== '') throw new Error('an empty result should say nothing here, got: ' + empty);
+    return 'refusal and empty are different sentences';
+  });
+
   // ---- bridge contracts ----
   await page.js('window.Aman.go("01-home.html")');
   await page.waitPage('01-home.html');
