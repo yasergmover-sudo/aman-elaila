@@ -110,8 +110,11 @@
     if (cr && b()) {
       e.preventDefault();
       var code = '';
-      var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      for (var i = 0; i < 6; i++) code += a.charAt(Math.floor(Math.random() * a.length));
+      if (b() && b().randomCode) code = b().randomCode(8);   // SecureRandom, never Math.random
+      else {
+        var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        for (var i = 0; i < 8; i++) code += a.charAt(Math.floor(Math.random() * a.length));
+      }
       document.getElementById('wz-code').style.display = 'block';
       document.getElementById('wz-code-val').textContent = code;
       document.getElementById('wz-fam-status').textContent = 'بنعمل العيلة…';

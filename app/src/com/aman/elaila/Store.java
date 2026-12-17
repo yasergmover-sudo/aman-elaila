@@ -126,6 +126,7 @@ public final class Store {
             JSONObject fields = new JSONObject()
                     .put("owner", str(uid(p)))
                     .put("code", str(joinCode))
+                    .put("codeUntil", num(System.currentTimeMillis() + CODE_DAYS * 24L * 3600L * 1000L))
                     .put("name", str(name))
                     .put("created", num(System.currentTimeMillis()));
             r = patch(p, "families/" + f, fields);
@@ -145,11 +146,35 @@ public final class Store {
         } catch (Exception ex) { return err("createFamily", r); }
     }
 
+    /** How long a family code may be used to pair a new phone. */
+    static final int CODE_DAYS = 30;
+
+    /** True when the family document carries a code that has not expired. */
+    static boolean codeLive(String famJson) {
+        try {
+            JSONObject doc = new JSONObject(famJson);
+            JSONObject fields = doc.optJSONObject("fields");
+            if (fields == null) fields = doc;
+            JSONObject until = fields.optJSONObject("codeUntil");
+            if (until == null) return true;                 // families made before expiry existed
+            long ms = 0;
+            String iv = until.optString("integerValue", "");
+            if (!iv.isEmpty()) ms = Long.parseLong(iv);
+            else if (until.opt("doubleValue") != null) ms = (long) until.optDouble("doubleValue", 0);
+            if (ms <= 0) return true;
+            return System.currentTimeMillis() < ms;
+        } catch (Exception e) { return true; }
+    }
+
     static String joinFamily(Prefs p, String f, String joinCode, String name) {
         Net.Res r = null;
         try {
             String e = ready(p); if (!e.isEmpty()) return e;
             if (f == null || f.isEmpty()) f = "f" + joinCode.trim().toUpperCase();
+            Net.Res famDoc = read(p, "families/" + f);
+            if (famDoc.code == 404) return err("noFamily", null);
+            if (!famDoc.ok()) return err("readFamily", famDoc);
+            if (!codeLive(famDoc.body)) return "{\"ok\":false,\"error\":\"codeExpired\"}";
             JSONObject m = new JSONObject()
                     .put("role", str("child"))
                     .put("code", str(joinCode))

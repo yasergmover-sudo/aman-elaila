@@ -332,8 +332,10 @@
   }
 
   function genCode() {
+    var b = bridge();
+    if (b && b.randomCode) return b.randomCode(8);   // SecureRandom on the Java side
     var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '';
-    for (var i = 0; i < 6; i++) s += a.charAt(Math.floor(Math.random() * a.length));
+    for (var i = 0; i < 8; i++) s += a.charAt(Math.floor(Math.random() * a.length));
     return s;
   }
 

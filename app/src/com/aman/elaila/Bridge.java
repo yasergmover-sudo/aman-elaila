@@ -540,6 +540,20 @@ public class Bridge {
         }).start();
     }
 
+    /**
+     * The family code is a pairing secret, so it comes from SecureRandom and not from the page.
+     * Unambiguous alphabet; the length is the caller's, kept between 6 and 12.
+     */
+    @JavascriptInterface
+    public String randomCode(int length) {
+        final String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        int n = length < 6 ? 6 : (length > 12 ? 12 : length);
+        java.security.SecureRandom rnd = new java.security.SecureRandom();
+        StringBuilder sb = new StringBuilder(n);
+        for (int i = 0; i < n; i++) sb.append(alphabet.charAt(rnd.nextInt(alphabet.length())));
+        return sb.toString();
+    }
+
     /** Local-only snapshot: uid, family, code, device id. No network. */
     @JavascriptInterface
     public String state() { return Store.run(act, "state", "{}"); }
