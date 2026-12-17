@@ -32,7 +32,10 @@ import java.security.MessageDigest;
  */
 public final class Updater {
     static final String REPO = "yasergmover-sudo/aman-elaila";
-    static final String LATEST = "https://api.github.com/repos/" + REPO + "/releases/latest";
+    // Not /releases/latest: this repo also publishes the Windows program into the same releases
+    // list, and "latest" can be a release that carries no Android build at all. Walk the list and
+    // take the newest release that actually has this app's APK in it.
+    static final String RELEASES = "https://api.github.com/repos/" + REPO + "/releases?per_page=20";
     static final String CH = "aman_update";
     static final int NID = 1201;
     private static final long DAY = 24L * 3600L * 1000L;
@@ -147,7 +150,7 @@ public final class Updater {
     static Info check(Context c, Prefs p) {
         Info info = new Info();
         try {
-            HttpURLConnection conn = (HttpURLConnection) new URL(LATEST).openConnection();
+            HttpURLConnection conn = (HttpURLConnection) new URL(RELEASES).openConnection();
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(20000);
             conn.setRequestProperty("Accept", "application/vnd.github+json");
@@ -161,23 +164,27 @@ public final class Updater {
             while ((n = in.read(buf)) > 0) sb.append(new String(buf, 0, n, "UTF-8"));
             in.close();
 
-            JSONObject o = new JSONObject(sb.toString());
-            if (o.optBoolean("draft") || o.optBoolean("prerelease")) return info;
-            String tag = o.optString("tag_name", "");
-            if (parseVersion(tag) == null) return info;
-            String ver = tag.startsWith("v") || tag.startsWith("V") ? tag.substring(1) : tag;
-
-            // One APK ships for every phone since 0.6.0. A device that still runs the old
-            // two-app build keeps asking for its own flavour, which no longer exists - it has to
-            // uninstall once and install the single app, and pretending otherwise would offer it
-            // a download that cannot install over it.
-            String[] want = c.getPackageName().endsWith(".child")
-                    ? new String[] { "aman-child-" + ver + ".apk" }
-                    : new String[] { "aman-unified-" + ver + ".apk", "aman-parent-" + ver + ".apk" };
-            JSONArray assets = o.optJSONArray("assets");
+            JSONArray list = new JSONArray(sb.toString());
+            JSONObject o = null;
+            String ver = "";
             String url = "";
             long size = 0;
-            if (assets != null) {
+            for (int r = 0; r < list.length(); r++) {
+                JSONObject rel = list.getJSONObject(r);
+                if (rel.optBoolean("draft") || rel.optBoolean("prerelease")) continue;
+                String tag = rel.optString("tag_name", "");
+                if (parseVersion(tag) == null) continue;   // "pc-v0.1.0", and anything not a version
+                String v = tag.startsWith("v") || tag.startsWith("V") ? tag.substring(1) : tag;
+
+                // One APK ships for every phone since 0.6.0. A device that still runs the old
+                // two-app build keeps asking for its own flavour, which no longer exists - it has
+                // to uninstall once and install the single app, and pretending otherwise would
+                // offer it a download that cannot install over it.
+                String[] want = c.getPackageName().endsWith(".child")
+                        ? new String[] { "aman-child-" + v + ".apk" }
+                        : new String[] { "aman-unified-" + v + ".apk", "aman-parent-" + v + ".apk" };
+                JSONArray assets = rel.optJSONArray("assets");
+                if (assets == null) continue;
                 for (int i = 0; i < assets.length() && url.isEmpty(); i++) {
                     JSONObject a = assets.getJSONObject(i);
                     String name = a.optString("name", "");
@@ -189,8 +196,14 @@ public final class Updater {
                         }
                     }
                 }
+                if (!url.isEmpty()) { o = rel; ver = v; break; }
             }
-            if (!url.startsWith("https://github.com/")) return info;
+            // Nothing in the list carries an Android build. That is a failure to answer, not an
+            // answer of "you are up to date", and the screen has to say so.
+            if (o == null || !url.startsWith("https://github.com/")) {
+                p.put("upd_error", "noRelease");
+                return info;
+            }
 
             String body = o.optString("body", "");
             // a release body starts with "versionCode <n> (<version>)", and the older ones wrote it

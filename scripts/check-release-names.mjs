@@ -9,10 +9,10 @@ const workflow = fs.readFileSync('.github/workflows/sign-release.yml', 'utf8');
 
 // Normalise both sides to a version-less template: "aman-unified-<ver>.apk".
 const norm = s => s.replace(/\$\{\{\s*inputs\.version\s*\}\}/g, '<ver>')
-                   .replace(/"\s*\+\s*ver\s*\+\s*"/g, '<ver>')
+                   .replace(/"\s*\+\s*\w+\s*\+\s*"/g, '<ver>')
                    .replace(/\$\{?VERSION\}?/g, '<ver>');
 
-const updaterNames = [...updater.matchAll(/"(aman-[a-z-]*-)"\s*\+\s*ver\s*\+\s*"\.apk"/g)]
+const updaterNames = [...updater.matchAll(/"(aman-[a-z-]*-)"\s*\+\s*\w+\s*\+\s*"\.apk"/g)]
   .map(m => m[1] + '<ver>.apk');
 const workflowNames = [...norm(workflow).matchAll(/aman-[a-z-]*-<ver>\.apk/g)].map(m => m[0]);
 

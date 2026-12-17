@@ -77,6 +77,12 @@ jobs:
           echo "$GOT" > dist/SIGNER-SHA256.txt
           [ "$GOT" = "$EXPECTED" ] || { echo "::error::this APK is signed by $GOT, not the recorded key"; exit 1; }
 
+      - name: apksigner agrees the signature verifies
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "$BT/apksigner" verify --verbose --print-certs "dist/aman-unified-${{ inputs.version }}.apk"
+
       - name: Release body
         run: |
           set -euo pipefail

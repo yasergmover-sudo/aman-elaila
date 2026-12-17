@@ -203,6 +203,7 @@
       if (document.getElementById('comms-live')) b.net('comms', '{}');
       if (document.getElementById('devices-live')) b.net('devices', '{}');
       if (document.getElementById('pending-live')) b.net('members', '{}');
+      if (document.getElementById('home-live')) { b.net('members', '{}'); b.net('devices', '{}'); }
       if (document.getElementById('zone-list')) paintZones();
       if (document.getElementById('trail-live') || document.getElementById('week-live')) b.net('history', '{}');
       if (document.getElementById('usage-apps')) b.net('usageChild', '{}');
@@ -217,6 +218,53 @@
     var b = bridge();
     if (!b || !b.net) return;
     b.net(action, JSON.stringify(arg || {}));
+  }
+
+  // ---------- parent home: what the family actually reported, or an honest empty state ----------
+  var homeMembers = null, homeDevices = null;
+
+  function homeClock(d) {
+    var h = d.getHours(), m = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+
+  function homePaint() {
+    var el = document.getElementById('home-live');
+    if (!el) return;
+    if (homeMembers === null && homeDevices === null) return;
+    var kids = [], devs = homeDevices || [];
+    for (var i = 0; i < devs.length; i++) {
+      var f = (devs[i] && devs[i].fields) || {};
+      if (((f.role && f.role.stringValue) || 'child') === 'parent') continue;
+      var name = (f.deviceName && f.deviceName.stringValue) || 'جهاز';
+      var raw = f.ts && (f.ts.timestampValue || f.ts.integerValue || f.ts.doubleValue);
+      var when = null;
+      if (raw) { var t = new Date(typeof raw === 'string' ? raw : Number(raw)); if (!isNaN(t.getTime())) when = t; }
+      var braw = f.battery && (f.battery.integerValue !== undefined ? f.battery.integerValue : f.battery.doubleValue);
+      var bat = (braw === undefined || braw === null || isNaN(Number(braw))) ? null : Number(braw);
+      kids.push({ name: name, when: when, battery: bat });
+    }
+    var sub = document.getElementById('home-sub');
+    if (sub) sub.textContent = kids.length ? (kids.length + ' جهاز على العيلة') : 'مفيش أجهزة على العيلة لسه';
+    if (!kids.length) {
+      el.innerHTML = '<div style="text-align:center;padding:6px 2px">' +
+        '<div style="font-size:15px;font-weight:700;margin-bottom:6px">لسه مفيش أطفال على العيلة دي</div>' +
+        '<div style="font-size:12px;color:var(--ink3);line-height:1.85">أول ما تضيف جهاز طفل من شاشة العيلة ويوافق على الانضمام، هيظهر هنا بآخر موقع وآخر ظهور بعتهم هو.</div>' +
+        '<div class="btn" data-go="14-family.html" style="height:42px;margin-top:12px;display:flex;align-items:center;justify-content:center">افتح شاشة العيلة</div>' +
+        '</div>';
+      return;
+    }
+    var h = '';
+    for (var k = 0; k < kids.length; k++) {
+      var c = kids[k];
+      h += '<div style="display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--line)">' +
+        '<div class="av round" style="width:34px;height:34px;font-size:13px">' + esc(c.name.charAt(0)) + '</div>' +
+        '<div class="grow"><div style="font-size:13px;font-weight:700">' + esc(c.name) + '</div>' +
+        '<div style="font-size:10.5px;color:var(--ink3)">' +
+        (c.when ? 'آخر ظهور ' + homeClock(c.when) : 'لسه مجاش موقع') +
+        (c.battery === null ? '' : ' · بطارية ' + c.battery + '٪') + '</div></div></div>';
+    }
+    el.innerHTML = h;
   }
 
   function genCode() {
@@ -317,6 +365,8 @@
       return;
     }
     if (ev === 'net:members') {
+      homeMembers = (d && d.documents) || [];
+      homePaint();
       var pb = document.getElementById('pending-live');
       if (!pb) return;
       var docs2 = (d && d.documents) || [];
@@ -459,6 +509,8 @@
       return;
     }
     if (ev === 'net:devices') {
+      homeDevices = (d && d.documents) || [];
+      homePaint();
       var db = document.getElementById('devices-live');
       if (!db) return;
       var docs = (d && d.documents) || [];
@@ -703,6 +755,11 @@
     try { d = JSON.parse(json); } catch (e) { }
     if (action === 'check') {
       if (!d.ok) { updNote('مقدرناش نوصل لجيت هَب. جرب تاني بعد شوية.', false); return; }
+      if (d.error) {
+        updNote('مش عارفين نوصل لآخر نسخة على جيت هَب دلوقتي (' + d.error + '). جرب تاني بعد شوية، أو نزّل النسخة الجديدة من صفحة الإصدارات.', false);
+        updShowInstall(false);
+        return;
+      }
       if (d.legacy) {
         updNote('النسخة اللي على الموبايل ده من قبل ما أمان يبقى تطبيق واحد، ومش هتتحدّث لوحدها. شيل التطبيق من الموبايل وثبّت نسخة أمان الجديدة مرة واحدة من صفحة الإصدارات، وبعد كده التحديث هيرجع يشتغل لوحده.', false);
         updShowInstall(false);

@@ -528,7 +528,11 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public void askAdmin() { Protection.askAdmin(act); addLog("admin"); }
+    public void askAdmin() {
+        // startActivity from the bridge thread throws, same as every other system screen
+        act.openSystemSetting("admin");
+        addLog("admin");
+    }
 
     /** Parent action: ask the child's phone to lock itself now. */
     @JavascriptInterface
