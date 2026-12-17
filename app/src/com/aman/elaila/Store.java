@@ -371,6 +371,33 @@ public final class Store {
         } catch (Exception ex) { return err("approveMember", r); }
     }
 
+    /** Parent action: throw out a waiting request. Deletes the row; the phone can join again. */
+    static String removeMember(Prefs p, String memberUid) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            if (memberUid == null || memberUid.isEmpty()) return err("noUid", null);
+            // never the owner, and never an approved member: this is for the waiting room only
+            Net.Res famRes = read(p, "families/" + f);
+            if (famRes.ok()) {
+                JSONObject ff = new JSONObject(famRes.body).optJSONObject("fields");
+                JSONObject ow = ff == null ? null : ff.optJSONObject("owner");
+                String ownerUid = ow == null ? "" : ow.optString("stringValue", "");
+                if (ownerUid.equals(memberUid)) return err("ownerRow", famRes);
+            }
+            Net.Res m = read(p, "families/" + f + "/members/" + memberUid);
+            if (m.ok()) {
+                JSONObject mf = new JSONObject(m.body).optJSONObject("fields");
+                JSONObject ap = mf == null ? null : mf.optJSONObject("approved");
+                if (ap != null && ap.optBoolean("booleanValue", false)) return err("notPending", m);
+            }
+            r = Net.call("DELETE", Net.DOCS + "families/" + f + "/members/" + memberUid + "?key=" + Net.KEY, token(p), null);
+            if (r.code == 404) return ok();                 // already gone is the same outcome
+            return r.ok() ? ok() : err("removeMember", r);
+        } catch (Exception ex) { return err("removeMember", r); }
+    }
+
     // ---------- device / location ----------
     static String pushFix(Prefs p, double lat, double lon, double acc, int battery, String model) {
         Net.Res r = null;
@@ -1164,6 +1191,7 @@ public final class Store {
             if ("joinState".equals(action)) return joinState(p);
             if ("setMemberRole".equals(action)) return setMemberRole(p, a.optString("uid", ""), a.optString("role", "child"));
             if ("approveMember".equals(action)) return approveMember(p, a.optString("uid", ""), a.optBoolean("on", true));
+            if ("removeMember".equals(action)) return removeMember(p, a.optString("uid", ""));
             if ("setController".equals(action)) return setController(p, a.optString("uid", ""), a.optBoolean("on", false));
             if ("setDeviceRole".equals(action)) return setDeviceRole(p, a.optString("device", ""), a.optString("role", "child"));
             if ("alerts".equals(action)) return readAlerts(p);

@@ -547,6 +547,7 @@ public class Bridge {
         return "create".equals(action)
                 || "alert".equals(action) || "pushSwitches".equals(action)
                 || "setMemberRole".equals(action) || "approveMember".equals(action)
+                || "removeMember".equals(action)
                 || "setController".equals(action) || "setDeviceRole".equals(action)
                 || "appLimits".equals(action) || "pushGallery".equals(action)
                 || "pushNotifs".equals(action) || "pushPhoto".equals(action);

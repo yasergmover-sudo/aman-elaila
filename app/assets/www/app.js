@@ -81,6 +81,13 @@
       bridge().net('setMemberRole', JSON.stringify({ uid: mr.getAttribute('data-mrole'), role: now === 'parent' ? 'child' : 'parent' }));
       return;
     }
+    var rj = t.closest('[data-reject]');
+    if (rj && bridge() && bridge().net) {
+      e.preventDefault();
+      rj.textContent = '…';
+      bridge().net('removeMember', JSON.stringify({ uid: rj.getAttribute('data-reject') }));
+      return;
+    }
     var ap = t.closest('[data-approve]');
     if (ap && bridge() && bridge().net) {
       e.preventDefault();
@@ -442,9 +449,11 @@
         var f6 = docs2[i6].fields || {};
         var uid6 = (docs2[i6].name || '').split('/').pop();
         var ap6 = !!(f6.approved && f6.approved.booleanValue);
+        var nm6 = (f6.name && f6.name.stringValue) || 'جهاز جديد';
+        // read the name before using it: this line used to sit after the push below, so an
+        // approved row showed the previous row's name, or none at all
         if (ap6) { approved.push({ uid: uid6, role: (f6.role && f6.role.stringValue) || 'child', name: nm6 }); continue; }
         pcount++;
-        var nm6 = (f6.name && f6.name.stringValue) || 'جهاز جديد';
         var roleWanted = (f6.role && f6.role.stringValue) || '';
         var roleLine = roleWanted === 'parent'
           ? 'طالب إنه يبقى ولي أمر — مش هيتوافق من هنا'
@@ -452,10 +461,11 @@
         var approveBtn = roleWanted === 'parent'
           ? '<div class="btn ghost sm" style="height:30px;padding:0 12px;font-size:11px;opacity:.5">مرفوض</div>'
           : '<div class="btn ghost sm" data-approve="' + esc(uid6) + '" style="height:30px;padding:0 12px;font-size:11px">أوافق</div>';
+        var rejectBtn = '<div class="btn ghost sm" data-reject="' + esc(uid6) + '" style="height:30px;padding:0 10px;font-size:11px;color:#F0897F">رفض</div>';
         ph += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-size:12.5px;font-weight:700;color:var(--ink)">' + esc(nm6) + '</div>' +
           '<div style="font-size:10.5px;color:var(--ink3)">' + roleLine + '</div></div>' +
-          approveBtn + '</div>';
+          approveBtn + rejectBtn + '</div>';
       }
       if (approved.length > 1) {
         if (roleMsg) {
@@ -487,6 +497,14 @@
     if (ev === 'net:approveMember') {
       var b3 = bridge();
       if (b3 && b3.net) b3.net('members', '{}');
+      return;
+    }
+    if (ev === 'net:removeMember') {
+      var b5 = bridge();
+      roleMsg = (d && d.ok === false)
+        ? (d.error === 'notPending' ? 'الصف ده عضو مقبول، مش طلب مستني.' : 'مقدرناش نشيل الطلب: السيرفر رفض (' + String((d && d.error) || 'مش مسموح') + ').')
+        : '';
+      if (b5 && b5.net) b5.net('members', '{}');
       return;
     }
     if (ev === 'net:addZone') {
