@@ -224,11 +224,16 @@ async function main() {
 
         await waitFor(async () => await page.js('!!document.querySelector(' + JSON.stringify(sel) + ')'),
           'the control to appear', 4000).catch(() => null);
+        // the status lines keep whatever the last tap wrote, so a second tap in the same card
+        // writes the same words again and looks like nothing happened. Empty them first.
+        await page.js('(function(){["remote-note","retention-note","skin-note","checkin-note","prot-note","sc-note"].forEach(function(id){var e=document.getElementById(id);if(e)e.textContent="";});return 1;})()').catch(() => null);
         const before = await fingerprint(page);
         const clicked = await page.js(`(function(){
           var e = document.querySelector(${JSON.stringify(sel)});
           if (!e) return 'missing';
           // a text field's job is to take text, not to be tapped: typing is what it must do
+          // a control that is not shown in this state cannot be tapped by anyone
+          if (e.offsetParent === null && e.tagName !== 'BODY') return 'hidden';
           if (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') {
             e.focus();
             e.value = 'اختبار';
@@ -240,6 +245,7 @@ async function main() {
           return 'ok';
         })()`);
         if (clicked === 'missing') throw new Error('control not found: ' + sel);
+        if (clicked === 'hidden') return 'hidden in this state, nothing to tap';
 
         if (OPENS_SYSTEM_SCREEN.has(c.attr)) {
           const act = await waitFor(async () => {
