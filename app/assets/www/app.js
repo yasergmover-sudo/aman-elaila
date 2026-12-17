@@ -1371,6 +1371,7 @@
     }
     return '';
   }
+  window.netRefused = netRefused;   // the device suite checks that a refusal never reads as «مفيش»
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
