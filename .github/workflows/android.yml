@@ -6,6 +6,20 @@ on:
   workflow_dispatch:
 
 jobs:
+  pc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: pc/go.mod
+      - name: Pillow, for the screenshot check in the smoke test
+        run: sudo apt-get update -qq && sudo apt-get install -y python3-pil
+      - name: Build the computer program
+        run: cd pc && ./build.sh
+      - name: Smoke test every path
+        run: cd pc && ./tests/smoke.sh ./dist/aman-linux
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -91,10 +105,13 @@ jobs:
             adb wait-for-device
             adb install -r dist/aman-unified-0.7.8-test.apk || adb install -r dist/*.apk
             mkdir -p build
-            node tests/device/run.mjs --json build/device.json 2>&1 | tee build/suite.log
-            code=${PIPESTATUS[0]}
+            node tests/device/run.mjs --json build/device.json > build/suite.log 2>&1
+            code=$?
+            cat build/suite.log
             echo "--- crash buffer ---" >> build/suite.log
             adb logcat -d -b crash '*:E' >> build/suite.log 2>&1
+            echo "--- app errors ---" >> build/suite.log
+            adb logcat -d '*:E' 2>/dev/null | grep -iE 'aman|elaila|AndroidRuntime' | tail -80 >> build/suite.log 2>&1
             { echo '### device suite'; echo '```'; tail -70 build/suite.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             exit $code
 

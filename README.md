@@ -14,7 +14,23 @@
 
 ---
 
-## نزّل نفس الملف على كل موبايل
+## الريبو ده فيه نسختين أمان
+
+| النسخة | لمين | نزّلها من هنا | تفاصيل |
+|---|---|---|---|
+| **نسخة أمان تطبيق للموبايل** | موبايل ولي الأمر وموبايل الطفل — نفس الملف بالظبط | [aman-unified-0.7.7.apk](https://github.com/yasergmover-sudo/aman-elaila/releases/download/v0.7.7/aman-unified-0.7.7.apk) | أندرويد ٥ وأحدث · ~3.2 MB · [كل الإصدارات](https://github.com/yasergmover-sudo/aman-elaila/releases?q=v0) |
+| **نسخة أمان برنامج للكمبيوتر** | كمبيوتر ويندوز | [aman.exe](https://github.com/yasergmover-sudo/aman-elaila/releases/download/pc-v0.1.0/aman.exe) + [amanrelay-windows.exe](https://github.com/yasergmover-sudo/aman-elaila/releases/download/pc-v0.1.0/amanrelay-windows.exe) | ويندوز ١٠/١١ · ~7.8 MB · [شرح البرنامج](pc/README.md) |
+
+| المسار في الريبو | النسخة اللي جواه |
+|---|---|
+| `app/` و `build.sh` و `docs/` | نسخة أمان تطبيق للموبايل |
+| `pc/` | نسخة أمان برنامج للكمبيوتر |
+
+النسختين بيتكلموا مع بعض: البرنامج على الكمبيوتر بيتثبت مرة واحدة، وموبايل ولي الأمر بيتحكم فيه من نفس التطبيق.
+
+---
+
+## نسخة أمان تطبيق للموبايل — نزّل نفس الملف على كل موبايل
 
 | الموبايل | نزّل ده | الحزمة | بيعمل إيه |
 |---|---|---|---|
@@ -291,6 +307,7 @@ adb shell dpm set-device-owner com.aman.elaila.child/.AdminReceiver
 | `app/assets/www/` | الشاشات المعتمدة (HTML/CSS) |
 | `app/res/` | الأيقونات والألوان |
 | `build.sh` | بناء من غير Gradle: aapt2 → javac → d8 → zipalign → apksigner |
+| `pc/` | **نسخة أمان برنامج للكمبيوتر** (Go): `cmd/amanpc` البرنامج، `cmd/amanrelay` الريلاي، `tests/smoke.sh` فحص ٣٣ مسار |
 | `dist/` | ملفات APK المبنية |
 | `docs/` | الصور وشرح التركيب |
 | `firestore.rules` | قواعد الأمان |
@@ -300,11 +317,17 @@ adb shell dpm set-device-owner com.aman.elaila.child/.AdminReceiver
 
 ```bash
 export ANDROID_HOME=$HOME/android-sdk     # build-tools 34 + platform 34
-./build.sh parent                          # dist/aman-parent-<version>.apk
-./build.sh child                           # dist/aman-child-<version>.apk
+VNAME=0.7.8 VCODE=36 ./build.sh unified    # dist/aman-unified-<version>.apk — الملف اللي بيتنشر
 ```
 
-المفتاح المستخدم للتوقيع مش في الريبو، وبيتقري من متغير `AMAN_KS_PASS`.
+المفتاح المستخدم للتوقيع مش في الريبو، وبيتقري من متغير `AMAN_KS_PASS` (شوف [docs/signing.md](docs/signing.md)).
+
+**بناء نسخة أمان برنامج للكمبيوتر:**
+
+```bash
+cd pc && ./build.sh              # dist/aman.exe + الريلاي (ويندوز ولينكس)
+cd pc && ./tests/smoke.sh ./dist/aman-linux   # ٣٣ مسار
+```
 
 ---
 
@@ -324,10 +347,13 @@ export ANDROID_HOME=$HOME/android-sdk     # build-tools 34 + platform 34
 
 ## English
 
-**What it is.** Two Android apps for one family. **طمنّي (Tmenny)** is the parent app: it shows the
-child's last location, the alerts, a chat, and the per-child switches. **طيب (Teeb)** is the child app:
-it shares location behind a permanent notification, sends «I'm fine» / SOS, and shows the child exactly
-what is shared and what they approved.
+**What it is.** One repository with two downloads for one family. **نسخة أمان تطبيق للموبايل** is a
+single Android APK installed on both phones; the first screen asks whether this device is the parent's
+or the child's, and the role changes the whole interface. The parent side shows the child's last
+location, the alerts, a chat, and the per-child switches; the child side shares location behind a
+permanent notification, sends «I'm fine» / SOS, and shows the child exactly what is shared and what
+they approved. **نسخة أمان برنامج للكمبيوتر** (`pc/`) is the Windows program the parent's phone can
+drive: screen, mouse, keyboard, apps, a message on screen, and a log of everything done.
 
 **What it is not.** It is not a hidden tracker. There is no silent capture, no keylogging, no reading of
 messages behind the child's back, and no server-side component beyond Firestore. Every capability is a
