@@ -709,6 +709,7 @@ public class Bridge {
 
     @JavascriptInterface
     public void go(String page) {
+        try {
         if ("child".equals(p.role())) {
             if (page == null || page.isEmpty()) { act.loadPage(null); return; }
             if (!("10-child-home.html".equals(page) || "11-consent.html".equals(page)
@@ -719,5 +720,9 @@ public class Bridge {
             }
         }
         act.loadPage(page);
+        } catch (Throwable t) {
+            android.util.Log.e("AmanBridge", "go(" + page + ") failed", t);
+            throw new RuntimeException(t);
+        }
     }
 }

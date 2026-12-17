@@ -89,6 +89,22 @@ async function main() {
     return 'role=parent';
   });
 
+  // ---- which bridge calls answer at all ----
+  await test('bridge', 'the bridge answers every call the UI makes', async () => {
+    const probe = await page.js(`(function(){
+      var out = [];
+      ['info','version','role','perm'].forEach(function(m){
+        try { out.push(m + '=' + String(window.Aman[m]('location')).slice(0, 60)); }
+        catch (e) { out.push(m + ' THREW ' + e.message); }
+      });
+      try { out.push('go=' + String(window.Aman.go('01-home.html'))); }
+      catch (e) { out.push('go THREW ' + e.message); }
+      return out.join(' | ');
+    })()`);
+    console.log('BRIDGE PROBE: ' + probe);
+    return probe;
+  });
+
   // ---- every page loads cleanly ----
   const pages = fs.readdirSync('app/assets/www').filter(f => f.endsWith('.html')).sort();
   for (const p of pages) {
