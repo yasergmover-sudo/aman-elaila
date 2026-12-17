@@ -495,6 +495,8 @@
       var ub = document.getElementById('usage-apps');
       if (!ub) return;
       var apps = (d && d.apps) || [];
+      var noUse = netRefused(d, 'وقت الشاشة');
+      if (noUse) { ub.innerHTML = noUse; return; }
       if (!apps.length) {
         ub.innerHTML = 'مفيش استخدام مسجل النهاردة لحد الآن.';
         return;
@@ -514,8 +516,10 @@
       var tl = document.getElementById('trail-live');
       var wk = document.getElementById('week-live');
       var trail = (d && d.trail) || [];
+      var noTrail = netRefused(d, 'سجل المواقع');
       if (tl) {
-        if (!trail.length) tl.innerHTML = 'مفيش نقاط لسه. أول ما موبايل الطفل يبعت موقعه، المسار هيبان هنا.';
+        if (noTrail) tl.innerHTML = noTrail;
+        else if (!trail.length) tl.innerHTML = 'مفيش نقاط لسه. أول ما موبايل الطفل يبعت موقعه، المسار هيبان هنا.';
         else {
           var hh = '';
           for (var i = 0; i < trail.length && i < 40; i++) {
@@ -531,7 +535,9 @@
       if (wk) {
         var w = (d && d.week) || {};
         var days = Object.keys(w).sort().slice(-7);
-        if (!days.length) wk.innerHTML = 'مفيش أرقام لسه — لازم يكون في استخدام على موبايل الطفل.';
+        var noWeek = netRefused(d, 'أرقام الأسبوع');
+        if (noWeek) wk.innerHTML = noWeek;
+        else if (!days.length) wk.innerHTML = 'مفيش أرقام لسه — لازم يكون في استخدام على موبايل الطفل.';
         else {
           var max = 1, k;
           for (k = 0; k < days.length; k++) max = Math.max(max, w[days[k]] || 0);
@@ -693,6 +699,8 @@
     if (ev === 'net:gallery') {
       var grid = document.getElementById('gal-grid');
       if (!grid) return;
+      var noGal = netRefused(d, 'معرض الصور');
+      if (noGal) { grid.innerHTML = '<div style="width:100%">' + noGal + '</div>'; return; }
       var items = (d && d.items) || [];
       if (d && d.photo) {
         var card = document.getElementById('gal-photo-card');
@@ -727,6 +735,8 @@
       var box = document.getElementById('notif-live');
       if (!box) return;
       var items = (d && d.items) || [];
+      var noNotifs = netRefused(d, 'الإشعارات');
+      if (noNotifs) { box.innerHTML = noNotifs; return; }
       if (!items.length) {
         box.innerHTML = 'مفيش إشعارات لسه. لو الطفل وافق وفتح صلاحية الإشعارات، أول إشعار هيظهر هنا.';
         return;

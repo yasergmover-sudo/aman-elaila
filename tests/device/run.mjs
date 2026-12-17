@@ -168,12 +168,41 @@ async function main() {
     return n + ' screenshots';
   });
 
-  await test('screens', 'a refused read is not shown as an empty one', async () => {
-    const refused = await page.js('netRefused({ ok: false, error: "permission" }, "الأجهزة")');
-    if (!refused || refused.indexOf('رفض') < 0) throw new Error('a refusal reads as: ' + refused);
-    const empty = await page.js('netRefused({ ok: true, documents: [] }, "الأجهزة")');
-    if (empty !== '') throw new Error('an empty result should say nothing here, got: ' + empty);
-    return 'refusal and empty are different sentences';
+  await test('screens', 'a refused read is shown as a refusal on every screen that can be refused', async () => {
+    // drive the real screen with a refused payload, then with an empty success, and compare what
+    // the screen says. A screen that forgot to ask netRefused still passes a helper-only test,
+    // which is why this one goes through the screen itself.
+    const cases = [
+      ['01-home.html', 'devices-live', 'net:devices', {}],
+      ['03-chat.html', 'chat-live', 'net:messages', {}],
+      ['04-alerts.html', 'alerts-live', 'net:alerts', {}],
+      ['04-alerts.html', 'notif-live', 'net:notifs', {}],
+      ['12-history.html', 'trail-live', 'net:history', {}],
+      ['08-weekly.html', 'week-live', 'net:history', {}],
+      ['16-gallery.html', 'gal-grid', 'net:gallery', {}],
+      ['07-screentime.html', 'usage-apps', 'net:usageChild', {}]
+    ];
+    const seen = [];
+    for (const [pageName, boxId, ev, emptyPayload] of cases) {
+      await page.js('window.Aman.setRole("parent")');
+      await page.js('window.Aman.go(' + JSON.stringify(pageName) + ')');
+      await page.waitPage(pageName);
+      await sleep(250);
+      const refused = await page.js(`(function(){
+        window.amanEvent(${JSON.stringify(ev)}, JSON.stringify({ ok: false, error: 'permission' }));
+        var e = document.getElementById(${JSON.stringify(boxId)});
+        return e ? (e.innerText || '') : 'no box';
+      })()`);
+      if (refused.indexOf('رفض') < 0) throw new Error(pageName + ' ' + boxId + ' showed: ' + String(refused).slice(0, 80));
+      const empty = await page.js(`(function(){
+        window.amanEvent(${JSON.stringify(ev)}, JSON.stringify(${JSON.stringify(emptyPayload)}));
+        var e = document.getElementById(${JSON.stringify(boxId)});
+        return e ? (e.innerText || '') : 'no box';
+      })()`);
+      if (empty.indexOf('رفض') >= 0) throw new Error(pageName + ' ' + boxId + ' called an empty result a refusal');
+      seen.push(boxId);
+    }
+    return seen.length + ' screens tell a refusal from an empty result';
   });
 
   // ---- bridge contracts ----

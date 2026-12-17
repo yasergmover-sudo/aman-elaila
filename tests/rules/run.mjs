@@ -38,7 +38,9 @@ const doc = (fields) => ({ fields });
 let failures = 0;
 let allowed = 0, denied = 0;
 function check(name, got, want) {
-  const ok = want === 'allow' ? got < 300 : got >= 400;
+  // A deny case must be a real 403. A 404 also reads as "not allowed" but it proves nothing: the
+  // rule could be wide open and a missing document would still look like a refusal.
+  const ok = want === 'allow' ? got < 300 : got === 403;
   if (ok) {
     if (want === 'allow') allowed++; else denied++;
     console.log('ok    ' + name + ' (' + got + ')');
@@ -68,6 +70,8 @@ async function seed() {
   await call('PATCH', `/families/${FAM}/devices/dev2`, { body: doc({ memberUid: str(KID2), role: str('child'), lat: { doubleValue: 30.3 }, lon: { doubleValue: 31.4 }, battery: num(70), ts: num(Date.now()) }) });
   await call('PATCH', `/families/${FAM}/settings/dev1`, { body: doc({ bedtime: bool(true) }) });
   await call('PATCH', `/families/${FAM}/settings/${KID1}`, { body: doc({ bedtime: bool(true) }) });
+  await call('PATCH', `/families/${FAM}/settings/dev2`, { body: doc({ bedtime: bool(false) }) });   // KID2's, seeded on purpose
+  await call('PATCH', `/families/${FAM}/usage/${KID2}`, { body: doc({ minutes: num(20), ts: num(Date.now()) }) });
 }
 
 const run = async () => {
@@ -175,6 +179,31 @@ const run = async () => {
         (await call('PATCH', `/families/${FAM}/messages/m2`, { uid: KID1, body: doc({ sender: str(MOM), text: str('انتحال'), ts: num(Date.now()) }) })).status, 'deny');
 
   console.log('');
+  // --- the first screen of the app: a new family and its owner row. Nothing above seeds these,
+  //     so if either rule is wrong the app fails on launch and no case would have noticed.
+  const NEWBIE = 'uid-new-parent';
+  const NEWCODE = 'NEWC2345';
+  check('a signed-in user can create a family of their own',
+        (await call('PATCH', `/families/f${NEWCODE}`, { uid: NEWBIE, body: doc({ owner: str(NEWBIE), code: str(NEWCODE), name: str('عيلة جديدة') }) })).status, 'allow');
+  check('nobody can create a family owned by someone else',
+        (await call('PATCH', `/families/fOTHER123`, { uid: NEWBIE, body: doc({ owner: str(MOM), code: str('OTHER123'), name: str('x') }) })).status, 'deny');
+  check('the owner writes its own first row as an approved parent',
+        (await call('PATCH', `/families/f${NEWCODE}/members/${NEWBIE}`, { uid: NEWBIE, body: doc({ role: str('parent'), approved: bool(true), name: str('بابا') }) })).status, 'allow');
+  check('the owner cannot write its first row as a child',
+        (await call('PATCH', `/families/f${NEWCODE}/members/${NEWBIE}`, { uid: NEWBIE, body: doc({ role: str('child'), approved: bool(true), name: str('بابا') }) })).status, 'deny');
+
+  // --- the codes index a parent writes on create and on rotate
+  const ROT = 'ROTA2345';
+  check('a parent can add its family to the code index',
+        (await call('PATCH', `/codes/${ROT}`, { uid: MOM, body: doc({ fam: str(FAM), until: num(Date.now() + 60000) }) })).status, 'allow');
+  check('a child cannot add to the code index',
+        (await call('PATCH', '/codes/KIDX2345', { uid: KID1, body: doc({ fam: str(FAM), until: num(Date.now() + 1000) }) })).status, 'deny');
+  check('a parent can remove the code it retired', (await call('DELETE', `/codes/${ROT}`, { uid: MOM })).status, 'allow');
+  check('a parent cannot list the code index', (await call('GET', '/codes', { uid: MOM })).status, 'deny');
+
+  // --- a child reading the family roster is intended, pinned so tightening it is a decision
+  check('a child can read the family roster', (await call('GET', `/families/${FAM}/members`, { uid: KID1 })).status, 'allow');
+
   console.log('');
   console.log(`rules: ${allowed} allowed, ${denied} refused, ${failures} wrong (${allowed + denied + failures} cases)`);
   console.log(failures ? 'rules: something is wrong' : 'rules: every case behaved as the rules intend');
