@@ -178,8 +178,13 @@ service cloud.firestore {
            request.resource.data.role == resource.data.role &&
            request.resource.data.approved == resource.data.approved &&
            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'joined', 'code']) &&
+           // a waiting row written with a retired code is dead: it cannot be touched at all until
+           // the phone re-joins with the current code, so a rotation invalidates old requests
+           (resource.data.approved == true ||
+            !('code' in resource.data) ||
+            resource.data.code.upper() == famDoc(fam).data.code.upper()) &&
            // a rename alone is fine; a retried join that writes a code has to write the current,
-           // unexpired one, which is what makes a rotation invalidate the old request
+           // unexpired one
            (!('code' in request.resource.data.diff(resource.data).affectedKeys()) ||
             (('code' in request.resource.data) &&
              request.resource.data.code.upper() == famDoc(fam).data.code.upper() &&

@@ -232,7 +232,7 @@ const run = async () => {
   check('someone holding the old code cannot read the family document after the rotation',
         (await call('GET', `/families/${FAM}`, { uid: STRANGER })).status, 'deny');
   check('the old code no longer joins',
-        (await call('PATCH', `/families/${FAM}/members/${STRANGER}`, { uid: STRANGER, body: doc({ role: str('child'), approved: bool(false), code: str(CODE) }) })).status, 'deny');
+        (await call('PATCH', `/families/${FAM}/members/uid-oldcode`, { uid: 'uid-oldcode', body: doc({ role: str('child'), approved: bool(false), code: str(CODE) }) })).status, 'deny');
   check('the new code joins',
         (await call('PATCH', `/families/${FAM}/members/uid-fresh`, { uid: 'uid-fresh', body: doc({ role: str('child'), approved: bool(false), code: str(NEWCODE2) }) })).status, 'allow');
   check('a request made with the old code cannot be updated after a rotation',
