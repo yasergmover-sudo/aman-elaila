@@ -512,7 +512,7 @@
           var hh = '';
           for (var i = 0; i < trail.length && i < 40; i++) {
             var pt = trail[i] || {};
-            var tm = fmtTime(pt.ts || 0);
+            var tm = fmtTime(pt.ts);
             hh += '<div style="display:flex;gap:9px;padding:5px 0"><div style="width:6px;height:6px;border-radius:50%;background:#37CBAD;margin-top:7px;flex:0 0 auto"></div>' +
               '<div class="grow"><div style="font-size:11.5px;color:var(--ink)">' + esc(tm) + '</div>' +
               '<div style="font-size:10px;color:var(--ink3)">' + Number(pt.lat || 0).toFixed(5) + ', ' + Number(pt.lon || 0).toFixed(5) + '</div></div></div>';
@@ -555,7 +555,7 @@
       for (var i3 = 0; i3 < calls.length && i3 < 10; i3++) {
         var c3 = calls[i3] || {};
         var tt = '';
-        tt = fmtTime(c3.ts || 0);
+        tt = fmtTime(c3.ts);
         out += '<div style="display:flex;gap:9px;padding:6px 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-size:12px;color:var(--ink)">' + esc(c3.number || '') + '</div>' +
           '<div style="font-size:10px;color:var(--ink3)">' + esc(types[c3.type] || '') + ' · ' + Math.round((c3.secs || 0) / 60) + ' د</div></div>' +
@@ -564,7 +564,7 @@
       for (var i4 = 0; i4 < sms.length && i4 < 10; i4++) {
         var m3 = sms[i4] || {};
         var t2 = '';
-        t2 = fmtTime(m3.ts || 0);
+        t2 = fmtTime(m3.ts);
         out += '<div style="display:flex;gap:9px;padding:6px 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-size:12px;color:var(--ink)">' + esc(m3.address || '') + '</div>' +
           '<div style="font-size:10.5px;color:var(--ink3)">' + esc(m3.text || '') + '</div></div>' +
@@ -616,7 +616,7 @@
       var h2 = '';
       for (var k = 0; k < items2.length && k < 12; k++) {
         var a = items2[k] || {};
-        var wt = fmtTime(a.ts || 0);
+        var wt = fmtTime(a.ts);
         var urgent = a.kind === 'sos';
         h2 += '<div style="display:flex;gap:9px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-size:12px;font-weight:700;color:' + (urgent ? '#F0897F' : 'var(--ink)') + '">' +
@@ -723,7 +723,7 @@
       for (var i = 0; i < items.length && i < 15; i++) {
         var it = items[i] || {};
         var when = '';
-        when = fmtTime(it.ts || 0);
+        when = fmtTime(it.ts);
         html += '<div style="display:flex;gap:9px;padding:8px 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-size:12.5px;font-weight:700;color:var(--ink)">' +
           esc(it.title || it.app || '') + '</div><div style="font-size:11px;color:var(--ink3);margin-top:2px">' +
@@ -1059,21 +1059,29 @@
      new Date("1700003600000") is Invalid Date, so anything that formats a stored timestamp has to
      go through here rather than trusting the type. */
   function toDate(v) {
-    if (v === null || v === undefined || v === '') return new Date(0);
-    if (typeof v === 'number') return new Date(v);
+    if (v === null || v === undefined || v === '') return null;
+    if (v instanceof Date) return v;
+    if (typeof v === 'number') return v === 0 ? null : new Date(v);
+    if (typeof v === 'object') {          // a raw Firestore field: {"integerValue":"1700003600000"}
+      if (v.timestampValue) return toDate(v.timestampValue);
+      if (v.integerValue !== undefined) return toDate(v.integerValue);
+      if (v.doubleValue !== undefined) return toDate(v.doubleValue);
+      return null;
+    }
     var t = String(v);
+    if (t === '0') return null;           // 0 is not a date; 1 January 1970 is not the truth
     return new Date(/^\d+$/.test(t) ? Number(t) : t);
   }
   function fmtTime(ts) {
     var d = toDate(ts);
-    if (isNaN(d.getTime())) return '';
+    if (!d || isNaN(d.getTime())) return '';
     var h = d.getHours(), h12 = h % 12;
     if (h12 === 0) h12 = 12;
     return ar(d.getDate()) + '/' + ar(d.getMonth() + 1) + ' ' + ar(h12) + ':' + pad2(d.getMinutes()) + (h < 12 ? ' ص' : ' م');
   }
   function fmtDateTime(ts) {
     var d = toDate(ts);
-    if (isNaN(d.getTime())) return '';
+    if (!d || isNaN(d.getTime())) return '';
     return ar(d.getDate()) + '/' + ar(d.getMonth() + 1) + '/' + ar(d.getFullYear()) + ' · ' + fmtTime(ts).replace(/^[^ ]+ /, '');
   }
 
