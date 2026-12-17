@@ -36,9 +36,26 @@ if (shared.length === 0) {
 }
 console.log('ok  the updater asks for ' + shared.join(', '));
 
-// The release body carries the versionCode, which is what the updater compares.
-if (!/versionCode \$?\{?\{?.*inputs\.version_code/.test(workflow)) {
-  console.error('FAIL  the release body no longer carries the versionCode line');
+// The release body carries the versionCode, and the updater reads it with a regex. Test the two
+// against each other: the updater's own pattern, run over the first line the workflow writes.
+const patternLiteral = updater.match(/compile\("((?:[^"\\]|\\.)*)"\)\.matcher\(body\)/);
+if (!patternLiteral) {
+  console.error('FAIL  no versionCode pattern found in Updater.java');
   process.exit(1);
 }
-console.log('ok  the release body carries the versionCode');
+const bodyEcho = workflow.match(/echo "versionCode[^"]*"/);
+if (!bodyEcho) {
+  console.error('FAIL  the release body no longer starts with a versionCode line');
+  process.exit(1);
+}
+const bodyLine = bodyEcho[0].slice(6, -1)
+  .replace('${{ inputs.version_code }}', '36')
+  .replace('${{ inputs.version }}', '0.7.8');
+const javaRe = new RegExp(patternLiteral[1].replace(/\\\\/g, '\\'));
+const hit = bodyLine.match(javaRe);
+console.log('release body starts with: ' + bodyLine);
+if (!hit || hit[1] !== '36') {
+  console.error('FAIL  the updater pattern ' + javaRe + ' does not read a versionCode out of that line');
+  process.exit(1);
+}
+console.log('ok  the updater reads versionCode ' + hit[1] + ' out of the release body');

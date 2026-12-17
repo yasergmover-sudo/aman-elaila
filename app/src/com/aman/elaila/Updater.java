@@ -193,8 +193,10 @@ public final class Updater {
             if (!url.startsWith("https://github.com/")) return info;
 
             String body = o.optString("body", "");
+            // a release body starts with "versionCode <n> (<version>)", and the older ones wrote it
+            // as "(versionCode <n>)"; both carry the number the installer compares
             java.util.regex.Matcher m = java.util.regex.Pattern
-                    .compile("\\(versionCode (\\d+)\\)").matcher(body);
+                    .compile("versionCode\\s+(\\d+)").matcher(body);
             int remoteCode = m.find() ? Integer.parseInt(m.group(1)) : -1;
 
             info.version = ver;
