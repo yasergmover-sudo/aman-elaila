@@ -8,7 +8,7 @@
 والدور بيتحدد أول ما يفتح. موبايل الطفل بيشارك موقعه، وموبايل ولي الأمر بيشوف ويطمّن،
 وفيه شات بينهم ومفتاح لكل حاجة. من غير متجر، ومن غير حساب بباسورد.
 
-الإصدار الحالي: **0.7.7** · أندرويد **5.0+** (`minSdk 21`) · حجم التطبيق **~3.2 MB** · [اللي اتغيّر في كل إصدار](CHANGELOG.md)
+الإصدار الحالي: **0.7.8** · أندرويد **5.0+** (`minSdk 21`) · حجم التطبيق **~3.2 MB** · [اللي اتغيّر في كل إصدار](CHANGELOG.md)
 
 </div>
 
@@ -18,7 +18,7 @@
 
 | النسخة | لمين | نزّلها من هنا | تفاصيل |
 |---|---|---|---|
-| **نسخة أمان تطبيق للموبايل** | موبايل ولي الأمر وموبايل الطفل — نفس الملف بالظبط | [aman-unified-0.7.7.apk](https://github.com/yasergmover-sudo/aman-elaila/releases/download/v0.7.7/aman-unified-0.7.7.apk) | أندرويد ٥ وأحدث · ~3.2 MB · [كل الإصدارات](https://github.com/yasergmover-sudo/aman-elaila/releases?q=v0) |
+| **نسخة أمان تطبيق للموبايل** | موبايل ولي الأمر وموبايل الطفل — نفس الملف بالظبط | [aman-unified-0.7.8.apk](https://github.com/yasergmover-sudo/aman-elaila/releases/download/v0.7.8/aman-unified-0.7.8.apk) | أندرويد ٥ وأحدث · ~3.2 MB · [كل الإصدارات](https://github.com/yasergmover-sudo/aman-elaila/releases?q=v0) |
 | **نسخة أمان برنامج للكمبيوتر** | كمبيوتر ويندوز | [aman.exe](https://github.com/yasergmover-sudo/aman-elaila/releases/download/pc-v0.1.0/aman.exe) + [amanrelay-windows.exe](https://github.com/yasergmover-sudo/aman-elaila/releases/download/pc-v0.1.0/amanrelay-windows.exe) | ويندوز ١٠/١١ · ~7.8 MB · [شرح البرنامج](pc/README.md) |
 
 | المسار في الريبو | النسخة اللي جواه |
@@ -34,7 +34,7 @@
 
 | الموبايل | نزّل ده | الحزمة | بيعمل إيه |
 |---|---|---|---|
-| موبايل الأم أو الأب | `aman-unified-0.7.7.apk` | `com.aman.elaila` | بيشوف المكان، بيقرا التنبيهات، بيكلّم الطفل، وبيتحكم في كل مفتاح |
+| موبايل الأم أو الأب | `aman-unified-0.7.8.apk` | `com.aman.elaila` | بيشوف المكان، بيقرا التنبيهات، بيكلّم الطفل، وبيتحكم في كل مفتاح |
 | موبايل الطفل | نفس الملف بالظبط | `com.aman.elaila` | بيشارك المكان بإشعار ظاهر، وبيستقبل رسايل ولي الأمر، وبيوافق على أي حاجة تتطلب منه |
 
 ملف واحد لكل الأجهزة. أول ما يفتح بيسأل: «الجهاز ده لمين؟» — ولي أمر ولا طفل. الاختيار بيتخزن على الجهاز،
@@ -369,5 +369,5 @@ with a signer check before install.
 Using it on a phone that is not yours, or on an adult without their knowledge, is not a use we support
 and is the responsibility of whoever does it.
 
-**Requirements.** Android 7.0+, sideloaded APK. Free Firebase tier. No Play Store, no account, no ads,
+**Requirements.** Android 5.0+ (`minSdk 21`), sideloaded APK. Free Firebase tier. No Play Store, no account, no ads,
 no analytics.

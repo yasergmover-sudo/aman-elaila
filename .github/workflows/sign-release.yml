@@ -1,0 +1,98 @@
+name: sign and publish the mobile APK
+
+# Only a person with write access can start this, and only from the Actions tab or a tag push.
+# It never runs on pull_request: the signing key is in this repo's secrets, and a workflow that a
+# fork can trigger would hand that key to whoever opened the pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'versionName, e.g. 0.7.8'
+        required: true
+      version_code:
+        description: 'versionCode, a whole number bigger than the last release'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: SDK pieces (the runner image already carries the SDK)
+        run: |
+          SDKM=$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Tooling for the asset transform
+        run: npm install --no-save --no-audit --no-fund cheerio@1 espree@11
+
+      - name: The release keystore, from this repo's secrets
+        env:
+          KS_B64: ${{ secrets.AMAN_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.AMAN_KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KS_B64:-}" ] || [ -z "${KS_PASS:-}" ]; then
+            echo "::error::AMAN_KEYSTORE_B64 / AMAN_KEYSTORE_PASS are missing on this repo. See docs/signing.md."
+            exit 1
+          fi
+          mkdir -p "$HOME/.aman"
+          printf '%s' "$KS_B64" | base64 -d > "$HOME/.aman/aman-release-v3.jks"
+          printf '%s' "$KS_PASS" > "$HOME/.aman/kspass-v3"
+          chmod 600 "$HOME/.aman/aman-release-v3.jks" "$HOME/.aman/kspass-v3"
+
+      - name: The name the in-app updater looks for must be the name this job publishes
+        run: node scripts/check-release-names.mjs
+
+      - name: Build and sign
+        env:
+          VNAME: ${{ inputs.version }}
+          VCODE: ${{ inputs.version_code }}
+        run: ./build.sh unified
+
+      - name: The signer must be the key docs/signing.md records
+        env:
+          EXPECTED: 8C:82:DB:EE:43:48:4D:BB:02:D8:92:46:9B:99:C6:66:B8:86:BF:7B:B6:92:42:0F:CB:C3:BB:4C:15:AC:9E:31
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          APK="dist/aman-unified-${{ inputs.version }}.apk"
+          GOT=$("$BT/apksigner" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr 'a-f' 'A-F')
+          echo "signer SHA-256: $GOT"
+          echo "$GOT" > dist/SIGNER-SHA256.txt
+          [ "$GOT" = "$EXPECTED" ] || { echo "::error::this APK is signed by $GOT, not the recorded key"; exit 1; }
+
+      - name: Release body
+        run: |
+          set -euo pipefail
+          NOTES="docs/releases/${{ inputs.version }}.md"
+          {
+            echo "versionCode ${{ inputs.version_code }} (${{ inputs.version }})"
+            echo
+            if [ -f "$NOTES" ]; then cat "$NOTES"; else echo "أمان ${{ inputs.version }}."; fi
+          } > /tmp/body.md
+          cat /tmp/body.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK="dist/aman-unified-${{ inputs.version }}.apk"
+          ( cd dist && sha256sum "$(basename "$APK")" > SHA256SUMS.txt && cat SHA256SUMS.txt )
+          gh release create "v${{ inputs.version }}" "$APK" dist/SHA256SUMS.txt dist/SIGNER-SHA256.txt \
+            --title "أمان ${{ inputs.version }}" --notes-file /tmp/body.md --latest

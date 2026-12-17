@@ -158,16 +158,26 @@ public final class Updater {
             if (parseVersion(tag) == null) return info;
             String ver = tag.startsWith("v") || tag.startsWith("V") ? tag.substring(1) : tag;
 
-            String want = "aman-" + flavor(c) + "-" + ver + ".apk";
+            // One APK ships for every phone since 0.6.0. A device that still runs the old
+            // two-app build keeps asking for its own flavour, which no longer exists - it has to
+            // uninstall once and install the single app, and pretending otherwise would offer it
+            // a download that cannot install over it.
+            String[] want = c.getPackageName().endsWith(".child")
+                    ? new String[] { "aman-child-" + ver + ".apk" }
+                    : new String[] { "aman-unified-" + ver + ".apk", "aman-parent-" + ver + ".apk" };
             JSONArray assets = o.optJSONArray("assets");
             String url = "";
             long size = 0;
             if (assets != null) {
-                for (int i = 0; i < assets.length(); i++) {
+                for (int i = 0; i < assets.length() && url.isEmpty(); i++) {
                     JSONObject a = assets.getJSONObject(i);
-                    if (want.equals(a.optString("name", ""))) {
-                        url = a.optString("browser_download_url", "");
-                        size = a.optLong("size", 0);
+                    String name = a.optString("name", "");
+                    for (int w = 0; w < want.length; w++) {
+                        if (want[w].equals(name)) {
+                            url = a.optString("browser_download_url", "");
+                            size = a.optLong("size", 0);
+                            break;
+                        }
                     }
                 }
             }

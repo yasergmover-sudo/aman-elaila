@@ -67,6 +67,9 @@ jobs:
       - name: ES5 gate result
         run: cat build/unified/es5-check.txt | tail -5
 
+      - name: The updater must ask for the name the release publishes
+        run: node scripts/check-release-names.mjs
+
       - uses: actions/upload-artifact@v4
         with:
           name: apk
