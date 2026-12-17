@@ -94,5 +94,7 @@ jobs:
           set -euo pipefail
           APK="dist/aman-unified-${{ inputs.version }}.apk"
           ( cd dist && sha256sum "$(basename "$APK")" > SHA256SUMS.txt && cat SHA256SUMS.txt )
+          # Draft, deliberately: the exact bytes that get reviewed are the bytes that ship.
+          # Publishing is one call after the review passes (see docs/signing.md).
           gh release create "v${{ inputs.version }}" "$APK" dist/SHA256SUMS.txt dist/SIGNER-SHA256.txt \
-            --title "أمان ${{ inputs.version }}" --notes-file /tmp/body.md --latest
+            --title "أمان ${{ inputs.version }}" --notes-file /tmp/body.md --draft
