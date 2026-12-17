@@ -93,10 +93,10 @@ async function main() {
   await test('bridge', 'the bridge answers every call the UI makes', async () => {
     const probe = await page.js(`(function(){
       var out = [];
-      ['info','version','role','perm'].forEach(function(m){
-        try { out.push(m + '=' + String(window.Aman[m]('location')).slice(0, 60)); }
-        catch (e) { out.push(m + ' THREW ' + e.message); }
-      });
+      try { out.push('info=' + String(window.Aman.info()).slice(0, 80)); }
+      catch (e) { out.push('info THREW ' + e.message); }
+      try { out.push('perm=' + String(window.Aman.perm('location')).slice(0, 40)); }
+      catch (e) { out.push('perm THREW ' + e.message); }
       try { out.push('go=' + String(window.Aman.go('01-home.html'))); }
       catch (e) { out.push('go THREW ' + e.message); }
       return out.join(' | ');

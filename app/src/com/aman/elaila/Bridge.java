@@ -708,21 +708,22 @@ public class Bridge {
     public boolean wizardSeen() { return "1".equals(p.get("wizard_done", "")); }
 
     @JavascriptInterface
-    public void go(String page) {
+    public String go(String page) {
         try {
         if ("child".equals(p.role())) {
-            if (page == null || page.isEmpty()) { act.loadPage(null); return; }
+            if (page == null || page.isEmpty()) { act.loadPage(null); return "ok"; }
             if (!("10-child-home.html".equals(page) || "11-consent.html".equals(page)
                     || "13-setup.html".equals(page) || "14-family.html".equals(page)
                     || "15-child-intro.html".equals(page) || "03-chat.html".equals(page))) {
                 act.loadPage("10-child-home.html");
-                return;
+                return "ok";
             }
         }
         act.loadPage(page);
+        return "ok";
         } catch (Throwable t) {
             android.util.Log.e("AmanBridge", "go(" + page + ") failed", t);
-            throw new RuntimeException(t);
+            return "ERR " + t;
         }
     }
 }
