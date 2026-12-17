@@ -1,51 +1,49 @@
-// A family made before 0.7.9 has no codeUntil field. A rule that reads a missing field errors,
-// and an error in a rule is a deny: every older family would stop taking new phones while the app
-// still said its code was live. This checks the rule tolerates the missing field, and pins the
-// three cases the rule has to get right.
+// What this can and cannot do, in one place, because the difference matters:
+//
+//   It reads firestore.rules as text. It does not run a rule. A clause that is present and wrong
+//   passes this check, and one already did: the settings rule it pinned was locking the child out
+//   of its own settings. So this is a reminder of the decisions we agreed on, not proof that the
+//   rules enforce them.
+//
+//   Proof lives elsewhere: the rules are reviewed line by line, and the two-phone test is the only
+//   thing that has ever exercised them against a real Firestore project.
 import fs from 'fs';
 
 const rules = fs.readFileSync('firestore.rules', 'utf8');
 let bad = 0;
 
-/** A rule that stops being there is a rule that stopped protecting anything. */
-function must(name, needle) {
-  if (rules.includes(needle)) { console.log('ok    ' + name); return; }
-  console.error('FAIL  ' + name + ': firestore.rules no longer contains ' + JSON.stringify(needle));
+/** The clause has to still be there, spelled the way we agreed. That is all this claims. */
+function present(name, needle) {
+  if (rules.includes(needle)) { console.log('still there  ' + name); return; }
+  console.error('GONE         ' + name);
+  console.error('             firestore.rules no longer contains: ' + JSON.stringify(needle));
   bad++;
 }
 
-// A child's phone must not be able to read the rest of the family: the device document carries
-// coordinates, battery, call and message records and uploaded notifications.
-must('a child reads only its own device document',
-     'allow read: if inFamily(fam) && (isParent(fam) || resource.data.memberUid == request.auth.uid);');
-must('a device write is bound to the device already owned',
-     '(resource == null || resource.data.memberUid == request.auth.uid)');
-must('a child reads only its own settings',
-     'allow read:  if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);');
-must('a child reads only its own consent record',
-     'allow read:   if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);');
-must('a joining phone can read the family it has the code for', 'allow read:   if signedIn();');
-const guard = "!('codeUntil' in get(/databases/$(database)/documents/families/$(fam)).data)";
-if (!rules.includes(guard)) {
-  console.error('firestore.rules: the join rule reads codeUntil without allowing it to be missing.');
-  console.error('A family created before 0.7.9 has no such field, so the rule would error and deny.');
-  process.exit(1);
+/** The shape we do not want back. */
+function absent(name, needle) {
+  if (!rules.includes(needle)) { console.log('not back     ' + name); return; }
+  console.error('BACK         ' + name + ': ' + JSON.stringify(needle));
+  bad++;
 }
 
-/** The rule's own condition, kept here so the three cases are written down and checked. */
-function codeAccepted(family, nowMs) {
-  return !('codeUntil' in family) || nowMs < family.codeUntil;
-}
+present('a child reads only its own device document',
+        'allow read: if inFamily(fam) && (isParent(fam) || resource.data.memberUid == request.auth.uid);');
+present('a device write is bound to the device that already owns it',
+        '(resource == null || resource.data.memberUid == request.auth.uid)');
+present('settings and consent are answered by the device document, not by a uid',
+        'isOwnDevice(fam, childId)');
+present('a joining phone can read the family it has the code for', 'allow read:   if signedIn();');
+present('the code index cannot be listed', 'allow list:   if false;');
+present('a family made before 0.7.9 still joins',
+        "!('codeUntil' in get(/databases/$(database)/documents/families/$(fam)).data)");
 
-const cases = [
-  ['a family from 0.7.8, no codeUntil at all', {}, Date.UTC(2026, 11, 17), true],
-  ['a live code', { codeUntil: Date.UTC(2027, 0, 1) }, Date.UTC(2026, 11, 17), true],
-  ['an expired code', { codeUntil: Date.UTC(2026, 0, 1) }, Date.UTC(2026, 11, 17), false]
-];
+absent('settings keyed by uid (it locked the child out of its own settings)',
+       'isParent(fam) || childId == request.auth.uid');
+absent('a listable code index', 'allow read:   if signedIn();\n      allow create: if isParent(request.resource.data.fam);');
 
-for (const [name, family, now, want] of cases) {
-  const got = codeAccepted(family, now);
-  if (got !== want) { console.error('FAIL  ' + name + ': rule says ' + got + ', should be ' + want); bad++; }
-  else { console.log('ok    ' + name); }
-}
+console.log('');
+console.log(bad
+  ? 'check-rules: ' + bad + ' clause(s) changed. Read the rules before shipping.'
+  : 'check-rules: the clauses are still spelled the way we agreed. This is not a test of the rules.');
 process.exit(bad ? 1 : 0);

@@ -70,7 +70,7 @@ jobs:
       - name: The updater must ask for the name the release publishes
         run: node scripts/check-release-names.mjs
 
-      - name: The rules must still keep a child out of the rest of the family
+      - name: The rules clauses we agreed on are still there (text check, not a test of the rules)
         run: node scripts/check-rules.mjs
 
       - uses: actions/upload-artifact@v4

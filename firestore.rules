@@ -24,6 +24,13 @@ service cloud.firestore {
     // Whatever a device write carries has to look like a fix, whoever writes it. Fields that
     // are not in the write are not checked, so a settings or comms write is not forced to carry
     // a coordinate it has no reason to have.
+    // A settings or consent document is named after the device, so "mine" means "the device
+    // document with this id says the member is me". exists() first: a get() on a missing document
+    // is an error, and an error is a deny with a confusing log line.
+    function isOwnDevice(fam, deviceId) {
+      return exists(/databases/$(database)/documents/families/$(fam)/devices/$(deviceId)) &&
+             get(/databases/$(database)/documents/families/$(fam)/devices/$(deviceId)).data.memberUid == request.auth.uid;
+    }
     function fixFieldsOk() {
       return (!('lat' in request.resource.data) ||
               (request.resource.data.lat is number &&
@@ -41,7 +48,10 @@ service cloud.firestore {
     // id. This index maps a current code to its family; the member-create rule still compares the
     // typed code with the family document's own code field, so a stale index entry proves nothing.
     match /codes/{code} {
-      allow read:   if signedIn();
+      // get only, never list: "allow read" covers list, and every phone signs in anonymously, so
+      // a list here would hand out every family's current code in one query.
+      allow get:    if signedIn();
+      allow list:   if false;
       allow create: if isParent(request.resource.data.fam);
       allow update: if isParent(resource.data.fam);
       allow delete: if isParent(resource.data.fam);
@@ -116,15 +126,18 @@ service cloud.firestore {
       }
 
       // the switches the parent sets per child; the child app reads them and obeys
+      // Keyed by device id, not by uid, so "is this mine" is answered by the device document that
+      // names its member. The uid check alone locked the child out of its own settings, and the
+      // parent's switches then silently stopped reaching it.
       match /settings/{childId} {
-        allow read:  if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);
+        allow read:  if inFamily(fam) && (isParent(fam) || isOwnDevice(fam, childId));
         allow write: if isParent(fam);
       }
 
       // the child's own consent record, which the child can read and only the child writes;
       // a parent may clear or correct it
       match /consent/{childId} {
-        allow read:   if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);
+        allow read:   if inFamily(fam) && (isParent(fam) || isOwnDevice(fam, childId));
         allow create: if inFamily(fam) && (childId == request.auth.uid || isParent(fam));
         allow update, delete: if isParent(fam);
       }
