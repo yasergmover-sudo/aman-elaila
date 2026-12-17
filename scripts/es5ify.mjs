@@ -268,7 +268,13 @@ const compatJs = `/* Old-engine shims: nothing here is needed on a current WebVi
       document.body.removeChild(ta);
       if (ok) return true;
     } catch (e) { }
-    try { if (navigator.clipboard) { navigator.clipboard.writeText(txt); return true; } } catch (e3) { }
+    try {
+      if (navigator.clipboard) {
+        // handle the promise: an unhandled rejection lands on whatever the user does next
+        navigator.clipboard.writeText(txt).then(null, function () { });
+        return true;
+      }
+    } catch (e3) { }
     return false;
   };
 })();

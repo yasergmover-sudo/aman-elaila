@@ -58,26 +58,10 @@
       var el = document.getElementById('fc-code');
       var n = document.getElementById('fc-note');
       var txt = el ? el.textContent : '';
-      // the button says «انسخ الكود», so it has to copy. Clipboard writes are asynchronous and
-      // the promise has to be handled, or a rejection lands later on whatever runs next.
-      var say = function (ok) { if (n) n.textContent = (ok ? 'اتنسخ: ' : 'الكود: ') + txt; };
-      var fallback = function () {
-        var ok = false;
-        try {
-          var ta = document.createElement('textarea');
-          ta.value = txt; ta.setAttribute('readonly', '');
-          ta.style.position = 'fixed'; ta.style.opacity = '0';
-          document.body.appendChild(ta); ta.select();
-          ok = document.execCommand('copy');
-          document.body.removeChild(ta);
-        } catch (err2) { ok = false; }
-        say(ok);
-      };
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(function () { say(true); }, fallback);
-        } else { fallback(); }
-      } catch (err) { fallback(); }
+      // compat.js injects AmanCopy: execCommand first, and a handled clipboard promise after
+      var done = false;
+      try { done = window.AmanCopy ? window.AmanCopy(txt) : false; } catch (err) { done = false; }
+      if (n) n.textContent = (done ? 'اتنسخ: ' : 'الكود: ') + txt;
     }
   }, true);
   paint();
