@@ -44,7 +44,8 @@ const state = () => `JSON.stringify((function(){
   var s = { page: location.pathname.split('/').pop(),
             text: document.body ? document.body.innerText.length : -1,
             html: document.body ? document.body.innerHTML.length : -1,
-            vals: [].map.call(document.querySelectorAll('input,select,textarea'), function(e){ return e.value; }).join('|') };
+            vals: [].map.call(document.querySelectorAll('input,select,textarea'), function(e){ return e.value; }).join('|'),
+            cls: document.body ? document.body.className : '' };
   try { s.info = window.Aman ? window.Aman.info() : 'no bridge'; } catch (e) { s.info = 'threw'; }
   try { s.switches = window.Aman ? window.Aman.switches() : ''; } catch (e) { s.switches = 'threw'; }
   return s;
@@ -85,6 +86,7 @@ async function main() {
     await page.click('[data-role="parent"]');
     // first run lands on the setup wizard by design; skipping it must land on the parent's map
     await page.waitPage('19-wizard.html');
+    await waitFor(async () => await page.js("!!document.querySelector('[data-wz-skip]')"), 'the wizard to be ready', 5000);
     await page.click('[data-wz-skip]');
     await page.waitPage('01-home.html');
     const info = JSON.parse(await page.js('window.Aman.info()'));
@@ -220,6 +222,8 @@ async function main() {
         const here = await page.pageName();
         if (here !== pageName) { await page.js('window.Aman.go(' + JSON.stringify(pageName) + ')'); await page.waitPage(pageName); }
 
+        await waitFor(async () => await page.js('!!document.querySelector(' + JSON.stringify(sel) + ')'),
+          'the control to appear', 4000).catch(() => null);
         const before = await fingerprint(page);
         const clicked = await page.js(`(function(){
           var e = document.querySelector(${JSON.stringify(sel)});
