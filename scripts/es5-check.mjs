@@ -8,7 +8,8 @@ const { createRequire } = await import('module');
 const require_ = createRequire(import.meta.url);
 let espree;
 try { espree = require_('espree'); } catch (e) { espree = require_(G + '/eslint/node_modules/espree'); }
-const cheerio = await import(G + '/cheerio/dist/esm/index.js');
+// cheerio lives in node_modules on CI and in the global root on the build box
+const cheerio = await import('cheerio').catch(() => import(G + '/cheerio/dist/esm/index.js'));
 
 const DIR = process.argv[2];
 if (!DIR) { console.error('usage: es5-check.mjs <www-dir>'); process.exit(2); }
