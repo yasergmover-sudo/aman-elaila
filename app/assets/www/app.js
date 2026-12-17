@@ -224,6 +224,7 @@
 
   // ---------- parent home: three honest states, refreshed while it is open ----------
   var homeMembers = null, homeDevices = null, homeFailed = false, homeTimer = null;
+  var roleMsg = '';   // said once on the family screen when a role change was refused
 
   /** Approved child members: a child who joined but has not sent a location yet still counts. */
   function homeChildMembers() {
@@ -457,6 +458,10 @@
           approveBtn + '</div>';
       }
       if (approved.length > 1) {
+        if (roleMsg) {
+          ph += '<div style="font-size:11px;color:#F0897F;line-height:1.6;margin:10px 0 2px">' + esc(roleMsg) + '</div>';
+          roleMsg = '';
+        }
         ph += '<div style="font-size:10.5px;color:var(--ink3);margin:12px 0 2px">مين ولي أمر؟</div>';
         for (var i8 = 0; i8 < approved.length; i8++) {
           var m8 = approved[i8];
@@ -471,6 +476,11 @@
     }
     if (ev === 'net:setMemberRole') {
       var b4 = bridge();
+      roleMsg = (d && d.ok === false)
+        ? (d.error === 'ownerRole'
+            ? 'صاحب العيلة لازم يفضل ولي أمر — مش ينفع ننزّله طفل.'
+            : 'مش عرفنا نغير الدور: السيرفر رفض الطلب (' + String((d && d.error) || 'مش مسموح') + ').')
+        : '';
       if (b4 && b4.net) b4.net('members', '{}');
       return;
     }

@@ -274,6 +274,15 @@ public final class Store {
             if (f.isEmpty()) return err("noFamily", null);
             if (memberUid == null || memberUid.isEmpty()) return err("noUid", null);
             if (!"parent".equals(role) && !"child".equals(role)) return err("badRole", null);
+            // the owner row must stay a parent: demoting it leaves the family with nobody who can
+            // administer it, and the rules refuse it anyway - refuse here so the screen can say why
+            Net.Res famRes = read(p, "families/" + f);
+            if (famRes.ok()) {
+                JSONObject ff = new JSONObject(famRes.body).optJSONObject("fields");
+                JSONObject ow = ff == null ? null : ff.optJSONObject("owner");
+                String ownerUid = ow == null ? "" : ow.optString("stringValue", "");
+                if (ownerUid.equals(memberUid) && !"parent".equals(role)) return err("ownerRole", null);
+            }
             JSONObject fields = new JSONObject().put("role", str(role));
             r = patch(p, "families/" + f + "/members/" + memberUid, fields);
             return r.ok() ? ok() : err("setMemberRole", r);

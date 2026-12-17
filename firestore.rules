@@ -140,7 +140,8 @@ service cloud.firestore {
             request.time.toMillis() < famDoc(fam).data.codeUntil)));
         // a parent approves a waiting device and may change its role; a member may change its own
         // name and nothing else - not its role, not its approval, not its controller flag
-        allow update: if isParent(fam) ||
+        allow update: if (isParent(fam) &&
+                         (uid != famDoc(fam).data.owner || request.resource.data.role == resource.data.role)) ||
           (uid == request.auth.uid &&
            request.resource.data.role == resource.data.role &&
            request.resource.data.approved == resource.data.approved &&

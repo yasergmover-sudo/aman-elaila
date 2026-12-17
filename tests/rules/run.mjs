@@ -189,8 +189,19 @@ const run = async () => {
         (await call('PATCH', `/families/fOTHER123`, { uid: NEWBIE, body: doc({ owner: str(MOM), code: str('OTHER123'), name: str('x') }) })).status, 'deny');
   check('the owner writes its own first row as an approved parent',
         (await call('PATCH', `/families/f${NEWCODE}/members/${NEWBIE}`, { uid: NEWBIE, body: doc({ role: str('parent'), approved: bool(true), name: str('بابا') }) })).status, 'allow');
+  // a second new family, so this is really a first row: the owner's row above already exists
+  check('a signed-in user can create a second family of their own',
+        (await call('PATCH', '/families/fKIDFAM99', { uid: NEWBIE, body: doc({ owner: str(NEWBIE), code: str('KIDFAM99'), name: str('عيلة تانية') }) })).status, 'allow');
   check('the owner cannot write its first row as a child',
+        (await call('PATCH', `/families/fKIDFAM99/members/${NEWBIE}`, { uid: NEWBIE, body: doc({ role: str('child'), approved: bool(true), name: str('بابا') }) })).status, 'deny');
+  // and once the owner row is a parent, it stays one: demoting it leaves nobody able to administer
+  check('the owner cannot demote its own row to a child',
         (await call('PATCH', `/families/f${NEWCODE}/members/${NEWBIE}`, { uid: NEWBIE, body: doc({ role: str('child'), approved: bool(true), name: str('بابا') }) })).status, 'deny');
+  // the toggle that makes a second parent is a real feature: pin it so it is not quietly lost
+  check('a parent can make an approved child a parent',
+        (await call('PATCH', `/families/${FAM}/members/${KID2}`, { uid: MOM, body: doc({ role: str('parent'), approved: bool(true), name: str('طفل تاني') }) })).status, 'allow');
+  check('a parent can take that back',
+        (await call('PATCH', `/families/${FAM}/members/${KID2}`, { uid: MOM, body: doc({ role: str('child'), approved: bool(true), name: str('طفل تاني') }) })).status, 'allow');
 
   // --- the codes index a parent writes on create and on rotate
   const ROT = 'ROTA2345';
