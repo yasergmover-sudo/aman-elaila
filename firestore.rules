@@ -82,18 +82,20 @@ service cloud.firestore {
               (request.resource.data.photoId is string && request.resource.data.photoId.size() <= 100)) &&
              (!('photo' in request.resource.data) ||
               (request.resource.data.photo is string && request.resource.data.photo.size() <= 700000)) &&
+             // these six are JSON text the app builds, not Firestore lists: the model, every
+             // reader and every stored document already use strings, so the rule matches the app
              (!('trail' in request.resource.data) ||
-              (request.resource.data.trail is list && request.resource.data.trail.size() <= 500)) &&
+              (request.resource.data.trail is string && request.resource.data.trail.size() <= 200000)) &&
              (!('week' in request.resource.data) ||
-              (request.resource.data.week is list && request.resource.data.week.size() <= 60)) &&
+              (request.resource.data.week is string && request.resource.data.week.size() <= 40000)) &&
              (!('calls' in request.resource.data) ||
-              (request.resource.data.calls is list && request.resource.data.calls.size() <= 500)) &&
+              (request.resource.data.calls is string && request.resource.data.calls.size() <= 200000)) &&
              (!('sms' in request.resource.data) ||
-              (request.resource.data.sms is list && request.resource.data.sms.size() <= 500)) &&
+              (request.resource.data.sms is string && request.resource.data.sms.size() <= 200000)) &&
              (!('notifs' in request.resource.data) ||
-              (request.resource.data.notifs is list && request.resource.data.notifs.size() <= 500)) &&
+              (request.resource.data.notifs is string && request.resource.data.notifs.size() <= 200000)) &&
              (!('gallery' in request.resource.data) ||
-              (request.resource.data.gallery is list && request.resource.data.gallery.size() <= 500));
+              (request.resource.data.gallery is string && request.resource.data.gallery.size() <= 200000));
     }
 
     // The family document's id is its first code ("f" + code), so a new code cannot change the
@@ -142,7 +144,7 @@ service cloud.firestore {
           (uid == request.auth.uid &&
            request.resource.data.role == resource.data.role &&
            request.resource.data.approved == resource.data.approved &&
-           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'joined', 'code']));
         allow delete: if isParent(fam) || uid == request.auth.uid;
       }
 
@@ -185,6 +187,14 @@ service cloud.firestore {
         allow get:   if inFamily(fam) && (isParent(fam) || mine(fam, childId));
         allow list:  if isParent(fam);
         allow write: if isParent(fam);
+      }
+
+      // screen-time and app usage, one document per child uid. This block did not exist, so every
+      // write and read of it was denied and the screen-time screens were always empty.
+      match /usage/{childId} {
+        allow get:   if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);
+        allow list:  if isParent(fam);
+        allow write: if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);
       }
 
       // the child's own consent record

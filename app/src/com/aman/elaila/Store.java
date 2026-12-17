@@ -188,6 +188,18 @@ public final class Store {
                 }
             }
             Net.Res famDoc = read(p, "families/" + f);
+            // an index entry can only be created for a code string its writer already knows, and a
+            // squatted entry must not lock the real family out: if the family it points at does not
+            // carry this code, the old "f"+code id is the right answer
+            if (famDoc.ok()) {
+                JSONObject ff = new JSONObject(famDoc.body).optJSONObject("fields");
+                JSONObject fc = ff == null ? null : ff.optJSONObject("code");
+                String famCode = fc == null ? "" : fc.optString("stringValue", "");
+                if (!famCode.isEmpty() && !famCode.equalsIgnoreCase(typed)) {
+                    f = "f" + typed;
+                    famDoc = read(p, "families/" + f);
+                }
+            }
             if (famDoc.code == 404) return err("noFamily", null);
             if (!famDoc.ok()) return err("readFamily", famDoc);
             if (!codeLive(famDoc.body)) return "{\"ok\":false,\"error\":\"codeExpired\"}";

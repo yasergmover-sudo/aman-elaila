@@ -43,8 +43,8 @@ present('the code index cannot be listed', 'allow list:   if false;');
 present('a family made before 0.7.9 still joins',
         "!('codeUntil' in famDoc(fam).data)");
 
-absent('settings keyed by uid (it locked the child out of its own settings)',
-       'isParent(fam) || childId == request.auth.uid');
+absent('settings read keyed by uid only (it locked the child out of its own settings)',
+       'allow read:  if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);');
 absent('a readable collection (read covers list)', 'allow read:');
 absent('a role the client chooses on join', "request.resource.data.approved == false &&\n           request.resource.data.code ==");
 

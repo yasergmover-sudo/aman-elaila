@@ -115,6 +115,47 @@ const run = async () => {
   check('a child cannot approve a waiting phone',
         (await call('PATCH', `/families/${FAM}/members/${STRANGER}`, { uid: KID1, body: doc({ role: str('child'), approved: bool(true), code: str(CODE) }) })).status, 'deny');
 
+  // --- every device document the app actually writes, field for field, with the app's own types.
+  //     This is the case that catches a rule written for the wrong type: the app writes trail,
+  //     week, calls, sms, notifs and gallery as JSON text, and a rule that wants a list refuses
+  //     them all while the screen just looks empty.
+  const fix = { memberUid: str(KID1), role: str('child'), lat: { doubleValue: 30.2 }, lon: { doubleValue: 31.3 },
+                acc: { doubleValue: 8 }, battery: num(44), online: bool(true), ts: num(Date.now()),
+                deviceName: str('موبايل'), kind: str('phone'), model: str('Pixel') };
+  check('pushFix: the fix a child really sends', (await call('PATCH', `/families/${FAM}/devices/dev1`, { uid: KID1, body: doc(fix) })).status, 'allow');
+  check('pushHistory: trail and week as the app writes them',
+        (await call('PATCH', `/families/${FAM}/devices/dev1`, { uid: KID1, body: doc(Object.assign({}, fix, { trail: str('[{"lat":30,"lon":31}]'), week: str('[1,2,3]'), historyTs: num(Date.now()) })) })).status, 'allow');
+  check('pushComms: calls and sms as the app writes them',
+        (await call('PATCH', `/families/${FAM}/devices/dev1`, { uid: KID1, body: doc(Object.assign({}, fix, { calls: str('[{"n":"050"}]'), sms: str('[{"b":"hi"}]'), commsTs: num(Date.now()) })) })).status, 'allow');
+  check('pushNotifs: notifs as the app writes them',
+        (await call('PATCH', `/families/${FAM}/devices/dev1`, { uid: KID1, body: doc(Object.assign({}, fix, { notifs: str('[{"t":"x"}]'), notifTs: num(Date.now()) })) })).status, 'allow');
+  check('pushGallery: gallery as the app writes them',
+        (await call('PATCH', `/families/${FAM}/devices/dev1`, { uid: KID1, body: doc(Object.assign({}, fix, { gallery: str('[{"id":"1"}]'), galleryTs: num(Date.now()) })) })).status, 'allow');
+  check('pushPhoto: the photo and its id',
+        (await call('PATCH', `/families/${FAM}/devices/dev1`, { uid: KID1, body: doc(Object.assign({}, fix, { photo: str('base64...'), photoId: str('p1'), photoTs: num(Date.now()) })) })).status, 'allow');
+
+  // --- usage, which had no rule block at all
+  check('a child writes its own usage',
+        (await call('PATCH', `/families/${FAM}/usage/${KID1}`, { uid: KID1, body: doc({ minutes: num(30), ts: num(Date.now()) }) })).status, 'allow');
+  check('a child reads its own usage', (await call('GET', `/families/${FAM}/usage/${KID1}`, { uid: KID1 })).status, 'allow');
+  check('a parent reads usage', (await call('GET', `/families/${FAM}/usage`, { uid: MOM })).status, 'allow');
+  check('a child cannot read another usage', (await call('GET', `/families/${FAM}/usage/${KID2}`, { uid: KID1 })).status, 'deny');
+
+  // --- a phone that is still waiting in the room can read nothing
+  const PENDING = 'uid-pending';
+  await call('PATCH', `/families/${FAM}/members/${PENDING}`, { body: doc({ role: str('child'), approved: bool(false), code: str(CODE) }) });
+  for (const [what, path] of [['devices', `/families/${FAM}/devices`], ['messages', `/families/${FAM}/messages`],
+                              ['alerts', `/families/${FAM}/alerts`], ['settings', `/families/${FAM}/settings`],
+                              ['consent', `/families/${FAM}/consent`], ['members', `/families/${FAM}/members`],
+                              ['a device', `/families/${FAM}/devices/dev1`]]) {
+    check('a waiting phone cannot read ' + what, (await call('GET', path, { uid: PENDING })).status, 'deny');
+  }
+  check('a waiting phone can read its own member row', (await call('GET', `/families/${FAM}/members/${PENDING}`, { uid: PENDING })).status, 'allow');
+
+  // --- a re-join by an already-pending phone is an update, and must not be refused
+  check('a pending phone can ask again',
+        (await call('PATCH', `/families/${FAM}/members/${PENDING}`, { uid: PENDING, body: doc({ role: str('child'), approved: bool(false), code: str(CODE), joined: num(Date.now()) }) })).status, 'allow');
+
   // --- settings, both key paths the app writes
   check('a child reads its settings by device id', (await call('GET', `/families/${FAM}/settings/dev1`, { uid: KID1 })).status, 'allow');
   check('a child reads its settings by uid (older installs)', (await call('GET', `/families/${FAM}/settings/${KID1}`, { uid: KID1 })).status, 'allow');
