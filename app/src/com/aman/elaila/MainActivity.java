@@ -153,6 +153,7 @@ public class MainActivity extends Activity {
 
     /** Loads the role's home, or the role picker when no role is stored yet. */
     public void loadPage(final String page) {
+        try {
         final String url = pageUrl(page);
         // every @JavascriptInterface call arrives on a WebView worker thread, and loadUrl() on
         // anything but the UI thread throws. The role picker's whole job is to call this.
@@ -160,6 +161,10 @@ public class MainActivity extends Activity {
             if (dead || web == null) return;
             web.loadUrl(url);
         } });
+        } catch (Throwable t) {
+            android.util.Log.e("AmanBridge", "loadPage(" + page + ") failed", t);
+            throw new RuntimeException(t);
+        }
     }
 
     /** Only a plain page name from assets may reach loadUrl; anything else is refused. */
