@@ -267,6 +267,14 @@ const run = async () => {
   check('a child cannot write another child usage',
         (await call('PATCH', `/families/${FAM}/usage/${KID2}`, { uid: KID1, body: doc({ totalMinutes: num(1) }) })).status, 'deny');
 
+  // --- a parent can throw out a waiting request: the «رفض» button deletes the row
+  await call('PATCH', `/families/${FAM}/members/uid-reject`,
+    { body: doc({ role: str('child'), approved: bool(false), code: str(NEWCODE2), name: str('مزعج') }) });
+  check('a child cannot reject another phone request',
+        (await call('DELETE', `/families/${FAM}/members/uid-reject`, { uid: KID1 })).status, 'deny');
+  check('a parent can reject a waiting request',
+        (await call('DELETE', `/families/${FAM}/members/uid-reject`, { uid: MOM })).status, 'allow');
+
   console.log('');
   console.log(`rules: ${allowed} allowed, ${denied} refused, ${failures} wrong (${allowed + denied + failures} cases)`);
   console.log(failures ? 'rules: something is wrong' : 'rules: every case behaved as the rules intend');
