@@ -22,6 +22,8 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private WebView web;
     private Prefs p;
+    /** Set in onDestroy. A background call that lands afterwards must do nothing at all. */
+    private volatile boolean dead;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -35,6 +37,7 @@ public class MainActivity extends Activity {
             return;
         }
         web.setBackgroundColor(0xFF080C0B);
+        if (BuildFlags.TEST) WebView.setWebContentsDebuggingEnabled(true);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -130,13 +133,22 @@ public class MainActivity extends Activity {
 
     /** Hands an event to the page from any thread. */
     public void emit(final String ev, final String json) {
+        if (dead) return;
         runOnUiThread(new Runnable() {
             @Override public void run() {
+                if (dead || web == null) return;
                 String js = "window.amanEvent && window.amanEvent(" + JSONObject.quote(ev)
                         + "," + JSONObject.quote(json) + ")";
                 try { web.evaluateJavascript(js, null); } catch (Throwable t) { }
             }
         });
+    }
+
+    /** Anything that touches a window, a toast or the permission dialog runs on the UI thread.
+     *  The bridge calls in from a WebView worker thread, where a toast would throw. */
+    private void onUi(Runnable r) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) r.run();
+        else runOnUiThread(r);
     }
 
     public String versionName() {
@@ -153,7 +165,7 @@ public class MainActivity extends Activity {
             case "camera": return Manifest.permission.CAMERA;
             case "mic": return Manifest.permission.RECORD_AUDIO;
             case "notifications": return Build.VERSION.SDK_INT >= 33
-                    ? "android.permission.POST_NOTIFICATIONS" : Manifest.permission.ACCESS_FINE_LOCATION;
+                    ? "android.permission.POST_NOTIFICATIONS" : null;  // below 13 a notification needs no grant
             case "calls": return Manifest.permission.READ_CALL_LOG;
             case "sms": return Manifest.permission.READ_SMS;
             case "phone": return Manifest.permission.READ_PHONE_STATE;
@@ -173,6 +185,8 @@ public class MainActivity extends Activity {
             return dpm != null && dpm.isAdminActive(new ComponentName(this, AdminReceiver.class));
         }
         if ("battery".equals(which)) return new DeviceInfo(this).ignoringBatteryOptimizations();
+        // below Android 13 a notification needs no grant at all
+        if ("notifications".equals(which) && Build.VERSION.SDK_INT < 33) return true;
         String mp = manifestPerm(which);
         if (mp == null) return false;
         // Android 5 has no runtime permissions: the manifest grant is all there is
@@ -181,7 +195,11 @@ public class MainActivity extends Activity {
         catch (Throwable t) { return true; }
     }
 
-    public void requestPerm(String which) {
+    public void requestPerm(final String which) {
+        onUi(new Runnable() { @Override public void run() { requestPermUi(which); } });
+    }
+
+    private void requestPermUi(String which) {
         if ("usage".equals(which)) { openSystemSetting("usage"); return; }
         if ("notif_access".equals(which)) { openSystemSetting("notif_access"); return; }
         if ("overlay".equals(which)) { openSystemSetting("overlay"); return; }
@@ -198,7 +216,11 @@ public class MainActivity extends Activity {
         }
     }
 
-    public void openSystemSetting(String which) {
+    public void openSystemSetting(final String which) {
+        onUi(new Runnable() { @Override public void run() { openSystemSettingUi(which); } });
+    }
+
+    private void openSystemSettingUi(String which) {
         try {
             switch (which) {
                 case "usage":
@@ -249,23 +271,45 @@ public class MainActivity extends Activity {
 
     /** Asks for the one runtime permission the app itself needs to be visible. */
     public void askNotifications() {
-        try {
-            if (Build.VERSION.SDK_INT >= 33) requestPerm("notifications");
-        } catch (Throwable t) { }
+        onUi(new Runnable() { @Override public void run() {
+            try {
+                if (Build.VERSION.SDK_INT >= 33) requestPermUi("notifications");
+            } catch (Throwable t) { }
+        } });
     }
 
     /** Starts tracking only when location is already granted; a foreground service cannot start without it. */
     public void startChildService() {
-        if (!permGranted("location")) { requestPerm("location"); return; }
-        Intent s = new Intent(this, ChildService.class);
-        try {
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
-        } catch (Throwable t) {
-            Toast.makeText(this, "مش قادر يبدأ التتبع دلوقتي", Toast.LENGTH_SHORT).show();
-        }
+        onUi(new Runnable() { @Override public void run() {
+            if (!permGranted("location")) { requestPermUi("location"); return; }
+            Intent s = new Intent(MainActivity.this, ChildService.class);
+            try {
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
+            } catch (Throwable t) {
+                Toast.makeText(MainActivity.this, "مش قادر يبدأ التتبع دلوقتي", Toast.LENGTH_SHORT).show();
+            }
+        } });
     }
 
-    public void stopChildService() { stopService(new Intent(this, ChildService.class)); }
+    public void stopChildService() {
+        onUi(new Runnable() { @Override public void run() {
+            stopService(new Intent(MainActivity.this, ChildService.class));
+        } });
+    }
+
+    @Override protected void onDestroy() {
+        dead = true;
+        // a background call can still be holding the old activity: nothing it posts now may land
+        try {
+            if (web != null) {
+                web.stopLoading();
+                web.setWebViewClient(new WebViewClient());
+                web.destroy();
+            }
+        } catch (Throwable t) { }
+        web = null;
+        super.onDestroy();
+    }
 
     @Override public void onBackPressed() {
         if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();

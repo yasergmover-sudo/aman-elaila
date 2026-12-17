@@ -37,7 +37,7 @@ public class ChildService extends Service implements LocationListener {
         p = new Prefs(this);
         h = new Handler(Looper.getMainLooper());
         channel();
-        startForegroundCompat();
+        if (!startForegroundCompat()) return;   // nothing below may run in a service that is stopping
         lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         startUpdates();
         h.postDelayed(tick, 30000);
@@ -80,7 +80,7 @@ public class ChildService extends Service implements LocationListener {
                 : new Notification.Builder(this);
     }
 
-    private void startForegroundCompat() {
+    private boolean startForegroundCompat() {
         Notification n = build();
         try {
             if (Build.VERSION.SDK_INT >= 29) {
@@ -88,9 +88,11 @@ public class ChildService extends Service implements LocationListener {
             } else {
                 startForeground(ID, n);
             }
+            return true;
         } catch (Throwable t) {
             p.put("fgs_error", String.valueOf(t));
             stopSelf();
+            return false;
         }
     }
 
@@ -108,6 +110,8 @@ public class ChildService extends Service implements LocationListener {
             if (last != null) save(last);
         } catch (SecurityException e) {
             p.put("loc_error", "no permission");
+        } catch (Throwable t) {
+            p.put("loc_error", String.valueOf(t));   // no provider on this phone, or the OEM said no
         }
     }
 
@@ -167,8 +171,13 @@ public class ChildService extends Service implements LocationListener {
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            p.put("last_seen", String.valueOf(System.currentTimeMillis()));
-            if (h != null) h.postDelayed(this, 30000);
+            try {
+                p.put("last_seen", String.valueOf(System.currentTimeMillis()));
+            } catch (Throwable t) {
+                // a failed write must not stop the clock: the next tick tries again
+            } finally {
+                if (h != null) h.postDelayed(this, 30000);
+            }
         }
     };
 
@@ -421,7 +430,19 @@ public class ChildService extends Service implements LocationListener {
     }
 
     /** A parent ping rings out loud for a few seconds, so it is noticed even in a bag. */
+    /** One ping at a time: a second one stops the first instead of talking over it. */
+    private android.media.Ringtone ringing;
+    private final Runnable stopRing = new Runnable() {
+        @Override public void run() { stopRinging(); }
+    };
+
+    private void stopRinging() {
+        try { if (ringing != null) { ringing.stop(); } } catch (Throwable t) { }
+        ringing = null;
+    }
+
     private void ring() {
+        stopRinging();   // a ping that arrives while the last one is still sounding takes over
         try {
             android.media.Ringtone r = android.media.RingtoneManager.getRingtone(
                     this, android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM));
@@ -429,7 +450,13 @@ public class ChildService extends Service implements LocationListener {
                     android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION));
             if (r != null) {
                 if (Build.VERSION.SDK_INT >= 28) r.setLooping(false);
+                ringing = r;
                 r.play();
+                // a ringtone that loops on an old phone would never stop on its own
+                if (h != null) {
+                    h.removeCallbacks(stopRing);
+                    h.postDelayed(stopRing, 8000);
+                }
             }
             // no vibration anywhere in this app - the sound alone is the alert
         } catch (Throwable t) { }
@@ -634,6 +661,8 @@ public class ChildService extends Service implements LocationListener {
     @Override public void onProviderDisabled(String s) { p.put("loc_provider_off", s); }
 
     @Override public void onDestroy() {
+        stopRinging();
+        if (h != null) h.removeCallbacks(stopRing);
         try { if (lm != null) lm.removeUpdates(this); } catch (Throwable t) { }
         if (h != null) { h.removeCallbacks(tick); h.removeCallbacks(watch); h.removeCallbacks(sync); }
         super.onDestroy();

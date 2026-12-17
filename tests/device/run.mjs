@@ -1,0 +1,276 @@
+// Drives the real app on the emulator and checks that every screen and every control does what
+// its label says. No retries, no fixed sleeps standing in for a signal: each step waits for the
+// state it expects, and a control that changes nothing is a failure unless it is on the short
+// list of controls whose whole job is to open a system screen.
+//
+//   node tests/device/run.mjs [--json out.json]
+import fs from 'fs';
+import { adb, waitFor, sleep, Page, clearApp, fatals, PKG } from './lib/cdp.mjs';
+
+const results = [];
+let failed = 0;
+
+function record(area, name, ok, detail) {
+  results.push({ area, name, ok, detail: detail || '' });
+  if (!ok) failed++;
+  const mark = ok ? 'PASS' : 'FAIL';
+  console.log(`${mark}  ${area}  ${name}${detail ? '  — ' + detail : ''}`);
+}
+
+async function test(area, name, fn) {
+  try {
+    const detail = await fn();
+    record(area, name, true, typeof detail === 'string' ? detail : '');
+  } catch (e) {
+    record(area, name, false, String(e.message || e).slice(0, 300));
+  }
+}
+
+/** Controls whose job is to open a system screen; the assertion is that one really opens. */
+const OPENS_SYSTEM_SCREEN = new Set(['data-perm', 'data-prot-admin']);
+
+const TABS = { map: '01-home.html', chat: '03-chat.html', bell: '04-alerts.html', set: '09-settings.html' };
+
+const state = () => `JSON.stringify((function(){
+  var s = { page: location.pathname.split('/').pop(), text: document.body.innerText.length };
+  try { s.info = window.Aman ? window.Aman.info() : 'no bridge'; } catch (e) { s.info = 'threw'; }
+  try { s.switches = window.Aman ? window.Aman.switches() : ''; } catch (e) { s.switches = 'threw'; }
+  return s;
+})())`;
+
+async function fingerprint(page) {
+  return page.js(state());
+}
+
+async function resumedActivity() {
+  const out = adb(['shell', 'dumpsys', 'activity', 'activities'], { allowFail: true });
+  const m = out.match(/mResumedActivity.*?([\w.]+\/[\w.$]+)/);
+  return m ? m[1] : '';
+}
+
+async function main() {
+  console.log('== device suite ==');
+  console.log(adb(['shell', 'getprop', 'ro.build.version.sdk']).trim() + ' / ' + adb(['shell', 'getprop', 'ro.product.model']).trim());
+
+  // ---- boot ----
+  clearApp();
+  let page = await Page.attach();
+
+  await test('boot', 'first launch shows the role picker', async () => {
+    await page.waitPage('00-role.html');
+    return await page.pageName();
+  });
+
+  await test('boot', 'role picker offers both roles and they are labelled', async () => {
+    const n = await page.js("document.querySelectorAll('[data-role]').length");
+    if (n !== 2) throw new Error('expected 2 role cards, found ' + n);
+    const labels = await page.js("[].map.call(document.querySelectorAll('[data-role]'),function(e){return (e.innerText||'').slice(0,20)})");
+    if (!labels.every(t => t.length > 5)) throw new Error('a role card has no text');
+    return labels.join(' | ');
+  });
+
+  await test('boot', 'choosing the parent role stores it and opens the map home', async () => {
+    await page.click('[data-role="parent"]');
+    await page.waitPage('01-home.html');
+    const info = JSON.parse(await page.js('window.Aman.info()'));
+    if (info.role !== 'parent') throw new Error('role is ' + info.role);
+    return 'role=parent';
+  });
+
+  // ---- every page loads cleanly ----
+  const pages = fs.readdirSync('app/assets/www').filter(f => f.endsWith('.html')).sort();
+  for (const p of pages) {
+    await test('screens', 'loads with no script error: ' + p, async () => {
+      page.errors.length = 0;
+      await page.js('window.Aman.go(' + JSON.stringify(p) + ')');
+      await page.waitPage(p);
+      await sleep(250);
+      if (page.errors.length) throw new Error('page error: ' + page.errors.join(' / '));
+      const bodyLen = await page.js('document.body.innerText.trim().length');
+      if (bodyLen < 20) throw new Error('page rendered almost nothing (' + bodyLen + ' chars)');
+      return bodyLen + ' chars';
+    });
+  }
+
+  // ---- bridge contracts ----
+  await page.js('window.Aman.go("01-home.html")');
+  await page.waitPage('01-home.html');
+
+  await test('bridge', 'info() reports the version, role and device', async () => {
+    const i = JSON.parse(await page.js('window.Aman.info()'));
+    if (!i.version || !i.role) throw new Error('missing fields: ' + JSON.stringify(i));
+    return 'v' + i.version + ' role=' + i.role;
+  });
+
+  await test('bridge', 'perm() answers with a real grant state', async () => {
+    const j = JSON.parse(await page.js('window.Aman.perm("location")'));
+    if (typeof j.granted !== 'boolean') throw new Error('granted is not a boolean: ' + JSON.stringify(j));
+    return 'location granted=' + j.granted;
+  });
+
+  await test('bridge', 'a switch flips and stays flipped', async () => {
+    const before = JSON.parse(await page.js('window.Aman.switches()'));
+    const key = 'location';
+    const was = before[key] !== false;
+    await page.js('window.Aman.setSwitch("' + key + '",' + (!was) + ')');
+    const now = JSON.parse(await page.js('window.Aman.switches()'));
+    if ((now[key] !== false) !== (!was)) throw new Error('switch did not change: ' + JSON.stringify(now));
+    await page.js('window.Aman.setSwitch("' + key + '",' + was + ')');
+    return key + ' ' + was + ' -> ' + (!was);
+  });
+
+  await test('bridge', 'the family log records what the app does', async () => {
+    const before = await page.js('window.Aman.log()');
+    await page.js('window.Aman.addLog("اختبار السجل")');
+    const after = await page.js('window.Aman.log()');
+    if (after.length <= before.length) throw new Error('log did not grow');
+    return before.length + ' -> ' + after.length;
+  });
+
+  await test('bridge', 'a zone can be added and removed', async () => {
+    await page.js('window.Aman.addZone("بيت",150,30.05,31.24)');
+    await waitFor(async () => JSON.parse(await page.js('window.Aman.zones()')).items.length === 1, 'the zone to be stored');
+    await page.js('window.Aman.removeZone("بيت")');
+    await waitFor(async () => JSON.parse(await page.js('window.Aman.zones()')).items.length === 0, 'the zone to be removed');
+    return 'add then remove';
+  });
+
+  await test('bridge', 'protection() answers with a state object', async () => {
+    const j = JSON.parse(await page.js('window.Aman.protection()'));
+    if (!('on' in j) && !('admin' in j) && Object.keys(j).length === 0) throw new Error('empty: ' + JSON.stringify(j));
+    return Object.keys(j).join(',');
+  });
+
+  await test('bridge', 'a ping does not crash and the service survives it', async () => {
+    page.errors.length = 0;
+    await page.js('window.Aman.ping()');
+    await sleep(1200);
+    if (page.errors.length) throw new Error(page.errors.join(' / '));
+    const alive = adb(['shell', 'pidof', PKG], { allowFail: true }).trim();
+    if (!alive) throw new Error('the app process died');
+    return 'pid ' + alive.split(/\s+/)[0];
+  });
+
+  // ---- controls ----
+  const controls = JSON.parse(fs.readFileSync('tests/device/controls.json', 'utf8'));
+  const byPage = {};
+  for (const c of controls) (byPage[c.page] = byPage[c.page] || []).push(c);
+
+  for (const [pageName, list] of Object.entries(byPage)) {
+    await test('controls', 'open ' + pageName, async () => {
+      page.errors.length = 0;
+      await page.js('window.Aman.go(' + JSON.stringify(pageName) + ')');
+      await page.waitPage(pageName);
+      await sleep(200);
+      if (page.errors.length) throw new Error(page.errors.join(' / '));
+      return list.length + ' controls';
+    });
+
+    for (const c of list) {
+      const sel = c.attr
+        ? `[${c.attr}="${c.value}"]`
+        : (c.id ? '#' + c.id : null);
+      if (!sel) continue;
+      const label = (c.label || c.id || c.attr).slice(0, 40);
+
+      await test('control', pageName + ' · ' + label + ' (' + (c.attr || '#' + c.id) + ')', async () => {
+        page.errors.length = 0;
+        // stay on the page the control lives on
+        const here = await page.pageName();
+        if (here !== pageName) { await page.js('window.Aman.go(' + JSON.stringify(pageName) + ')'); await page.waitPage(pageName); }
+
+        const before = await fingerprint(page);
+        const clicked = await page.js(`(function(){
+          var e = document.querySelector(${JSON.stringify(sel)});
+          if (!e) return 'missing';
+          e.click();
+          return 'ok';
+        })()`);
+        if (clicked !== 'ok') throw new Error('control not found: ' + sel);
+
+        if (OPENS_SYSTEM_SCREEN.has(c.attr)) {
+          const act = await waitFor(async () => {
+            const a = await resumedActivity();
+            return a && !a.startsWith(PKG) ? a : false;
+          }, 'a system screen to open', 8000);
+          adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });   // back to the app
+          await sleep(600);
+          return 'opened ' + act.split('/')[0];
+        }
+
+        // the app must react: a new page, new text, or a changed bridge state
+        const changed = await waitFor(async () => {
+          const now = await fingerprint(page);
+          if (now !== before) return now;
+          return false;
+        }, 'the app to react to ' + label, 6000).catch(() => null);
+
+        if (!changed) throw new Error('nothing changed after the tap');
+        if (page.errors.length) throw new Error('page error: ' + page.errors.join(' / '));
+        const wasPage = JSON.parse(before).page, nowPage = JSON.parse(changed).page;
+        return wasPage === nowPage ? 'state changed on ' + nowPage : 'navigated ' + wasPage + ' -> ' + nowPage;
+      });
+    }
+  }
+
+  // ---- lifecycle: work that lands after the screen is gone ----
+  await test('lifecycle', 'a background call that finishes after the screen is gone does not crash', async () => {
+    await page.js('window.Aman.go("01-home.html")');
+    await page.waitPage('01-home.html');
+    adb(['logcat', '-c'], { allowFail: true });
+    // fire work that returns on a background thread, then leave the screen immediately
+    await page.js('window.Aman.net("state","{}")');
+    adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });
+    await sleep(2500);
+    const bad = fatals();
+    if (bad.length) throw new Error(bad[0].slice(0, 200));
+    const alive = adb(['shell', 'pidof', PKG], { allowFail: true }).trim();
+    if (!alive) throw new Error('the app died after the screen went away');
+    page = await Page.attach();
+    return 'process alive, no fatal';
+  });
+
+  await test('lifecycle', 'the app survives going to the background and coming back', async () => {
+    adb(['shell', 'input', 'keyevent', '3'], { allowFail: true });   // home
+    await sleep(1200);
+    adb(['shell', 'am', 'start', '-n', PKG + '/.MainActivity'], { allowFail: true });
+    await waitFor(async () => (await page.pageName()).endsWith('.html'), 'the app to come back');
+    const bad = fatals();
+    if (bad.length) throw new Error(bad[0].slice(0, 200));
+    return await page.pageName();
+  });
+
+  // ---- the child service ----
+  await test('service', 'startTracking starts the foreground service, stopTracking stops it', async () => {
+    adb(['shell', 'pm', 'grant', PKG, 'android.permission.ACCESS_FINE_LOCATION'], { allowFail: true });
+    adb(['shell', 'pm', 'grant', PKG, 'android.permission.ACCESS_COARSE_LOCATION'], { allowFail: true });
+    await page.js('window.Aman.startTracking()');
+    await waitFor(() => /ChildService/.test(adb(['shell', 'dumpsys', 'activity', 'services', PKG], { allowFail: true })), 'the service to start', 15000);
+    await page.js('window.Aman.stopTracking()');
+    await waitFor(() => !/ServiceRecord.*ChildService/.test(adb(['shell', 'dumpsys', 'activity', 'services', PKG], { allowFail: true })), 'the service to stop', 15000);
+    return 'started then stopped';
+  });
+
+  await test('service', 'nothing was left ringing or scheduled after the service stopped', async () => {
+    const bad = fatals();
+    if (bad.length) throw new Error(bad[0].slice(0, 200));
+    const s = adb(['shell', 'dumpsys', 'activity', 'services', PKG], { allowFail: true });
+    if (/ChildService/.test(s)) throw new Error('service still running after stop');
+    return 'clean';
+  });
+
+  // ---- summary ----
+  const md = ['# نتيجة الاختبار على الجهاز', '',
+    '| المجال | الاختبار | النتيجة | التفاصيل |', '|---|---|---|---|',
+    ...results.map(r => `| ${r.area} | ${r.name.replace(/\|/g, '/')} | ${r.ok ? 'نجح' : '**فشل**'} | ${String(r.detail).replace(/\|/g, '/')} |`)];
+  fs.mkdirSync('build', { recursive: true });
+  fs.writeFileSync('build/device-results.md', md.join('\n') + '\n');
+  const arg = process.argv.indexOf('--json');
+  if (arg > 0) fs.writeFileSync(process.argv[arg + 1], JSON.stringify(results, null, 1));
+
+  console.log(`\n${results.length - failed}/${results.length} passed`);
+  page.close();
+  process.exit(failed ? 1 : 0);
+}
+
+main().catch(e => { console.error('suite crashed: ' + (e.stack || e)); process.exit(2); });

@@ -1,0 +1,1145 @@
+[
+ {
+  "page": "00-role.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-role",
+  "value": "parent",
+  "label": "ده جهاز ولي الأمر بتتابع منه العيلة وتتحكم في ",
+  "wiredBy": "[data-role]"
+ },
+ {
+  "page": "00-role.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-role",
+  "value": "child",
+  "label": "ده جهاز الطفل بيشارك الموقع ويبعت «أنا بخير» و",
+  "wiredBy": "[data-role]"
+ },
+ {
+  "page": "01-home.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "map",
+  "label": "الخريطة",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "01-home.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "chat",
+  "label": "المحادثات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "01-home.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "bell",
+  "label": "التنبيهات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "01-home.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "set",
+  "label": "الإعدادات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "03-chat.html",
+  "tag": "input",
+  "id": "chat-input",
+  "attr": "",
+  "value": "",
+  "label": "",
+  "wiredBy": "#chat-input"
+ },
+ {
+  "page": "03-chat.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-chat-send",
+  "value": "",
+  "label": "",
+  "wiredBy": "[data-chat-send]"
+ },
+ {
+  "page": "04-alerts.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-ping",
+  "value": "",
+  "label": "اطمن عليه",
+  "wiredBy": "[data-ping]"
+ },
+ {
+  "page": "04-alerts.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "map",
+  "label": "الخريطة",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "04-alerts.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "chat",
+  "label": "المحادثات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "04-alerts.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "bell",
+  "label": "التنبيهات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "04-alerts.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "set",
+  "label": "الإعدادات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-prot-admin",
+  "value": "",
+  "label": "مدير الجهاز",
+  "wiredBy": "[data-prot-admin]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-remote-lock",
+  "value": "",
+  "label": "اقفل موبايل الطفل دلوقتي",
+  "wiredBy": "[data-remote-lock]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-push-settings",
+  "value": "",
+  "label": "احفظ وابعت للطفل",
+  "wiredBy": "[data-push-settings]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "span",
+  "id": "",
+  "attr": "data-skin",
+  "value": "shield",
+  "label": "أمان",
+  "wiredBy": "[data-skin]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "span",
+  "id": "",
+  "attr": "data-skin",
+  "value": "notepad",
+  "label": "مفكرة",
+  "wiredBy": "[data-skin]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "span",
+  "id": "",
+  "attr": "data-skin",
+  "value": "calc",
+  "label": "آلة حاسبة",
+  "wiredBy": "[data-skin]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "span",
+  "id": "",
+  "attr": "data-skin",
+  "value": "tools",
+  "label": "أدوات",
+  "wiredBy": "[data-skin]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "span",
+  "id": "",
+  "attr": "data-skin",
+  "value": "clock",
+  "label": "ساعة",
+  "wiredBy": "[data-skin]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "span",
+  "id": "",
+  "attr": "data-skin",
+  "value": "weather",
+  "label": "طقس",
+  "wiredBy": "[data-skin]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "span",
+  "id": "",
+  "attr": "data-skin",
+  "value": "wallet",
+  "label": "محفظة",
+  "wiredBy": "[data-skin]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "input",
+  "id": "skin-name",
+  "attr": "",
+  "value": "",
+  "label": "",
+  "wiredBy": "#skin-name"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-skin-name",
+  "value": "",
+  "label": "احفظ الاسم",
+  "wiredBy": "[data-skin-name]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "location",
+  "label": "الموقع المباشربيتبعت كل ٣٠ ثانية",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "history",
+  "label": "سجل المواقعبنحفظ آخر ٣٠ يوم",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "zones",
+  "label": "النطاقات الآمنةتنبيه لما يخرج أو يرجع",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "gpsalert",
+  "label": "تنبيه لو قفل الـ GPSيوصل على طول",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "netpause",
+  "label": "اقفل النتالمحادثة بتفضل شغالة · بيبان مفتاح VP",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "dnsfilter",
+  "label": "فلترة المواقع (تجريبية)بتقفل مواقع البالغين من",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "netalert",
+  "label": "تنبيه لو قفل النتآخر ظهور بدل الموقع",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "weekly",
+  "label": "تقرير وقت الشاشةتقرير يومي وأسبوعي",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "bedtime",
+  "label": "قفل وقت النوم٩:٣٠م – ٧:٠٠ص",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "appblock",
+  "label": "إيقاف أو حذف تطبيقمحتاج صلاحية مدير الجهاز",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "notif",
+  "label": "قراءة الإشعاراتبيشتغل لما يوسف يوافق كمان",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "gallery",
+  "label": "معرض الصوربيشتغل لما يوسف يوافق كمان سجل المكا",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "calls",
+  "label": "سجل المكالماتمين اتصل ومتى · بيشتغل لما الطفل ",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "sms",
+  "label": "الرسائل النصيةبيشتغل لما الطفل يوافق كمان",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "installblock",
+  "label": "منع تثبيت تطبيقات جديدةبيشتغل على موبايل «مالك",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-allow-installs",
+  "value": "",
+  "label": "افتح ساعة",
+  "wiredBy": "[data-allow-installs]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "16-gallery.html",
+  "label": "افتح معرض الطفل‹",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "input",
+  "id": "msg-text",
+  "attr": "",
+  "value": "",
+  "label": "",
+  "wiredBy": "#msg-text"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-screen-msg",
+  "value": "",
+  "label": "ابعت على شاشته",
+  "wiredBy": "[data-screen-msg]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "input",
+  "id": "cmd-app",
+  "attr": "",
+  "value": "",
+  "label": "",
+  "wiredBy": "#cmd-app"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-cmd",
+  "value": "open",
+  "label": "افتح",
+  "wiredBy": "[data-cmd]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-cmd",
+  "value": "home",
+  "label": "الرئيسية",
+  "wiredBy": "[data-cmd]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-cmd",
+  "value": "lock",
+  "label": "اقفل الشاشة",
+  "wiredBy": "[data-cmd]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-cmd",
+  "value": "close",
+  "label": "اقفل التطبيق",
+  "wiredBy": "[data-cmd]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "span",
+  "id": "",
+  "attr": "data-retention",
+  "value": "7",
+  "label": "أسبوع",
+  "wiredBy": "[data-retention]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "span",
+  "id": "",
+  "attr": "data-retention",
+  "value": "30",
+  "label": "شهر",
+  "wiredBy": "[data-retention]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-wipe",
+  "value": "",
+  "label": "امسح كل السجلات",
+  "wiredBy": "[data-wipe]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "map",
+  "label": "الخريطة",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "chat",
+  "label": "المحادثات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "bell",
+  "label": "التنبيهات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "05-control.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "set",
+  "label": "الإعدادات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "06-zones.html",
+  "tag": "input",
+  "id": "zone-name",
+  "attr": "",
+  "value": "",
+  "label": "",
+  "wiredBy": "#zone-name"
+ },
+ {
+  "page": "06-zones.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-zone-add",
+  "value": "",
+  "label": "أضف هنا",
+  "wiredBy": "[data-zone-add]"
+ },
+ {
+  "page": "07-screentime.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "09-settings.html",
+  "label": "",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "07-screentime.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-refresh-limits",
+  "value": "",
+  "label": "",
+  "wiredBy": "[data-refresh-limits]"
+ },
+ {
+  "page": "07-screentime.html",
+  "tag": "span",
+  "id": "",
+  "attr": "data-limit-minus",
+  "value": "",
+  "label": "−",
+  "wiredBy": "[data-limit-minus]"
+ },
+ {
+  "page": "07-screentime.html",
+  "tag": "span",
+  "id": "",
+  "attr": "data-limit-plus",
+  "value": "",
+  "label": "+",
+  "wiredBy": "[data-limit-plus]"
+ },
+ {
+  "page": "07-screentime.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "limit",
+  "label": "الحد اليوميبيتوقف لما يخلص",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "07-screentime.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "applimits",
+  "label": "حد لكل تطبيقكل تطبيق وله وقته لوحده",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "07-screentime.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-caps-save",
+  "value": "",
+  "label": "حفظ على موبايل الطفل",
+  "wiredBy": "[data-caps-save]"
+ },
+ {
+  "page": "07-screentime.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "bedtime",
+  "label": "قفل وقت النومقفل تلقائي في الميعاد",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "18-selfcheck.html",
+  "label": "فحص الجهازكل ميزة شغالة ولا لأ على الجهاز ده",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "20-family-code.html",
+  "label": "كود العيلةتشوفه وتنسخه",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sw",
+  "value": "nsfw",
+  "label": "كشف الصور غير اللائقةبيتحقق من الإعدادات…",
+  "wiredBy": "[data-sw]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nsfw-dl",
+  "value": "",
+  "label": "نزّل الموديل (٢٣ ميجا)",
+  "wiredBy": "[data-nsfw-dl]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nsfw-scan",
+  "value": "",
+  "label": "افحص دلوقتي",
+  "wiredBy": "[data-nsfw-scan]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-update-check",
+  "value": "",
+  "label": "دوّر على تحديث",
+  "wiredBy": "[data-update-check]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-update-install",
+  "value": "",
+  "label": "ثبّت النسخة الجديدة",
+  "wiredBy": "[data-update-install]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "14-family.html",
+  "label": "ربط العيلة كود العيلة اللي بيوصل الموبايلات",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "13-setup.html",
+  "label": "إعداد الصلاحياتحالة كل صلاحية على جهاز الطفل",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "map",
+  "label": "الخريطة",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "chat",
+  "label": "المحادثات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "bell",
+  "label": "التنبيهات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "set",
+  "label": "الإعدادات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "10-child-home.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-checkin",
+  "value": "ok",
+  "label": "أنا بخير",
+  "wiredBy": "[data-checkin]"
+ },
+ {
+  "page": "10-child-home.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-checkin",
+  "value": "sos",
+  "label": "مش بخير",
+  "wiredBy": "[data-checkin]"
+ },
+ {
+  "page": "10-child-home.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "10-child-home.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "11-consent.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-prot-admin",
+  "value": "",
+  "label": "فعّل مدير الجهاز",
+  "wiredBy": "[data-prot-admin]"
+ },
+ {
+  "page": "11-consent.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-prot-refresh",
+  "value": "",
+  "label": "حدّث الحالة",
+  "wiredBy": "[data-prot-refresh]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "10-child-home.html",
+  "label": "",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "map",
+  "label": "الخريطة",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "chat",
+  "label": "المحادثات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "bell",
+  "label": "التنبيهات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "13-setup.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "set",
+  "label": "الإعدادات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "14-family.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "09-settings.html",
+  "label": "",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "14-family.html",
+  "tag": "input",
+  "id": "fam-name",
+  "attr": "",
+  "value": "",
+  "label": "",
+  "wiredBy": "#fam-name"
+ },
+ {
+  "page": "14-family.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-fam-create",
+  "value": "",
+  "label": "اعمل العيلة وطلّع الكود",
+  "wiredBy": "[data-fam-create]"
+ },
+ {
+  "page": "14-family.html",
+  "tag": "input",
+  "id": "join-code",
+  "attr": "",
+  "value": "",
+  "label": "",
+  "wiredBy": "#join-code"
+ },
+ {
+  "page": "14-family.html",
+  "tag": "input",
+  "id": "join-name",
+  "attr": "",
+  "value": "",
+  "label": "",
+  "wiredBy": "#join-name"
+ },
+ {
+  "page": "14-family.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-fam-join",
+  "value": "",
+  "label": "انضم للعيلة",
+  "wiredBy": "[data-fam-join]"
+ },
+ {
+  "page": "14-family.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "map",
+  "label": "الخريطة",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "14-family.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "chat",
+  "label": "المحادثات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "14-family.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "bell",
+  "label": "التنبيهات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "14-family.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "set",
+  "label": "الإعدادات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "15-child-intro.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-intro-start",
+  "value": "",
+  "label": "فهمت، كمّل",
+  "wiredBy": "[data-intro-start]"
+ },
+ {
+  "page": "16-gallery.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "05-control.html",
+  "label": "",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "16-gallery.html",
+  "tag": "a",
+  "id": "gal-download",
+  "attr": "",
+  "value": "",
+  "label": "حمّل الصورة",
+  "wiredBy": "#gal-photo-card"
+ },
+ {
+  "page": "18-selfcheck.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "09-settings.html",
+  "label": "",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "18-selfcheck.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sc-refresh",
+  "value": "",
+  "label": "",
+  "wiredBy": "[data-sc-refresh]"
+ },
+ {
+  "page": "19-wizard.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-wz-role",
+  "value": "parent",
+  "label": "ده جهاز ولي أمر",
+  "wiredBy": "[data-wz-role]"
+ },
+ {
+  "page": "19-wizard.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-wz-role",
+  "value": "child",
+  "label": "ده جهاز طفل",
+  "wiredBy": "[data-wz-role]"
+ },
+ {
+  "page": "19-wizard.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-wz-create",
+  "value": "",
+  "label": "اعمل عيلة جديدة وطلع كود",
+  "wiredBy": "[data-wz-create]"
+ },
+ {
+  "page": "19-wizard.html",
+  "tag": "input",
+  "id": "wz-code-in",
+  "attr": "",
+  "value": "",
+  "label": "",
+  "wiredBy": "page script"
+ },
+ {
+  "page": "19-wizard.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-wz-join",
+  "value": "",
+  "label": "ابعت طلب الانضمام",
+  "wiredBy": "[data-wz-join]"
+ },
+ {
+  "page": "19-wizard.html",
+  "tag": "div",
+  "id": "wz-next",
+  "attr": "data-wz-next",
+  "value": "",
+  "label": "التالي",
+  "wiredBy": "[data-wz-next]"
+ },
+ {
+  "page": "19-wizard.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-wz-skip",
+  "value": "",
+  "label": "تخطّي الإعداد",
+  "wiredBy": "[data-wz-skip]"
+ },
+ {
+  "page": "20-family-code.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "09-settings.html",
+  "label": "",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "20-family-code.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-fc-copy",
+  "value": "",
+  "label": "انسخ الكود",
+  "wiredBy": "[data-fc-copy]"
+ }
+]
