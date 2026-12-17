@@ -226,20 +226,16 @@
   // ---------- parent home: three honest states, refreshed while it is open ----------
   var homeMembers = null, homeDevices = null, homeFailed = false, homeTimer = null;
 
-  function homeClock(d) {
-    var h = d.getHours(), m = d.getMinutes();
-    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
-  }
-
   /** Approved child members: a child who joined but has not sent a location yet still counts. */
   function homeChildMembers() {
-    var out = [], docs = homeMembers || [];
+    var out = { approved: [], pending: [] }, docs = homeMembers || [];
     for (var i = 0; i < docs.length; i++) {
       var f = (docs[i] && docs[i].fields) || {};
       var approved = !!(f.approved && f.approved.booleanValue);
       var role = (f.role && f.role.stringValue) || 'child';
-      if (!approved || role === 'parent') continue;
-      out.push((f.name && f.name.stringValue) || 'جهاز طفل');
+      if (role === 'parent') continue;
+      var name = (f.name && f.name.stringValue) || 'جهاز طفل';
+      if (approved) out.approved.push(name); else out.pending.push(name);
     }
     return out;
   }
@@ -250,8 +246,8 @@
       var f = (devs[i] && devs[i].fields) || {};
       if (((f.role && f.role.stringValue) || 'child') === 'parent') continue;
       var raw = f.ts && (f.ts.timestampValue || f.ts.integerValue || f.ts.doubleValue);
-      var when = null;
-      if (raw) { var t = new Date(typeof raw === 'string' ? raw : Number(raw)); if (!isNaN(t.getTime())) when = t; }
+      var when = raw ? toDate(raw) : null;
+      if (when && isNaN(when.getTime())) when = null;
       var braw = f.battery && (f.battery.integerValue !== undefined ? f.battery.integerValue : f.battery.doubleValue);
       var bat = (braw === undefined || braw === null || isNaN(Number(braw))) ? null : Number(braw);
       kids.push({ name: (f.deviceName && f.deviceName.stringValue) || 'جهاز', when: when, battery: bat });
@@ -276,8 +272,11 @@
       return;
     }
 
-    var kids = homeDevicesOfChildren(), members = homeChildMembers();
-    if (sub) sub.textContent = members.length ? (members.length + ' جهاز طفل على العيلة') : 'مفيش أطفال على العيلة';
+    var kids = homeDevicesOfChildren(), m = homeChildMembers(), members = m.approved;
+    if (sub) {
+      sub.textContent = members.length ? (members.length + ' جهاز طفل على العيلة')
+        : (m.pending.length ? 'جهاز مستني موافقتك' : 'مفيش أطفال على العيلة');
+    }
 
     if (kids.length) {
       var h = '';
@@ -287,7 +286,7 @@
           '<div class="av round" style="width:34px;height:34px;font-size:13px">' + esc(c.name.charAt(0)) + '</div>' +
           '<div class="grow"><div style="font-size:13px;font-weight:700">' + esc(c.name) + '</div>' +
           '<div style="font-size:10.5px;color:var(--ink3)">' +
-          (c.when ? 'آخر موقع وصل ' + homeClock(c.when) : 'لسه مجاش موقع من الجهاز ده') +
+          (c.when ? 'آخر موقع وصل ' + fmtTime(c.when) : 'لسه مجاش موقع من الجهاز ده') +
           (c.battery === null ? '' : ' · بطارية ' + c.battery + '٪') + '</div></div></div>';
       }
       el.innerHTML = h;
@@ -302,6 +301,14 @@
       return;
     }
 
+    if (m.pending.length) {
+      el.innerHTML = homeCard(
+        '<div style="font-size:15px;font-weight:700;margin-bottom:6px">فيه جهاز مستني موافقتك على الانضمام</div>' +
+        '<div style="font-size:12px;color:var(--ink3);line-height:1.85">الجهاز انضم بكود العيلة بس لسه محتاج موافقتك. افتح شاشة العيلة ووافق عليه، وبعدها هيبدأ يبعت موقعه.</div>' +
+        '<div class="btn" data-go="14-family.html" style="height:42px;margin-top:12px;display:flex;align-items:center;justify-content:center">افتح شاشة العيلة</div>');
+      return;
+    }
+
     el.innerHTML = homeCard(
       '<div style="font-size:15px;font-weight:700;margin-bottom:6px">لسه مفيش أطفال على العيلة دي</div>' +
       '<div style="font-size:12px;color:var(--ink3);line-height:1.85">أول ما تضيف جهاز طفل من شاشة العيلة ويوافق على الانضمام، هيظهر هنا بآخر موقع وآخر تحديث بعتهم هو.</div>' +
@@ -310,9 +317,12 @@
 
   /** Fetch, then keep fetching while this page is open: last fix and battery must not go stale. */
   function homeStart() {
-    if (!document.getElementById('home-live')) return;
+    var el = document.getElementById('home-live');
+    if (!el) return;
     homeMembers = null; homeDevices = null; homeFailed = false;
-    homePaint();
+    el.innerHTML = '<div style="font-size:12.5px;color:var(--ink3)">بنجيب بيانات العيلة…</div>';
+    var sub0 = document.getElementById('home-sub');
+    if (sub0) sub0.textContent = 'بنجيب البيانات…';
     net('members', {});
     net('devices', {});
     if (homeTimer) clearInterval(homeTimer);
@@ -1045,15 +1055,24 @@
   /* Time and date without Intl: an old engine may carry no ar-EG locale data,
      and the locale-aware formatter then throws or prints Latin digits. */
   function pad2(n) { return (n < 10 ? '٠' : '') + ar(n); }
+  /* Firestore's REST shape hands int64 back as a digit string: {"integerValue": "1700003600000"}.
+     new Date("1700003600000") is Invalid Date, so anything that formats a stored timestamp has to
+     go through here rather than trusting the type. */
+  function toDate(v) {
+    if (v === null || v === undefined || v === '') return new Date(0);
+    if (typeof v === 'number') return new Date(v);
+    var t = String(v);
+    return new Date(/^\d+$/.test(t) ? Number(t) : t);
+  }
   function fmtTime(ts) {
-    var d = new Date(ts || 0);
+    var d = toDate(ts);
     if (isNaN(d.getTime())) return '';
     var h = d.getHours(), h12 = h % 12;
     if (h12 === 0) h12 = 12;
     return ar(d.getDate()) + '/' + ar(d.getMonth() + 1) + ' ' + ar(h12) + ':' + pad2(d.getMinutes()) + (h < 12 ? ' ص' : ' م');
   }
   function fmtDateTime(ts) {
-    var d = new Date(ts || 0);
+    var d = toDate(ts);
     if (isNaN(d.getTime())) return '';
     return ar(d.getDate()) + '/' + ar(d.getMonth() + 1) + '/' + ar(d.getFullYear()) + ' · ' + fmtTime(ts).replace(/^[^ ]+ /, '');
   }
