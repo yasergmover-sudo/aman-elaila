@@ -49,7 +49,18 @@
       if (n2) n2.textContent = 'بنجيب كود جديد…';
       var res = {};
       try { res = JSON.parse(b().rotateCode()); } catch (err) { res = { ok: false }; }
-      if (n2) n2.textContent = res && res.ok ? 'الكود اتغيّر. الكود القديم مش بيدخّل حد خلاص.' : 'مقدرناش نغيّر الكود. جرّب تاني.';
+      if (n2) {
+        if (res && res.ok) {
+          var n = res.pendingCleared || 0;
+          n2.textContent = (res.sweep === 'failed')
+            ? 'الكود اتغيّر، بس مقدرناش نمسح الطلبات القديمة. شيلها من قايمة الطلبات بنفسك.'
+            : (n > 0
+                ? 'الكود اتغيّر، واتشالت ' + n + ' طلبات كانت مستنية بالكود القديم.'
+                : 'الكود اتغيّر. الكود القديم مش بيدخّل حد خلاص.');
+        } else {
+          n2.textContent = 'مقدرناش نغيّر الكود. جرّب تاني.';
+        }
+      }
       paint();
       return;
     }

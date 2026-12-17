@@ -242,6 +242,21 @@ const run = async () => {
   check('a request made with the current code can be approved',
         (await call('PATCH', `/families/${FAM}/members/uid-fresh`, { uid: MOM, body: doc({ role: str('child'), approved: bool(true), code: str(NEWCODE2), name: str('جديد') }) })).status, 'allow');
 
+  // --- a waiting phone that outlived a rotation gets itself out: this is the sequence the client
+  // fix performs (delete its own dead row, then join with the current code), and the rules allow it
+  check('a phone can delete its own dead waiting row',
+        (await call('DELETE', `/families/${FAM}/members/${PEND}`, { uid: PEND })).status, 'allow');
+  check('and then join with the current code',
+        (await call('PATCH', `/families/${FAM}/members/${PEND}`, { uid: PEND, body: doc({ role: str('child'), approved: bool(false), code: str(NEWCODE2), name: str('مستني') }) })).status, 'allow');
+
+  // --- the family document and the owner row are pinned, not just guarded
+  check('a parent cannot rewrite the owner of the family',
+        (await call('PATCH', `/families/${FAM}`, { uid: MOM, body: doc({ owner: str(KID1), code: str(NEWCODE2), name: str('عيلة') }) })).status, 'deny');
+  check('a parent cannot add a field to the family document',
+        (await call('PATCH', `/families/${FAM}`, { uid: MOM, body: doc({ owner: str(MOM), code: str(NEWCODE2), name: str('عيلة'), bonus: str('x') }) })).status, 'deny');
+  check('the owner row cannot be un-approved',
+        (await call('PATCH', `/families/${FAM}/members/${MOM}`, { uid: MOM, body: doc({ role: str('parent'), approved: bool(false), name: str('ماما') }) })).status, 'deny');
+
   // --- the numbers a parent reads cannot be forged by a modified child client
   check('a child can write its own usage',
         (await call('PATCH', `/families/${FAM}/usage/${KID1}`, { uid: KID1, body: doc({ totalMinutes: num(40), apps: str('[]'), installed: str('[]'), usageAccess: bool(true), dataMb: num(3), ts: num(Date.now()) }) })).status, 'allow');

@@ -190,6 +190,34 @@ public final class Store {
                 Net.Res alt = patch(p, "families/" + ("f" + typed) + "/members/" + uid(p), m);
                 if (alt.ok()) { f = "f" + typed; r = alt; }
             }
+            // A waiting row left over from before a rotation is dead: the update branch wants the
+            // stored code to be the family's current one, so re-joining with the right code is
+            // refused as an update. Delete our own dead row and create it again with the current
+            // code - a waiting row only, never an approved member's.
+            if (!r.ok() && r.code == 403) {
+                Net.Res cur = read(p, "families/" + f + "/members/" + uid(p));
+                boolean waiting = false, approvedAlready = false;
+                if (cur.ok()) {
+                    JSONObject cf = new JSONObject(cur.body).optJSONObject("fields");
+                    JSONObject ap = cf == null ? null : cf.optJSONObject("approved");
+                    approvedAlready = ap != null && ap.optBoolean("booleanValue", false);
+                    waiting = !approvedAlready;
+                }
+                if (approvedAlready) {
+                    // already in the family: that is not a wrong code
+                    JSONObject in = new JSONObject(ok());
+                    in.put("approved", true);
+                    return in.toString();
+                }
+                if (waiting) {
+                    Net.Res del = Net.call("DELETE",
+                            Net.DOCS + "families/" + f + "/members/" + uid(p) + "?key=" + Net.KEY, token(p), null);
+                    if (del.ok() || del.code == 404) {
+                        Net.Res again = patch(p, "families/" + f + "/members/" + uid(p), m);
+                        if (again.ok()) r = again;
+                    }
+                }
+            }
             if (!r.ok()) {
                 if (r.code == 403) return "{\"ok\":false,\"error\":\"codeRefused\"}";
                 return err("joinFamily", r);
@@ -235,8 +263,10 @@ public final class Store {
             // Rotation invalidates the requests made with the old code: drop the waiting rows, so
             // a parent is never shown a request that the rules will refuse to approve.
             int pendingCleared = 0;
+            boolean swept = false;
             try {
                 Net.Res list = read(p, "families/" + f + "/members");
+                swept = list.ok();
                 if (list.ok()) {
                     JSONArray docs = new JSONObject(list.body).optJSONArray("documents");
                     for (int i = 0; docs != null && i < docs.length(); i++) {
@@ -259,6 +289,9 @@ public final class Store {
             JSONObject res = new JSONObject(ok());
             res.put("oldIndexCleared", oldCleared);
             res.put("pendingCleared", pendingCleared);
+            // a rotation that could not sweep the old requests is not a clean success: the code
+            // changed, but the waiting rows it was supposed to kill are still there
+            res.put("sweep", swept ? "ok" : "failed");
             return res.toString();
         } catch (Exception ex) { return err("rotateCode", r); }
     }

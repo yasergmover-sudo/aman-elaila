@@ -142,7 +142,12 @@ service cloud.firestore {
       // it finds the family through codes/{typed} and the rules compare the typed code below.
       allow get:    if inFamily(fam);
       allow list:   if false;
-      allow update: if isParent(fam);
+      // a parent changes the code and the name; the owner and the creation time are not the
+      // client's to rewrite, and no new field may appear on the document
+      allow update: if isParent(fam) &&
+        request.resource.data.keys().hasOnly(['owner', 'code', 'codeUntil', 'name', 'created']) &&
+        request.resource.data.owner == resource.data.owner &&
+        (!('created' in resource.data) || request.resource.data.created == resource.data.created);
       allow delete: if false;
 
       match /members/{uid} {
@@ -170,7 +175,11 @@ service cloud.firestore {
         // family's current code. The checks that gate a create are run again here, where the
         // retried join actually lands.
         allow update: if (isParent(fam) &&
-                         (uid != famDoc(fam).data.owner || request.resource.data.role == resource.data.role) &&
+                         // the owner row stays an approved parent: un-approving it would leave a
+                         // family with nobody who can administer it
+                         (uid != famDoc(fam).data.owner ||
+                          (request.resource.data.role == resource.data.role &&
+                           request.resource.data.approved == true)) &&
                          (!(resource.data.approved == false && request.resource.data.approved == true) ||
                           !('code' in resource.data) ||
                           resource.data.code.upper() == famDoc(fam).data.code.upper())) ||
