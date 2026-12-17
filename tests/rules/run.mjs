@@ -146,8 +146,9 @@ const run = async () => {
         (await call('PATCH', `/families/${FAM}/devices/dev1`, { uid: KID1, body: doc(Object.assign({}, fix, { photo: str('base64...'), photoId: str('p1'), photoTs: num(Date.now()) })) })).status, 'allow');
 
   // --- usage, which had no rule block at all
+  // the shape pushUsage() really writes, field for field
   check('a child writes its own usage',
-        (await call('PATCH', `/families/${FAM}/usage/${KID1}`, { uid: KID1, body: doc({ minutes: num(30), ts: num(Date.now()) }) })).status, 'allow');
+        (await call('PATCH', `/families/${FAM}/usage/${KID1}`, { uid: KID1, body: doc({ totalMinutes: num(30), top: str('com.x'), apps: str('[]'), installed: str('[]'), usageAccess: bool(true), dataMb: num(2), ts: num(Date.now()) }) })).status, 'allow');
   check('a child reads its own usage', (await call('GET', `/families/${FAM}/usage/${KID1}`, { uid: KID1 })).status, 'allow');
   check('a parent reads usage', (await call('GET', `/families/${FAM}/usage`, { uid: MOM })).status, 'allow');
   check('a child cannot read another usage', (await call('GET', `/families/${FAM}/usage/${KID2}`, { uid: KID1 })).status, 'deny');

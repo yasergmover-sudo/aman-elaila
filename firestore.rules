@@ -178,10 +178,13 @@ service cloud.firestore {
            request.resource.data.role == resource.data.role &&
            request.resource.data.approved == resource.data.approved &&
            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'joined', 'code']) &&
-           ('code' in request.resource.data) &&
-           request.resource.data.code.upper() == famDoc(fam).data.code.upper() &&
-           (!('codeUntil' in famDoc(fam).data) ||
-            request.time.toMillis() < famDoc(fam).data.codeUntil));
+           // a rename alone is fine; a retried join that writes a code has to write the current,
+           // unexpired one, which is what makes a rotation invalidate the old request
+           (!('code' in request.resource.data.diff(resource.data).affectedKeys()) ||
+            (('code' in request.resource.data) &&
+             request.resource.data.code.upper() == famDoc(fam).data.code.upper() &&
+             (!('codeUntil' in famDoc(fam).data) ||
+              request.time.toMillis() < famDoc(fam).data.codeUntil))));
         allow delete: if isParent(fam) || uid == request.auth.uid;
       }
 
