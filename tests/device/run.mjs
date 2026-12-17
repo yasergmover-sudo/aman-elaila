@@ -182,11 +182,21 @@ async function main() {
   // ---- controls ----
   const controls = JSON.parse(fs.readFileSync('tests/device/controls.json', 'utf8'));
   const byPage = {};
-  for (const c of controls) (byPage[c.page] = byPage[c.page] || []).push(c);
+  // The role buttons on 00-role.html are not ordinary controls: tapping one changes the role
+  // stored on the device for everything that runs afterwards. On 17 Dec the sweep tapped the
+  // child button, the device became a child device, and the next 117 parent-page tests were
+  // correctly refused, which looked like 117 app failures. The boot group already proves the
+  // parent button works, so the sweep leaves these two alone.
+  for (const c of controls) {
+    if (c.attr === 'data-role') continue;
+    (byPage[c.page] = byPage[c.page] || []).push(c);
+  }
 
   for (const [pageName, list] of Object.entries(byPage)) {
     await test('controls', 'open ' + pageName, async () => {
       page.errors.length = 0;
+      // a parent page only opens for a parent device; put the role back if a stray tap moved it
+      await page.js('window.Aman.setRole("parent")');
       await page.js('window.Aman.go(' + JSON.stringify(pageName) + ')');
       await page.waitPage(pageName);
       await sleep(200);
