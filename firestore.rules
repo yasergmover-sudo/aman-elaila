@@ -37,6 +37,16 @@ service cloud.firestore {
              (!('ts' in request.resource.data) || request.resource.data.ts is number);
     }
 
+    // The family document's id is its first code ("f" + code), so a new code cannot change the
+    // id. This index maps a current code to its family; the member-create rule still compares the
+    // typed code with the family document's own code field, so a stale index entry proves nothing.
+    match /codes/{code} {
+      allow read:   if signedIn();
+      allow create: if isParent(request.resource.data.fam);
+      allow update: if isParent(resource.data.fam);
+      allow delete: if isParent(resource.data.fam);
+    }
+
     match /families/{fam} {
       // a parent creates the family; the code is what a second phone types in
       allow create: if signedIn() && request.resource.data.owner == request.auth.uid;

@@ -10,6 +10,7 @@
     <div style="font-size:11px;color:var(--ink3)">كود العيلة</div>
     <div id="fc-code" style="font-size:30px;font-weight:800;letter-spacing:6px;color:#7FE3CE;margin-top:8px">—</div>
     <div class="btn ghost sm" data-fc-copy style="height:38px;margin-top:12px">انسخ الكود</div>
+    <div class="btn ghost sm" data-fc-rotate style="height:38px;margin-top:8px;color:#F0BC6E">غيّر الكود</div>
   </div>
   <div class="card tight">
     <div class="row" style="border-bottom:0;padding:2px 0">
@@ -42,6 +43,16 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    if (t.closest('[data-fc-rotate]')) {
+      e.preventDefault();
+      var n2 = document.getElementById('fc-note');
+      if (n2) n2.textContent = 'بنجيب كود جديد…';
+      var res = {};
+      try { res = JSON.parse(b().rotateCode()); } catch (err) { res = { ok: false }; }
+      if (n2) n2.textContent = res && res.ok ? 'الكود اتغيّر. الكود القديم مش بيدخّل حد خلاص.' : 'مقدرناش نغيّر الكود. جرّب تاني.';
+      paint();
+      return;
+    }
     if (t.closest('[data-fc-copy]')) {
       e.preventDefault();
       var el = document.getElementById('fc-code');

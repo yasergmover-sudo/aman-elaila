@@ -143,9 +143,14 @@ public final class Updater {
         int code = -1;
         String url = "";
         long size = 0;
+        String sumsUrl = "";     // the release's SHA256SUMS.txt, published beside the APK
+        String apkName = "";
         String notes = "";
         boolean newer;
     }
+
+    /** No APK this app ships is anywhere near this; a bigger download is not our file. */
+    static final long MAX_BYTES = 60L * 1024 * 1024;
 
     static Info check(Context c, Prefs p) {
         Info info = new Info();
@@ -169,6 +174,8 @@ public final class Updater {
             String ver = "";
             String url = "";
             long size = 0;
+            String sumsUrl = "";
+            String apkNameFor = "";
             for (int r = 0; r < list.length(); r++) {
                 JSONObject rel = list.getJSONObject(r);
                 if (rel.optBoolean("draft") || rel.optBoolean("prerelease")) continue;
@@ -185,18 +192,23 @@ public final class Updater {
                         : new String[] { "aman-unified-" + v + ".apk", "aman-parent-" + v + ".apk" };
                 JSONArray assets = rel.optJSONArray("assets");
                 if (assets == null) continue;
-                for (int i = 0; i < assets.length() && url.isEmpty(); i++) {
+                String sums = "";
+                String apkName = "";
+                for (int i = 0; i < assets.length(); i++) {
                     JSONObject a = assets.getJSONObject(i);
                     String name = a.optString("name", "");
+                    if ("SHA256SUMS.txt".equals(name)) sums = a.optString("browser_download_url", "");
+                    if (!url.isEmpty()) continue;
                     for (int w = 0; w < want.length; w++) {
                         if (want[w].equals(name)) {
                             url = a.optString("browser_download_url", "");
                             size = a.optLong("size", 0);
+                            apkName = name;
                             break;
                         }
                     }
                 }
-                if (!url.isEmpty()) { o = rel; ver = v; break; }
+                if (!url.isEmpty()) { o = rel; ver = v; sumsUrl = sums; apkNameFor = apkName; break; }
             }
             // Nothing in the list carries an Android build. That is a failure to answer, not an
             // answer of "you are up to date", and the screen has to say so.
@@ -216,6 +228,8 @@ public final class Updater {
             info.code = remoteCode;
             info.url = url;
             info.size = size;
+            info.sumsUrl = sumsUrl;
+            info.apkName = apkNameFor;
             info.notes = firstLine(body);
             // versionCode is what Android uses; fall back to the dotted version when the release omits it
             info.newer = remoteCode > 0
@@ -249,7 +263,50 @@ public final class Updater {
         return new File(dir, "update.apk");
     }
 
-    static String download(Context c, String url, long expectSize) {
+    static String sha256(File f) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            InputStream in = new java.io.FileInputStream(f);
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+            in.close();
+            StringBuilder sb = new StringBuilder();
+            for (byte b : md.digest()) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) { return ""; }
+    }
+
+    /** The published SHA256SUMS.txt line for this APK, or "" when it cannot be read. */
+    static String publishedSum(String sumsUrl, String apkName) {
+        if (sumsUrl == null || sumsUrl.isEmpty() || apkName == null || apkName.isEmpty()) return "";
+        try {
+            HttpURLConnection conn = (HttpURLConnection) new URL(sumsUrl).openConnection();
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(20000);
+            conn.setRequestProperty("User-Agent", "aman-elaila-updater");
+            if (conn.getResponseCode() != 200) return "";
+            InputStream in = conn.getInputStream();
+            StringBuilder sb = new StringBuilder();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                sb.append(new String(buf, 0, n, "UTF-8"));
+                if (sb.length() > 8192) break;   // a sums file is a few short lines
+            }
+            in.close();
+            for (String line : sb.toString().split("\n")) {
+                String t = line.trim();
+                if (t.endsWith(apkName)) {
+                    String[] parts = t.split("\\s+");
+                    if (parts.length > 0 && parts[0].matches("[0-9a-fA-F]{64}")) return parts[0].toLowerCase();
+                }
+            }
+            return "";
+        } catch (Exception e) { return ""; }
+    }
+
+    static String download(Context c, String url, long expectSize, String sumsUrl, String apkName) {
         File out = target(c);
         try {
             if (out.exists()) out.delete();
@@ -262,6 +319,7 @@ public final class Updater {
             if (code != 200) return "http " + code;
             long total = conn.getContentLengthLong();
             if (total <= 0) total = expectSize;
+            if (total > MAX_BYTES) return "too big";
             InputStream in = conn.getInputStream();
             FileOutputStream fos = new FileOutputStream(out);
             byte[] buf = new byte[16384];
@@ -270,6 +328,10 @@ public final class Updater {
             while ((n = in.read(buf)) > 0) {
                 fos.write(buf, 0, n);
                 done += n;
+                if (done > MAX_BYTES) {   // the cap is on the bytes, not on what the server claims
+                    fos.close(); in.close(); out.delete();
+                    return "too big";
+                }
                 if (total > 0) c.getSharedPreferences("aman", 0).edit()
                         .putInt("upd_progress", (int) (done * 100 / total)).apply();
             }
@@ -278,6 +340,13 @@ public final class Updater {
             if (expectSize > 0 && out.length() != expectSize) {
                 out.delete();
                 return "size mismatch";
+            }
+            // the release publishes the checksum beside the APK; a download that does not match it
+            // is not the file that was announced, whatever the server said its size was
+            String want = publishedSum(sumsUrl, apkName);
+            if (!want.isEmpty()) {
+                String got = sha256(out);
+                if (!want.equals(got)) { out.delete(); return "checksum mismatch"; }
             }
             String own = ownSigner(c);
             String got = fileSigner(c, out.getAbsolutePath());
@@ -386,7 +455,7 @@ public final class Updater {
                 Info i = check(c, p);
                 if (!i.newer) return "{\"ok\":false,\"error\":\"noUpdate\"}";
                 p.put("upd_progress", "0");
-                String err = download(c, i.url, i.size);
+                String err = download(c, i.url, i.size, i.sumsUrl, i.apkName);
                 if (!err.isEmpty()) return "{\"ok\":false,\"error\":\"" + err.replace("\"", "") + "\"}";
                 p.put("upd_ready", i.version);
                 JSONObject o = new JSONObject();

@@ -53,6 +53,7 @@ const BRIDGE_CALL = {
   'data-go': 'go', 'data-nav': 'go', 'data-intro-start': 'introSeen',
   'data-prot-admin': 'askAdmin', 'data-prot-hide': 'setHidden',
   'data-refresh-limits': 'net:usageChild', 'data-wz-skip': 'wizardDone',
+  'data-fc-rotate': 'rotateCode',
   'data-wz-create': 'net:create', 'data-fam-join': 'net:join'
 };
 

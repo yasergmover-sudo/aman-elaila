@@ -1141,5 +1141,14 @@
   "value": "",
   "label": "انسخ الكود",
   "wiredBy": "[data-fc-copy]"
+ },
+ {
+  "page": "20-family-code.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-fc-rotate",
+  "value": "",
+  "label": "غيّر الكود",
+  "wiredBy": "[data-fc-rotate]"
  }
 ]

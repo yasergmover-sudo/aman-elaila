@@ -570,6 +570,14 @@ public class Bridge {
      * The family code is a pairing secret, so it comes from SecureRandom and not from the page.
      * Unambiguous alphabet; the length is the caller's, kept between 6 and 12.
      */
+    /** The parent's «غيّر الكود»: a new code, a fresh 30 days, the same family. */
+    @JavascriptInterface
+    public String rotateCode() { note("rotateCode");
+        if (!parentOnly()) return err("parentOnly");
+        String code = randomCode(8);
+        return Store.rotateCode(p, code);
+    }
+
     @JavascriptInterface
     public String randomCode(int length) { note("randomCode");
         final String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

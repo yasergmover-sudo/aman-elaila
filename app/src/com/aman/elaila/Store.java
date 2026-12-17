@@ -138,6 +138,10 @@ public final class Store {
                     .put("joined", num(System.currentTimeMillis()));
             r = patch(p, "families/" + f + "/members/" + uid(p), m);
             if (!r.ok()) return err("createOwnerMember", r);
+            // the code index, so this family can change its code later without changing its id
+            patch(p, "codes/" + joinCode.trim().toUpperCase(),
+                    new JSONObject().put("fam", str(f))
+                            .put("until", num(System.currentTimeMillis() + CODE_DAYS * 24L * 3600L * 1000L)));
             p.put("fam", f);
             p.put("code", joinCode);
             JSONObject res = new JSONObject(ok());
@@ -170,7 +174,19 @@ public final class Store {
         Net.Res r = null;
         try {
             String e = ready(p); if (!e.isEmpty()) return e;
-            if (f == null || f.isEmpty()) f = "f" + joinCode.trim().toUpperCase();
+            String typed = joinCode.trim().toUpperCase();
+            if (f == null || f.isEmpty()) {
+                // a family that has rotated its code is found through the index; a family from
+                // before 0.7.9 is still found by its id, which is "f" + its first code
+                Net.Res idx = read(p, "codes/" + typed);
+                f = "f" + typed;
+                if (idx.ok()) {
+                    JSONObject fl = new JSONObject(idx.body).optJSONObject("fields");
+                    JSONObject fr = fl == null ? null : fl.optJSONObject("fam");
+                    if (fr != null && !fr.optString("stringValue", "").isEmpty())
+                        f = fr.optString("stringValue");
+                }
+            }
             Net.Res famDoc = read(p, "families/" + f);
             if (famDoc.code == 404) return err("noFamily", null);
             if (!famDoc.ok()) return err("readFamily", famDoc);
@@ -190,6 +206,25 @@ public final class Store {
             res.put("pending", true);
             return res.toString();
         } catch (Exception ex) { return err("joinFamily", r); }
+    }
+
+    /** Parent action: a new family code, with a new 30-day life, without changing the family id. */
+    static String rotateCode(Prefs p, String newCode) {
+        Net.Res r = null;
+        try {
+            String e = ready(p); if (!e.isEmpty()) return e;
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            if (newCode == null || newCode.length() < 6) return err("badCode", null);
+            String code = newCode.toUpperCase();
+            long until = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000;
+            r = patchMask(p, "families/" + f,
+                    new JSONObject().put("code", str(code)).put("codeUntil", num(until)), "code,codeUntil");
+            if (!r.ok()) return err("rotateCode", r);
+            patch(p, "codes/" + code, new JSONObject().put("fam", str(f)).put("until", num(until)));
+            p.put("code", code);
+            return ok();
+        } catch (Exception ex) { return err("rotateCode", r); }
     }
 
     /** A pending phone asks: did a parent say yes yet? Reads only its own member doc. */
