@@ -41,7 +41,7 @@ const OPENS_SYSTEM_SCREEN = new Set(['data-perm', 'data-prot-admin']);
 const TABS = { map: '01-home.html', chat: '03-chat.html', bell: '04-alerts.html', set: '09-settings.html' };
 
 const state = () => `JSON.stringify((function(){
-  var s = { page: location.pathname.split('/').pop(), text: document.body.innerText.length };
+  var s = { page: location.pathname.split('/').pop(), text: document.body ? document.body.innerText.length : -1 };
   try { s.info = window.Aman ? window.Aman.info() : 'no bridge'; } catch (e) { s.info = 'threw'; }
   try { s.switches = window.Aman ? window.Aman.switches() : ''; } catch (e) { s.switches = 'threw'; }
   return s;
@@ -238,7 +238,10 @@ async function main() {
 
         // the app must react: a new page, new text, or a changed bridge state
         const changed = await waitFor(async () => {
-          const now = await fingerprint(page);
+          // the document can be mid-swap: no body yet, so the read throws. That is the page
+          // changing, not the app sitting still, so keep polling instead of failing here.
+          let now = null;
+          try { now = await fingerprint(page); } catch (e) { return false; }
           if (now !== before) return now;
           return false;
         }, 'the app to react to ' + label, 6000).catch(() => null);
@@ -282,9 +285,12 @@ async function main() {
   await test('service', 'startTracking starts the foreground service, stopTracking stops it', async () => {
     adb(['shell', 'pm', 'grant', PKG, 'android.permission.ACCESS_FINE_LOCATION'], { allowFail: true });
     adb(['shell', 'pm', 'grant', PKG, 'android.permission.ACCESS_COARSE_LOCATION'], { allowFail: true });
+    // only a child device tracks; the bridge refuses on a parent device, which is the point
+    await page.js('window.Aman.setRole("child")');
     await page.js('window.Aman.startTracking()');
     await waitFor(() => /ChildService/.test(adb(['shell', 'dumpsys', 'activity', 'services', PKG], { allowFail: true })), 'the service to start', 15000);
     await page.js('window.Aman.stopTracking()');
+    await page.js('window.Aman.setRole("parent")');
     await waitFor(() => !/ServiceRecord.*ChildService/.test(adb(['shell', 'dumpsys', 'activity', 'services', PKG], { allowFail: true })), 'the service to stop', 15000);
     return 'started then stopped';
   });
