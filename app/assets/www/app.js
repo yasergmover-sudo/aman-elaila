@@ -488,6 +488,14 @@
       return;
     }
     if (ev === 'net:usageChild') {
+      var noUse = netRefused(d, 'وقت الشاشة');
+      if (noUse) {
+        var lb0 = document.getElementById('limit-apps');
+        if (lb0) lb0.innerHTML = noUse;
+        var ub0 = document.getElementById('usage-apps');
+        if (ub0) ub0.innerHTML = noUse;
+        return;
+      }
       LIM.total = (d && typeof d.totalMinutes === 'number') ? d.totalMinutes : LIM.total;
       LIM.apps = (d && d.apps) ? d.apps : [];
       LIM.installed = (d && d.installed) ? d.installed : [];
@@ -495,8 +503,6 @@
       var ub = document.getElementById('usage-apps');
       if (!ub) return;
       var apps = (d && d.apps) || [];
-      var noUse = netRefused(d, 'وقت الشاشة');
-      if (noUse) { ub.innerHTML = noUse; return; }
       if (!apps.length) {
         ub.innerHTML = 'مفيش استخدام مسجل النهاردة لحد الآن.';
         return;

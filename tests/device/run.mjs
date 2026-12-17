@@ -173,14 +173,14 @@ async function main() {
     // the screen says. A screen that forgot to ask netRefused still passes a helper-only test,
     // which is why this one goes through the screen itself.
     const cases = [
-      ['01-home.html', 'devices-live', 'net:devices', {}],
+      ['05-control.html', 'devices-live', 'net:devices', {}],
       ['03-chat.html', 'chat-live', 'net:messages', {}],
       ['04-alerts.html', 'alerts-live', 'net:alerts', {}],
       ['04-alerts.html', 'notif-live', 'net:notifs', {}],
       ['12-history.html', 'trail-live', 'net:history', {}],
       ['08-weekly.html', 'week-live', 'net:history', {}],
       ['16-gallery.html', 'gal-grid', 'net:gallery', {}],
-      ['07-screentime.html', 'usage-apps', 'net:usageChild', {}]
+      ['07-screentime.html', 'limit-apps', 'net:usageChild', {}]
     ];
     const seen = [];
     for (const [pageName, boxId, ev, emptyPayload] of cases) {
