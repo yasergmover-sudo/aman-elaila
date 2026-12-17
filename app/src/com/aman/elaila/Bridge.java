@@ -208,6 +208,7 @@ public class Bridge {
     /** Parent action: let installs through for an hour (a new app the child needs now). */
     @JavascriptInterface
     public void allowInstalls(final int minutes) {
+        if (!parentOnly()) return;
         new Thread(new Runnable() {
             @Override public void run() {
                 String child = Store.firstChildDevice(new Prefs(act));
@@ -248,6 +249,7 @@ public class Bridge {
     /** Parent action: say whether a device is a controller or a controlled device. */
     @JavascriptInterface
     public void setDeviceRole(final String deviceId, final String role) {
+        if (!parentOnly()) return;
         new Thread(new Runnable() {
             @Override public void run() {
                 String r = Store.setDeviceRole(new Prefs(act), deviceId, role);
@@ -260,6 +262,7 @@ public class Bridge {
     /** Parent action: make another family member a controller, or remove that. */
     @JavascriptInterface
     public void setController(final String uid, final boolean on) {
+        if (!parentOnly()) return;
         new Thread(new Runnable() {
             @Override public void run() {
                 String r = Store.setController(new Prefs(act), uid == null ? "" : uid, on);
@@ -313,6 +316,7 @@ public class Bridge {
     /** Parent action: a message that appears over whatever the child is doing, for a set time. */
     @JavascriptInterface
     public void sendScreenMessage(final String text, final int secs) {
+        if (!parentOnly()) return;
         new Thread(new Runnable() {
             @Override public void run() {
                 String child = Store.firstChildDevice(new Prefs(act));
@@ -335,6 +339,7 @@ public class Bridge {
     /** Parent action: the remote control — open an app, go home, or lock the screen. */
     @JavascriptInterface
     public void remoteCmd(final String type, final String arg) {
+        if (!parentOnly()) return;
         new Thread(new Runnable() {
             @Override public void run() {
                 String child = Store.firstChildDevice(new Prefs(act));
@@ -379,6 +384,7 @@ public class Bridge {
     /** Parent action: approve extra minutes for today. */
     @JavascriptInterface
     public void grantTime(final int minutes) {
+        if (!parentOnly()) return;
         new Thread(new Runnable() {
             @Override public void run() {
                 String child = Store.firstChildDevice(new Prefs(act));
@@ -455,8 +461,8 @@ public class Bridge {
 
     @JavascriptInterface
     public void setRole(String role) {
+        if (!"parent".equals(role) && !"child".equals(role)) return;   // nothing else is a role
         p.setRole(role);
-        if ("child".equals(role)) { try { act.askNotifications(); } catch (Throwable t) { } }
     }
 
     @JavascriptInterface
@@ -477,10 +483,10 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public void startTracking() { act.startChildService(); }
+    public void startTracking() { if (childOnly()) act.startChildService(); }
 
     @JavascriptInterface
-    public void stopTracking() { act.stopChildService(); }
+    public void stopTracking() { if (childOnly()) act.stopChildService(); }
 
     @JavascriptInterface
     public String log() {
@@ -501,9 +507,30 @@ public class Bridge {
     }
 
 
+    /**
+     * The bridge answers whoever reaches it, so the device's own role decides what is allowed -
+     * not the page that called. A child device cannot drive another device, and a parent device
+     * does not track itself.
+     */
+    private boolean parentOnly() { return "parent".equals(p.role()); }
+
+    private boolean childOnly() { return "child".equals(p.role()); }
+
+    /** Backend actions only a parent device may start. Everything else in Store stays page-local. */
+    private static boolean parentAction(String action) {
+        return "create".equals(action) || "join".equals(action) || "send".equals(action)
+                || "alert".equals(action) || "pushSwitches".equals(action)
+                || "setMemberRole".equals(action) || "approveMember".equals(action)
+                || "setController".equals(action) || "setDeviceRole".equals(action)
+                || "appLimits".equals(action) || "pushGallery".equals(action)
+                || "pushNotifs".equals(action) || "pushPhoto".equals(action);
+    }
+
     /** Runs a backend action off the UI thread and answers the page with amanEvent("net:<action>", json). */
     @JavascriptInterface
     public void net(final String action, final String arg) {
+        if (action == null || action.isEmpty()) return;
+        if (parentAction(action) && !parentOnly()) return;   // a child device does not drive the family
         final String a = (arg == null || arg.isEmpty()) ? "{}" : arg;
         new Thread(new Runnable() {
             @Override public void run() {
@@ -537,6 +564,7 @@ public class Bridge {
     /** Parent action: ask the child's phone to lock itself now. */
     @JavascriptInterface
     public void remoteLock() {
+        if (!parentOnly()) return;
         audit("قفل الموبايل");
         new Thread(new Runnable() {
             @Override public void run() {

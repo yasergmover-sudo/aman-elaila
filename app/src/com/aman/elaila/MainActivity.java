@@ -13,6 +13,7 @@ import android.provider.Settings;
 import android.view.View;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
@@ -41,12 +42,27 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);
-        s.setAllowContentAccess(true);
+        // the pages live in assets, which stays readable regardless of this; file: and content:
+        // access would only widen what a page that is not ours could reach
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100);
         if (Build.VERSION.SDK_INT >= 21) s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                return navigation(url);
+            }
+
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return navigation(r == null || r.getUrl() == null ? null : r.getUrl().toString());
+            }
+
+            /** Belt and braces: if a page that is not ours starts loading anyway, stop it. */
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
+                if (!assetUrl(url) && !"about:blank".equals(url)) { try { v.stopLoading(); } catch (Throwable t) { } }
+            }
+
             @Override public void onReceivedError(WebView v, int code, String desc, String failingUrl) {
                 if (failingUrl != null && failingUrl.startsWith("file://")) {
                     showPlain("الواجهة مش بترضى تفتح",
@@ -60,6 +76,31 @@ public class MainActivity extends Activity {
         try { if (p.get("device_kind", "").isEmpty()) p.put("device_kind", new DeviceInfo(this).kind()); } catch (Throwable t) { }
         loadPage(null);
         Updater.schedule(this);
+    }
+
+    /**
+     * The WebView carries the bridge: it can change the role, start tracking, open system
+     * screens and drive another device. So it only ever displays the app's own pages. A link to
+     * anything else goes to the system browser, and any other scheme is refused outright.
+     * Returning true means "handled here, do not load it".
+     */
+    private boolean navigation(String url) {
+        if (url == null) return true;
+        if (assetUrl(url) || "about:blank".equals(url)) return false;
+        openOutside(url);
+        return true;
+    }
+
+    static boolean assetUrl(String url) {
+        return url != null && url.startsWith("file:///android_asset/www/");
+    }
+
+    private void openOutside(String url) {
+        try {
+            if (url.startsWith("http://") || url.startsWith("https://")) {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            }
+        } catch (Throwable t) { }
     }
 
     /** A plain Arabic explanation on a slow, old or broken WebView - never a blank screen. */
@@ -106,7 +147,8 @@ public class MainActivity extends Activity {
         if (page == null) return false;
         return page.equals("10-child-home.html") || page.equals("11-consent.html")
                 || page.equals("13-setup.html") || page.equals("14-family.html")
-                || page.equals("15-child-intro.html") || page.equals("03-chat.html");
+                || page.equals("15-child-intro.html") || page.equals("03-chat.html")
+                || page.equals("19-wizard.html");   // the child's own first-run setup lives here
     }
 
     /** Loads the role's home, or the role picker when no role is stored yet. */
@@ -120,8 +162,14 @@ public class MainActivity extends Activity {
         } });
     }
 
+    /** Only a plain page name from assets may reach loadUrl; anything else is refused. */
+    private static boolean pageNameOk(String page) {
+        return page != null && page.matches("[0-9a-z-]+\\.html");
+    }
+
     private String pageUrl(String page) {
         if (page != null && !page.isEmpty()) {
+            if (!pageNameOk(page)) return "file:///android_asset/www/01-home.html";
             if ("child".equals(p.role()) && !childPageAllowed(page)) {
                 return "file:///android_asset/www/10-child-home.html";
             }

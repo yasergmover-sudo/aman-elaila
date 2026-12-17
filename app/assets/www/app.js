@@ -36,8 +36,7 @@
     if (role && bridge()) {
       e.preventDefault();
       var r = role.getAttribute('data-role');
-      bridge().setRole(r);
-      if (r === 'child') { bridge().addLog('location'); bridge().startTracking(); }
+      bridge().setRole(r);   // the role, and nothing else: tracking waits for consent and the Android permission
       var seen = false;
       try { seen = bridge().wizardSeen && bridge().wizardSeen(); } catch (e) { }
       bridge().go(seen ? '' : '19-wizard.html');
