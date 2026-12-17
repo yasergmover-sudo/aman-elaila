@@ -4,7 +4,14 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")" && pwd)
 export JAVA_HOME=${JAVA_HOME:-$HOME/jdk17}
 SDK=${ANDROID_HOME:-$HOME/android-sdk}
-BT=$SDK/build-tools/34.0.0
+BT=${AMAN_BUILD_TOOLS:-$SDK/build-tools/34.0.0}
+if [ ! -x "$BT/aapt2" ]; then
+    # any installed build-tools that can target 34 will do
+    BT=$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)
+    BT=${BT%/}
+fi
+if [ ! -x "$BT/aapt2" ]; then echo "no build-tools with aapt2 under $SDK"; exit 1; fi
+echo "build-tools: $BT"
 PLAT=$SDK/platforms/android-34/android.jar
 FLAVOR=${1:-unified}
 VNAME=${VNAME:-0.1.0}

@@ -24,7 +24,7 @@ jobs:
           SDKM=$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
           echo "using $SDKM with ANDROID_HOME=$ANDROID_HOME"
           yes | "$SDKM" --licenses > /dev/null 2>&1 || true
-          "$SDKM" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0"
           ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
 
       - name: Throwaway signing key for the test build
@@ -36,12 +36,19 @@ jobs:
           printf 'citestpass' > "$HOME/.aman/kspass-v2"
 
       - name: Build the test APK
+        id: build
         env:
           AMAN_TEST_BUILD: '1'
           AMAN_NO_JNI: '1'
           VNAME: '0.7.8-test'
           VCODE: '36'
-        run: ./build.sh unified
+        run: |
+          set +e
+          ./build.sh unified > build.log 2>&1
+          code=$?
+          tail -40 build.log
+          { echo '### build log (last 40 lines)'; echo '```'; tail -40 build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
 
       - name: ES5 gate result
         run: cat build/unified/es5-check.txt | tail -5
