@@ -261,7 +261,12 @@ async function main() {
           return false;
         }, 'the app to react to ' + label, 6000).catch(() => null);
 
-        if (!changed) throw new Error('nothing changed after the tap');
+        if (!changed) {
+          // say what the control itself looks like now: a control that rewrote its own label
+          // did react, and the sweep is only failing to see it
+          const now = await page.js('(function(){var e=document.querySelector(' + JSON.stringify(sel) + ');return e ? (e.textContent || "").trim().slice(0, 40) : "gone";})()').catch(() => 'unreadable');
+          throw new Error('nothing changed after the tap (control now says: ' + now + ')');
+        }
         if (page.errors.length) throw new Error('page error: ' + page.errors.join(' / '));
         const wasPage = JSON.parse(before).page, nowPage = JSON.parse(changed).page;
         return wasPage === nowPage ? 'state changed on ' + nowPage : 'navigated ' + wasPage + ' -> ' + nowPage;
