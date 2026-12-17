@@ -1,6 +1,7 @@
 // A minimal client for the WebView inside the app under test.
 // adb forwards the WebView devtools socket; from there this is plain Chrome DevTools Protocol.
 import { spawnSync } from 'child_process';
+import fs from 'fs';
 
 export const PKG = 'com.aman.elaila';
 
@@ -108,6 +109,13 @@ export class Page {
 
   async click(sel) {
     return this.js('(function(){var e=document.querySelector(' + JSON.stringify(sel) + ');if(!e)return "missing";e.click();return "ok";})()');
+  }
+
+  /** A real picture of the screen the suite is looking at, for docs/screens. */
+  async shot(path) {
+    const r = await this.send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path, Buffer.from(r.data, 'base64'));
+    return path;
   }
 
   close() { try { this.ws.close(); } catch (e) { } }

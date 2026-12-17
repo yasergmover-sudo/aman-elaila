@@ -70,6 +70,9 @@ jobs:
       - name: The updater must ask for the name the release publishes
         run: node scripts/check-release-names.mjs
 
+      - name: A family made before 0.7.9 must still be able to add a phone
+        run: node scripts/check-rules-code-until.mjs
+
       - uses: actions/upload-artifact@v4
         with:
           name: apk

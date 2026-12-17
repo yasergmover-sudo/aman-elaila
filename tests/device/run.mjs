@@ -44,6 +44,18 @@ const OPENS_SYSTEM_SCREEN = new Set(['data-perm', 'data-prot-admin']);
  *  question about the app's manners, and it is written down in docs/releases/0.7.9.md.) */
 const REFRESHES = new Set(['data-refresh-limits', 'data-prot-refresh', 'data-sc-refresh']);
 
+/** What each tapped control has to do in Java. A tap passes only if the bridge recorded the call:
+ *  a status line that changes while the call was dropped is exactly the bug this catches. */
+const BRIDGE_CALL = {
+  'data-sw': 'setSwitch', 'data-skin': 'setSkin', 'data-skin-name': 'setSkinName',
+  'data-cmd': 'remoteCmd', 'data-retention': 'setRetention', 'data-wipe': 'wipeRecords',
+  'data-checkin': 'checkIn', 'data-ping': 'ping', 'data-chat-send': 'net:send',
+  'data-go': 'go', 'data-nav': 'go', 'data-intro-start': 'introSeen',
+  'data-prot-admin': 'askAdmin', 'data-prot-hide': 'setHidden',
+  'data-refresh-limits': 'net:usageChild', 'data-wz-skip': 'wizardDone',
+  'data-wz-create': 'net:create', 'data-fam-join': 'net:join'
+};
+
 const TABS = { map: '01-home.html', chat: '03-chat.html', bell: '04-alerts.html', set: '09-settings.html' };
 
 const state = () => `JSON.stringify((function(){
@@ -130,6 +142,30 @@ async function main() {
       return bodyLen + ' chars';
     });
   }
+
+  // ---- real screenshots of the real build, for the README ----
+  await test('screens', 'captures the screens the README shows', async () => {
+    fs.mkdirSync('build/shots', { recursive: true });
+    const shots = {
+      parent: ['01-home.html', '03-chat.html', '04-alerts.html', '05-control.html', '06-zones.html',
+               '07-screentime.html', '08-weekly.html', '09-settings.html', '12-history.html',
+               '13-setup.html', '14-family.html', '16-gallery.html', '18-selfcheck.html', '19-wizard.html'],
+      child: ['10-child-home.html', '11-consent.html', '15-child-intro.html']
+    };
+    let n = 0;
+    for (const role of ['parent', 'child']) {
+      await page.js('window.Aman.setRole(' + JSON.stringify(role) + ')');
+      for (const name of shots[role]) {
+        await page.js('window.Aman.go(' + JSON.stringify(name) + ')');
+        await page.waitPage(name);
+        await sleep(400);
+        await page.shot('build/shots/' + name.replace('.html', '.png'));
+        n++;
+      }
+    }
+    await page.js('window.Aman.setRole("parent")');
+    return n + ' screenshots';
+  });
 
   // ---- bridge contracts ----
   await page.js('window.Aman.go("01-home.html")');
@@ -234,6 +270,11 @@ async function main() {
         // writes the same words again and looks like nothing happened. Empty them first.
         await page.js('(function(){["remote-note","retention-note","skin-note","checkin-note","prot-note","sc-note"].forEach(function(id){var e=document.getElementById(id);if(e)e.textContent="";});return 1;})()').catch(() => null);
         const before = await fingerprint(page);
+        await page.js('window.Aman.clearCalls && window.Aman.clearCalls()').catch(() => null);
+        // a send button with an empty box sends nothing, by design: give it something to send
+        if (sel === '[data-chat-send]') {
+          await page.js(`(function(){var i=document.getElementById('chat-input');if(i&&!i.value){i.value='اختبار';i.dispatchEvent(new Event('input',{bubbles:true}));}return 1;})()`).catch(() => null);
+        }
         const clicked = await page.js(`(function(){
           var e = document.querySelector(${JSON.stringify(sel)});
           if (!e) return 'missing';
@@ -261,6 +302,15 @@ async function main() {
           adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });   // back to the app
           await sleep(600);
           return 'opened ' + act.split('/')[0];
+        }
+
+        // did the tap reach Java at all? a changed line of text is not proof, a recorded call is
+        const want = BRIDGE_CALL[c.attr];
+        if (want) {
+          const calls = JSON.parse(await page.js('window.Aman.calls()'));
+          if (!calls.some(k => k === want || k.indexOf(want + ':') === 0)) {
+            throw new Error('the bridge was never called: expected ' + want + ', the page made ' + (calls.join(',') || 'no call at all'));
+          }
         }
 
         if (REFRESHES.has(c.attr)) {

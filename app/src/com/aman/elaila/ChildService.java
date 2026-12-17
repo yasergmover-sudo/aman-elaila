@@ -129,7 +129,9 @@ public class ChildService extends Service implements LocationListener {
         }).start();
         try { addTrail(l); } catch (Throwable t) { }
         // hand the fix to the family, but only while location sharing is on
-        if (!p.sw("location", true) || Store.fam(p).isEmpty()) return;
+        // consent_location is the child's own yes, stored by Bridge.consent(); sw("location")
+        // defaults to true and is the parent's switch, which is not consent.
+        if (!p.sw("consent_location", false) || Store.fam(p).isEmpty()) return;
         final double lat = l.getLatitude(), lon = l.getLongitude();
         final double acc = l.hasAccuracy() ? l.getAccuracy() : 0d;
         new Thread(new Runnable() {

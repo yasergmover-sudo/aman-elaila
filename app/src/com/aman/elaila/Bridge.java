@@ -48,8 +48,26 @@ public class Bridge {
         catch (Exception e) { return "{\"ok\":false}"; }
     }
 
+    /** Every bridge call the page makes, in order. The device suite reads this so a tap can be
+     *  checked against "the call reached Java", not against "a line of text appeared". */
+    private static final java.util.List<String> CALLS =
+            java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
+
+    private static void note(String name) {
+        CALLS.add(name);
+        if (CALLS.size() > 400) CALLS.remove(0);
+    }
+
     @JavascriptInterface
-    public String info() {
+    public String calls() {
+        synchronized (CALLS) { return new org.json.JSONArray(CALLS).toString(); }
+    }
+
+    @JavascriptInterface
+    public void clearCalls() { CALLS.clear(); }
+
+    @JavascriptInterface
+    public String info() { note("info");
         try {
             JSONObject o = new JSONObject();
             o.put("ok", true);
@@ -68,7 +86,7 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public String perm(String which) {
+    public String perm(String which) { note("perm");
         try {
             JSONObject o = new JSONObject();
             o.put("ok", true);
@@ -78,13 +96,13 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public void request(String which) { act.requestPerm(which); }
+    public void request(String which) { note("request"); act.requestPerm(which); }
 
     @JavascriptInterface
-    public void openSetting(String which) { act.openSystemSetting(which); }
+    public void openSetting(String which) { note("openSetting"); act.openSystemSetting(which); }
 
     @JavascriptInterface
-    public String switches() {
+    public String switches() { note("switches");
         try {
             JSONObject o = new JSONObject();
             String[] keys = {"location","history","zones","gpsalert","netalert","limit","bedtime",
@@ -99,11 +117,11 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public void setSwitch(String key, boolean v) { p.setSw(key, v); }
+    public void setSwitch(String key, boolean v) { note("setSwitch"); p.setSw(key, v); }
 
     /** True when this phone has switched the app on in Settings > Notification access. */
     @JavascriptInterface
-    public String notifAccess() {
+    public String notifAccess() { note("notifAccess");
         try {
             return new JSONObject().put("ok", true).put("granted", NotifWatch.access(act)).toString();
         } catch (Exception e) { return err(e.toString()); }
@@ -112,7 +130,7 @@ public class Bridge {
     /** The child's own yes or no. Turning one on writes it to the consent log and, for notifications,
      *  opens the system screen that has to be switched on for Android to hand us the notifications. */
     @JavascriptInterface
-    public void consent(String key, boolean v) {
+    public void consent(String key, boolean v) { note("consent");
         String k = key == null ? "" : key.replaceAll("[^a-z]", "");
         if (k.isEmpty()) return;
         p.setSw("consent_" + k, v);
@@ -127,7 +145,7 @@ public class Bridge {
 
     /** The child taps «أنا بخير» or «مش بخير»: one alert to the family, with the last fix if we have it. */
     @JavascriptInterface
-    public void checkIn(final String kind) {
+    public void checkIn(final String kind) { note("checkIn");
         new Thread(new Runnable() {
             @Override public void run() {
                 String r;
@@ -147,14 +165,14 @@ public class Bridge {
 
     /** The zones the parent has set, as the phone keeps them. */
     @JavascriptInterface
-    public String zones() {
+    public String zones() { note("zones");
         try { return new JSONObject().put("ok", true).put("items", new org.json.JSONArray(p.get("zones_json", "[]"))).toString(); }
         catch (Exception e) { return err(e.toString()); }
     }
 
     /** Parent action: save a zone around the child's current place, or around a point they gave. */
     @JavascriptInterface
-    public void addZone(final String name, final int radius, final String latArg, final String lonArg) {
+    public void addZone(final String name, final int radius, final String latArg, final String lonArg) { note("addZone");
         new Thread(new Runnable() {
             @Override public void run() {
                 String r;
@@ -189,7 +207,7 @@ public class Bridge {
 
     /** Parent action: remove one zone by name. */
     @JavascriptInterface
-    public void removeZone(final String name) {
+    public void removeZone(final String name) { note("removeZone");
         new Thread(new Runnable() {
             @Override public void run() {
                 String r;
@@ -213,7 +231,7 @@ public class Bridge {
 
     /** Parent action: let installs through for an hour (a new app the child needs now). */
     @JavascriptInterface
-    public void allowInstalls(final int minutes) {
+    public void allowInstalls(final int minutes) { note("allowInstalls");
         if (!parentOnly()) return;
         new Thread(new Runnable() {
             @Override public void run() {
@@ -234,7 +252,7 @@ public class Bridge {
 
     /** Parent action: pick the child's launcher name and icon. It travels like any other setting. */
     @JavascriptInterface
-    public void setSkin(final String key) {
+    public void setSkin(final String key) { note("setSkin");
         new Thread(new Runnable() {
             @Override public void run() {
                 String child = Store.firstChildDevice(new Prefs(act));
@@ -254,7 +272,7 @@ public class Bridge {
 
     /** Parent action: say whether a device is a controller or a controlled device. */
     @JavascriptInterface
-    public void setDeviceRole(final String deviceId, final String role) {
+    public void setDeviceRole(final String deviceId, final String role) { note("setDeviceRole");
         if (!parentOnly()) return;
         new Thread(new Runnable() {
             @Override public void run() {
@@ -267,7 +285,7 @@ public class Bridge {
 
     /** Parent action: make another family member a controller, or remove that. */
     @JavascriptInterface
-    public void setController(final String uid, final boolean on) {
+    public void setController(final String uid, final boolean on) { note("setController");
         if (!parentOnly()) return;
         new Thread(new Runnable() {
             @Override public void run() {
@@ -280,7 +298,7 @@ public class Bridge {
 
     /** Parent action: how long the child's phone keeps records (7 or 30 days). */
     @JavascriptInterface
-    public void setRetention(final int days) {
+    public void setRetention(final int days) { note("setRetention");
         new Thread(new Runnable() {
             @Override public void run() {
                 int d = days == 30 ? 30 : 7;
@@ -301,7 +319,7 @@ public class Bridge {
 
     /** Parent action: delete every record the child's phone kept. */
     @JavascriptInterface
-    public void wipeRecords() {
+    public void wipeRecords() { note("wipeRecords");
         audit("مسح السجلات");
         new Thread(new Runnable() {
             @Override public void run() {
@@ -321,7 +339,7 @@ public class Bridge {
 
     /** Parent action: a message that appears over whatever the child is doing, for a set time. */
     @JavascriptInterface
-    public void sendScreenMessage(final String text, final int secs) {
+    public void sendScreenMessage(final String text, final int secs) { note("sendScreenMessage");
         if (!parentOnly()) return;
         new Thread(new Runnable() {
             @Override public void run() {
@@ -344,7 +362,7 @@ public class Bridge {
 
     /** Parent action: the remote control — open an app, go home, or lock the screen. */
     @JavascriptInterface
-    public void remoteCmd(final String type, final String arg) {
+    public void remoteCmd(final String type, final String arg) { note("remoteCmd");
         if (!parentOnly()) return;
         new Thread(new Runnable() {
             @Override public void run() {
@@ -367,7 +385,7 @@ public class Bridge {
 
     /** Parent action: a name of their own for the child's app (inside the app and in its notification). */
     @JavascriptInterface
-    public void setSkinName(final String name) {
+    public void setSkinName(final String name) { note("setSkinName");
         new Thread(new Runnable() {
             @Override public void run() {
                 String clean = name == null ? "" : name.trim();
@@ -389,7 +407,7 @@ public class Bridge {
 
     /** Parent action: approve extra minutes for today. */
     @JavascriptInterface
-    public void grantTime(final int minutes) {
+    public void grantTime(final int minutes) { note("grantTime");
         if (!parentOnly()) return;
         new Thread(new Runnable() {
             @Override public void run() {
@@ -411,7 +429,7 @@ public class Bridge {
 
     /** Parent action: a ping the child's phone answers with a sound and a fresh location. */
     @JavascriptInterface
-    public void ping() {
+    public void ping() { note("ping");
         audit("اطمن عليه");
         new Thread(new Runnable() {
             @Override public void run() {
@@ -432,7 +450,7 @@ public class Bridge {
 
     /** Parent action: ask the child's phone for one photo by id. */
     @JavascriptInterface
-    public void requestPhoto(final String id) {
+    public void requestPhoto(final String id) { note("requestPhoto");
         new Thread(new Runnable() {
             @Override public void run() {
                 String child = Store.firstChildDevice(new Prefs(act));
@@ -452,7 +470,7 @@ public class Bridge {
 
     /** Child action: refresh the photo list on the family now. */
     @JavascriptInterface
-    public void refreshGallery() {
+    public void refreshGallery() { note("refreshGallery");
         new Thread(new Runnable() {
             @Override public void run() {
                 String r = Store.pushGallery(new Prefs(act), Gallery.list(act).toString());
@@ -463,19 +481,19 @@ public class Bridge {
 
     /** Sends whatever is in the local notification buffer now, instead of waiting for the next push. */
     @JavascriptInterface
-    public void pushNotifsNow() { NotifWatch.push(act, p); }
+    public void pushNotifsNow() { note("pushNotifsNow"); NotifWatch.push(act, p); }
 
     @JavascriptInterface
-    public void setRole(String role) {
+    public void setRole(String role) { note("setRole");
         if (!"parent".equals(role) && !"child".equals(role)) return;   // nothing else is a role
         p.setRole(role);
     }
 
     @JavascriptInterface
-    public void setName(String n) { p.setName(n); }
+    public void setName(String n) { note("setName"); p.setName(n); }
 
     @JavascriptInterface
-    public String lastFix() {
+    public String lastFix() { note("lastFix");
         try {
             JSONObject o = new JSONObject();
             o.put("ok", true);
@@ -489,13 +507,13 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public void startTracking() { if (childOnly()) act.startChildService(); }
+    public void startTracking() { note("startTracking"); if (childOnly()) act.startChildService(); }
 
     @JavascriptInterface
-    public void stopTracking() { if (childOnly()) act.stopChildService(); }
+    public void stopTracking() { note("stopTracking"); if (childOnly()) act.stopChildService(); }
 
     @JavascriptInterface
-    public String log() {
+    public String log() { note("log");
         try {
             JSONObject o = new JSONObject();
             o.put("ok", true);
@@ -505,7 +523,7 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public void addLog(String what) {
+    public void addLog(String what) { note("addLog");
         String cur = p.get("consent_log", "");
         String line = "{\"t\":" + System.currentTimeMillis() + ",\"what\":\"" +
                 what.replace("\"", "") + "\"}";
@@ -522,9 +540,11 @@ public class Bridge {
 
     private boolean childOnly() { return "child".equals(p.role()); }
 
-    /** Backend actions only a parent device may start. Everything else in Store stays page-local. */
+    /** Backend actions only a parent device may start: the ones that drive another phone.
+     *  A child still writes its own join request and its own messages, so "join" and "send" are
+     *  not in this list - gating them left the child's wizard on "بنبعت الطلب..." forever. */
     private static boolean parentAction(String action) {
-        return "create".equals(action) || "join".equals(action) || "send".equals(action)
+        return "create".equals(action)
                 || "alert".equals(action) || "pushSwitches".equals(action)
                 || "setMemberRole".equals(action) || "approveMember".equals(action)
                 || "setController".equals(action) || "setDeviceRole".equals(action)
@@ -534,7 +554,7 @@ public class Bridge {
 
     /** Runs a backend action off the UI thread and answers the page with amanEvent("net:<action>", json). */
     @JavascriptInterface
-    public void net(final String action, final String arg) {
+    public void net(final String action, final String arg) { note("net:" + action);
         if (action == null || action.isEmpty()) return;
         if (parentAction(action) && !parentOnly()) return;   // a child device does not drive the family
         final String a = (arg == null || arg.isEmpty()) ? "{}" : arg;
@@ -551,7 +571,7 @@ public class Bridge {
      * Unambiguous alphabet; the length is the caller's, kept between 6 and 12.
      */
     @JavascriptInterface
-    public String randomCode(int length) {
+    public String randomCode(int length) { note("randomCode");
         final String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         int n = length < 6 ? 6 : (length > 12 ? 12 : length);
         java.security.SecureRandom rnd = new java.security.SecureRandom();
@@ -562,20 +582,20 @@ public class Bridge {
 
     /** Local-only snapshot: uid, family, code, device id. No network. */
     @JavascriptInterface
-    public String state() { return Store.run(act, "state", "{}"); }
+    public String state() { note("state"); return Store.run(act, "state", "{}"); }
 
 
     @JavascriptInterface
-    public String protection() { return Protection.state(act).toString(); }
+    public String protection() { note("protection"); return Protection.state(act).toString(); }
 
     @JavascriptInterface
-    public void setHidden(boolean hidden) {
+    public void setHidden(boolean hidden) { note("setHidden");
         Protection.setHidden(act, hidden);
         addLog(hidden ? "hidden" : "unhidden");
     }
 
     @JavascriptInterface
-    public void askAdmin() {
+    public void askAdmin() { note("askAdmin");
         // startActivity from the bridge thread throws, same as every other system screen
         act.openSystemSetting("admin");
         addLog("admin");
@@ -583,7 +603,7 @@ public class Bridge {
 
     /** Parent action: ask the child's phone to lock itself now. */
     @JavascriptInterface
-    public void remoteLock() {
+    public void remoteLock() { note("remoteLock");
         if (!parentOnly()) return;
         audit("قفل الموبايل");
         new Thread(new Runnable() {
@@ -605,7 +625,7 @@ public class Bridge {
 
     /** Writes the parent's switches to the child's settings doc on the server. */
     @JavascriptInterface
-    public void settingsPush(final String childUid) {
+    public void settingsPush(final String childUid) { note("settingsPush");
         new Thread(new Runnable() {
             @Override public void run() {
                 String r = Store.pushSwitches(new Prefs(act), childUid == null ? "" : childUid);
@@ -616,7 +636,7 @@ public class Bridge {
 
     /** The daily limit this phone holds, and whether the two time switches are on. */
     @JavascriptInterface
-    public String limitsLocal() {
+    public String limitsLocal() { note("limitsLocal");
         try {
             int min = 120;
             try { min = Integer.parseInt(p.get("limit_min", "120").trim()); } catch (Exception e) { }
@@ -630,7 +650,7 @@ public class Bridge {
 
     /** Sets the device-wide daily limit in minutes; the screen pushes it to the child. */
     @JavascriptInterface
-    public void setLimitMin(int min) {
+    public void setLimitMin(int min) { note("setLimitMin");
         if (min < 15) min = 15;
         if (min > 600) min = 600;
         p.put("limit_min", String.valueOf(min));
@@ -638,7 +658,7 @@ public class Bridge {
 
     /** The family code and family id, for the parent's own eyes. */
     @JavascriptInterface
-    public String familyInfo() {
+    public String familyInfo() { note("familyInfo");
         try {
             String code = p.get("code", "");
             String fam = p.get("fam", "");
@@ -652,15 +672,15 @@ public class Bridge {
 
     /** The whole device, checked here and now: what works, what needs a switch. */
     @JavascriptInterface
-    public String selfCheck() { return SelfCheck.run(act, p); }
+    public String selfCheck() { note("selfCheck"); return SelfCheck.run(act, p); }
 
     /** Image screening: is it on, is the model here, how much of it downloaded. */
     @JavascriptInterface
-    public String nsfwState() { return Nsfw.state(act, p); }
+    public String nsfwState() { note("nsfwState"); return Nsfw.state(act, p); }
 
     /** Parent action: fetch the model once, off the UI thread. */
     @JavascriptInterface
-    public void nsfwDownload() {
+    public void nsfwDownload() { note("nsfwDownload");
         bg("net:nsfwDownload", new java.util.concurrent.Callable<String>() {
             @Override public String call() { return Nsfw.download(act, new Prefs(act)); }
         });
@@ -668,14 +688,14 @@ public class Bridge {
 
     /** Parent action: look at the newest pictures now. */
     @JavascriptInterface
-    public void nsfwScan() {
+    public void nsfwScan() { note("nsfwScan");
         bg("net:nsfwScan", new java.util.concurrent.Callable<String>() {
             @Override public String call() { return Nsfw.scan(act, new Prefs(act)); }
         });
     }
 
     @JavascriptInterface
-    public void nsfwSetThreshold(int pct) {
+    public void nsfwSetThreshold(int pct) { note("nsfwSetThreshold");
         if (pct < 50) pct = 50;
         if (pct > 95) pct = 95;
         p.put("nsfw_th", String.valueOf(pct));
@@ -683,11 +703,11 @@ public class Bridge {
 
     /** Today's usage on this phone (the child's own numbers). */
     @JavascriptInterface
-    public String usageToday() { return UsageWatch.summary(act).toString(); }
+    public String usageToday() { note("usageToday"); return UsageWatch.summary(act).toString(); }
 
     /** Updater actions: check, download, install, state, auto. Answers amanEvent("net:update:<action>", json). */
     @JavascriptInterface
-    public void update(final String action, final String arg) {
+    public void update(final String action, final String arg) { note("update");
         final String a = (arg == null || arg.isEmpty()) ? "{}" : arg;
         new Thread(new Runnable() {
             @Override public void run() {
@@ -699,17 +719,17 @@ public class Bridge {
 
     /** Marks the child's first-run explanation as seen. */
     @JavascriptInterface
-    public void introSeen() { p.put("intro_seen", "1"); }
+    public void introSeen() { note("introSeen"); p.put("intro_seen", "1"); }
 
     /** First-run wizard finished on this phone. */
     @JavascriptInterface
-    public void wizardDone() { p.put("wizard_done", "1"); }
+    public void wizardDone() { note("wizardDone"); p.put("wizard_done", "1"); }
 
     @JavascriptInterface
-    public boolean wizardSeen() { return "1".equals(p.get("wizard_done", "")); }
+    public boolean wizardSeen() { note("wizardSeen"); return "1".equals(p.get("wizard_done", "")); }
 
     @JavascriptInterface
-    public String go(String page) {
+    public String go(String page) { note("go");
         try {
         if ("child".equals(p.role())) {
             if (page == null || page.isEmpty()) { act.loadPage(null); return "ok"; }

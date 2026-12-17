@@ -103,7 +103,7 @@
     if (r) {
       e.preventDefault(); role = r.getAttribute('data-wz-role');
       if (b() && b().setRole) b().setRole(role);
-      if (role === 'child' && b() && b().startTracking) b().startTracking();
+      // picking the role is not consent: the child's own consent step starts tracking
       show(2); return;
     }
     var cr = t.closest('[data-wz-create]');

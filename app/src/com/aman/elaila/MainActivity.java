@@ -340,6 +340,7 @@ public class MainActivity extends Activity {
     /** Starts tracking only when location is already granted; a foreground service cannot start without it. */
     public void startChildService() {
         onUi(new Runnable() { @Override public void run() {
+            if (!new Prefs(MainActivity.this).sw("consent_location", false)) return;   // no consent, no tracking
             if (!permGranted("location")) { requestPermUi("location"); return; }
             Intent s = new Intent(MainActivity.this, ChildService.class);
             try {

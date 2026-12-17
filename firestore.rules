@@ -40,7 +40,8 @@ service cloud.firestore {
           // a phone that types the family code may only put itself in the waiting room
           (uid == request.auth.uid && request.resource.data.approved == false &&
            request.resource.data.code == get(/databases/$(database)/documents/families/$(fam)).data.code &&
-           request.time.toMillis() < get(/databases/$(database)/documents/families/$(fam)).data.codeUntil));
+           (!('codeUntil' in get(/databases/$(database)/documents/families/$(fam)).data) ||
+            request.time.toMillis() < get(/databases/$(database)/documents/families/$(fam)).data.codeUntil)));
         // a parent approves a waiting device; nobody approves themselves and nobody
         // changes their own role
         allow update: if isParent(fam) ||
