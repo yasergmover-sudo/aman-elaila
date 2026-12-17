@@ -8,10 +8,19 @@
 set -u
 mkdir -p build
 adb wait-for-device
-APK=$(ls dist/aman-unified-*.apk 2>/dev/null | head -1)
-if [ -z "$APK" ]; then echo "::error::no APK in dist/"; exit 1; fi
+# dist/ holds every APK ever built, so `ls | head -1` installs the oldest one: on 17 Dec that
+# put 0.6.0 on the emulator and the suite spent a day reporting that build's bugs as new ones.
+# The build job names its own output aman-unified-<version>-test.apk; take that, and nothing else.
+APK=$(ls dist/aman-unified-*-test.apk 2>/dev/null | head -1)
+if [ -z "$APK" ]; then echo "::error::no -test APK in dist/ - refusing to test a stale build"; ls -l dist/ | head -20; exit 1; fi
 echo "installing $APK"
 adb install -r "$APK" || { echo "::error::the APK did not install"; exit 1; }
+INSTALLED=$(adb shell dumpsys package com.aman.elaila | grep -m1 versionName | tr -d '\r' | sed 's/.*versionName=//')
+echo "installed versionName: $INSTALLED"
+case "$INSTALLED" in
+  *-test) : ;;
+  *) echo "::error::the emulator is running $INSTALLED, not the build under test"; exit 1 ;;
+esac
 
 # node's own status, not tee's: run it in the background and wait for that pid
 node tests/device/run.mjs --json build/device.json > build/suite.log 2>&1 &
