@@ -218,10 +218,20 @@ public final class Store {
             if (newCode == null || newCode.length() < 6) return err("badCode", null);
             String code = newCode.toUpperCase();
             long until = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000;
+            // the index first, and its answer checked: a rotate that reports success while the
+            // index write failed leaves a family nobody can join
+            Net.Res idx = patch(p, "codes/" + code, new JSONObject().put("fam", str(f)).put("until", num(until)));
+            if (!idx.ok()) return err("rotateIndex", idx);
             r = patchMask(p, "families/" + f,
                     new JSONObject().put("code", str(code)).put("codeUntil", num(until)), "code,codeUntil");
             if (!r.ok()) return err("rotateCode", r);
-            patch(p, "codes/" + code, new JSONObject().put("fam", str(f)).put("until", num(until)));
+            // the old code's index entry is harmless (the member rule compares the family's current
+            // code), but leaving it lying around invites a future bug
+            String prev = p.get("code", "");
+            if (!prev.isEmpty() && !prev.equalsIgnoreCase(code)) {
+                try { Net.call("DELETE", Net.DOCS + "codes/" + prev.toUpperCase() + "?key=" + Net.KEY, token(p), null); }
+                catch (Exception e) { }
+            }
             p.put("code", code);
             return ok();
         } catch (Exception ex) { return err("rotateCode", r); }
@@ -265,6 +275,15 @@ public final class Store {
             String f = fam(p);
             if (f.isEmpty()) return err("noFamily", null);
             if (memberUid == null || memberUid.isEmpty()) return err("noUid", null);
+            // the pending row says what it is asking to be; the screen shows it, and approving a
+            // row that asks to be a parent is not something the approve button may do
+            Net.Res m = read(p, "families/" + f + "/members/" + memberUid);
+            if (m.ok()) {
+                JSONObject mf = new JSONObject(m.body).optJSONObject("fields");
+                JSONObject role = mf == null ? null : mf.optJSONObject("role");
+                String rv = role == null ? "" : role.optString("stringValue", "");
+                if (!rv.isEmpty() && !"child".equals(rv)) return err("notAChild", m);
+            }
             JSONObject fields = new JSONObject().put("approved", bool(on));
             r = patch(p, "families/" + f + "/members/" + memberUid, fields);
             return r.ok() ? ok() : err("approveMember", r);

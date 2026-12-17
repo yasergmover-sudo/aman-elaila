@@ -344,10 +344,9 @@ public final class Updater {
             // the release publishes the checksum beside the APK; a download that does not match it
             // is not the file that was announced, whatever the server said its size was
             String want = publishedSum(sumsUrl, apkName);
-            if (!want.isEmpty()) {
-                String got = sha256(out);
-                if (!want.equals(got)) { out.delete(); return "checksum mismatch"; }
-            }
+            if (want.isEmpty()) { out.delete(); return "no checksum"; }   // fail closed
+            String gotSha = sha256(out);
+            if (!want.equals(gotSha)) { out.delete(); return "checksum mismatch"; }
             String own = ownSigner(c);
             String got = fileSigner(c, out.getAbsolutePath());
             if (own.isEmpty() || got.isEmpty() || !own.equals(got)) {

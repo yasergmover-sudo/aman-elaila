@@ -118,6 +118,9 @@ public class ChildService extends Service implements LocationListener {
     }
 
     private void save(final Location l) {
+        // no consent, no location work at all: not the local save, not the zone check, not the
+        // trail. Stopping only the upload left the phone still tracking itself.
+        if (!p.trackingConsented()) return;
         p.put("fix_lat", String.valueOf(l.getLatitude()));
         p.put("fix_lon", String.valueOf(l.getLongitude()));
         p.put("fix_acc", String.valueOf(l.hasAccuracy() ? l.getAccuracy() : -1f));
@@ -130,10 +133,8 @@ public class ChildService extends Service implements LocationListener {
             }
         }).start();
         try { addTrail(l); } catch (Throwable t) { }
-        // hand the fix to the family, but only while location sharing is on
-        // consent_location is the child's own yes, stored by Bridge.consent(); sw("location")
-        // defaults to true and is the parent's switch, which is not consent.
-        if (!p.trackingConsented() || Store.fam(p).isEmpty()) return;
+        // hand the fix to the family, while the family is known (consent was checked at the top)
+        if (Store.fam(p).isEmpty()) return;
         final double lat = l.getLatitude(), lon = l.getLongitude();
         final double acc = l.hasAccuracy() ? l.getAccuracy() : 0d;
         new Thread(new Runnable() {

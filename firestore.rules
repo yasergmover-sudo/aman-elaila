@@ -1,10 +1,17 @@
 rules_version = '2';
-// Aman Elaila data model. Every phone signs in anonymously, then joins a family
-// with a code the parent generates. Nothing is readable across families.
+// Aman Elaila data model. Every phone signs in anonymously, then joins a family with a code the
+// parent generates. Nothing is readable across families.
+//
+// Two shapes caused real bugs here, so they are worth naming:
+//   1. `allow read` covers BOTH get and list. A read rule on a collection that carries a secret is
+//      a bulk leak. Every block below says get or list on purpose.
+//   2. A rule that trusts the client is not a rule. Anything a client could lie about (its role,
+//      its device binding, the shape of what it writes) is checked here, not in the app.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
+    function famDoc(fam) { return get(/databases/$(database)/documents/families/$(fam)); }
     function memberData(fam) {
       return get(/databases/$(database)/documents/families/$(fam)/members/$(request.auth.uid)).data;
     }
@@ -12,46 +19,89 @@ service cloud.firestore {
       return signedIn() &&
         exists(/databases/$(database)/documents/families/$(fam)/members/$(request.auth.uid));
     }
-    // A member only counts once a parent has let that device in. A phone that typed the
-    // family code is a member doc with approved == false: it can ask about itself and
-    // nothing else - no location, no settings, no messages, no usage, no other members.
+    // A member only counts once a parent has let that device in. A phone that typed the family
+    // code is a member doc with approved == false: it can ask about itself and nothing else.
     function inFamily(fam) {
       return isMember(fam) && memberData(fam).approved == true;
     }
     function isParent(fam) {
       return inFamily(fam) && memberData(fam).role == 'parent';
     }
-    // Whatever a device write carries has to look like a fix, whoever writes it. Fields that
-    // are not in the write are not checked, so a settings or comms write is not forced to carry
-    // a coordinate it has no reason to have.
-    // A settings or consent document is named after the device, so "mine" means "the device
-    // document with this id says the member is me". exists() first: a get() on a missing document
-    // is an error, and an error is a deny with a confusing log line.
+    // A settings or consent document can be named after the device or, for installs older than
+    // 0.7.9, after the member uid. "Mine" means the device document names me, or the document is
+    // named after me. exists() first: a get() on a missing document is an error, and an error is
+    // a deny with a confusing log line.
     function isOwnDevice(fam, deviceId) {
       return exists(/databases/$(database)/documents/families/$(fam)/devices/$(deviceId)) &&
              get(/databases/$(database)/documents/families/$(fam)/devices/$(deviceId)).data.memberUid == request.auth.uid;
     }
-    function fixFieldsOk() {
-      return (!('lat' in request.resource.data) ||
+    function mine(fam, id) { return isOwnDevice(fam, id) || id == request.auth.uid; }
+
+    // A device document carries a fix, the trail, call and message records, notifications and a
+    // photo. What a child writes has to be one of those fields and has to look like one: no new
+    // fields, no forged types, no unbounded lists.
+    function deviceFieldsOk() {
+      return request.resource.data.keys().hasOnly([
+               'lat', 'lon', 'acc', 'battery', 'online', 'ts',
+               'deviceName', 'kind', 'role', 'memberUid', 'model',
+               'trail', 'week', 'historyTs',
+               'calls', 'sms', 'commsTs',
+               'notifs', 'notifTs',
+               'gallery', 'galleryTs',
+               'photo', 'photoId', 'photoTs']) &&
+             (!('lat' in request.resource.data) ||
               (request.resource.data.lat is number &&
                request.resource.data.lat >= -90 && request.resource.data.lat <= 90)) &&
              (!('lon' in request.resource.data) ||
               (request.resource.data.lon is number &&
                request.resource.data.lon >= -180 && request.resource.data.lon <= 180)) &&
+             (!('acc' in request.resource.data) ||
+              (request.resource.data.acc is number &&
+               request.resource.data.acc >= 0 && request.resource.data.acc <= 100000)) &&
              (!('battery' in request.resource.data) ||
               (request.resource.data.battery is number &&
                request.resource.data.battery >= 0 && request.resource.data.battery <= 100)) &&
-             (!('ts' in request.resource.data) || request.resource.data.ts is number);
+             (!('online' in request.resource.data) || request.resource.data.online is bool) &&
+             (!('ts' in request.resource.data) || request.resource.data.ts is number) &&
+             (!('historyTs' in request.resource.data) || request.resource.data.historyTs is number) &&
+             (!('commsTs' in request.resource.data) || request.resource.data.commsTs is number) &&
+             (!('notifTs' in request.resource.data) || request.resource.data.notifTs is number) &&
+             (!('galleryTs' in request.resource.data) || request.resource.data.galleryTs is number) &&
+             (!('photoTs' in request.resource.data) || request.resource.data.photoTs is number) &&
+             (!('memberUid' in request.resource.data) ||
+              (request.resource.data.memberUid is string && request.resource.data.memberUid.size() <= 128)) &&
+             (!('deviceName' in request.resource.data) ||
+              (request.resource.data.deviceName is string && request.resource.data.deviceName.size() <= 80)) &&
+             (!('model' in request.resource.data) ||
+              (request.resource.data.model is string && request.resource.data.model.size() <= 80)) &&
+             (!('kind' in request.resource.data) ||
+              (request.resource.data.kind is string && request.resource.data.kind.size() <= 20)) &&
+             (!('role' in request.resource.data) ||
+              request.resource.data.role in ['parent', 'child']) &&
+             (!('photoId' in request.resource.data) ||
+              (request.resource.data.photoId is string && request.resource.data.photoId.size() <= 100)) &&
+             (!('photo' in request.resource.data) ||
+              (request.resource.data.photo is string && request.resource.data.photo.size() <= 700000)) &&
+             (!('trail' in request.resource.data) ||
+              (request.resource.data.trail is list && request.resource.data.trail.size() <= 500)) &&
+             (!('week' in request.resource.data) ||
+              (request.resource.data.week is list && request.resource.data.week.size() <= 60)) &&
+             (!('calls' in request.resource.data) ||
+              (request.resource.data.calls is list && request.resource.data.calls.size() <= 500)) &&
+             (!('sms' in request.resource.data) ||
+              (request.resource.data.sms is list && request.resource.data.sms.size() <= 500)) &&
+             (!('notifs' in request.resource.data) ||
+              (request.resource.data.notifs is list && request.resource.data.notifs.size() <= 500)) &&
+             (!('gallery' in request.resource.data) ||
+              (request.resource.data.gallery is list && request.resource.data.gallery.size() <= 500));
     }
 
     // The family document's id is its first code ("f" + code), so a new code cannot change the
     // id. This index maps a current code to its family; the member-create rule still compares the
-    // typed code with the family document's own code field, so a stale index entry proves nothing.
+    // typed code with the family document's own code field, so a stale entry proves nothing.
     match /codes/{code} {
-      // get only, never list: "allow read" covers list, and every phone signs in anonymously, so
-      // a list here would hand out every family's current code in one query.
-      allow get:    if signedIn();
-      allow list:   if false;
+      allow get:    if signedIn();   // a joining phone looks its code up by document id, never by query
+      allow list:   if false;        // a list here would hand out every family's code at once
       allow create: if isParent(request.resource.data.fam);
       allow update: if isParent(resource.data.fam);
       allow delete: if isParent(resource.data.fam);
@@ -60,47 +110,50 @@ service cloud.firestore {
     match /families/{fam} {
       // a parent creates the family; the code is what a second phone types in
       allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
-      // A phone that is joining is not a member yet, and it has to read this document to find out
-      // whether the code it was given is live. The document holds the owner's uid, the code and
-      // its expiry - nothing about a child - and its id is the code itself ("f" + code), so
-      // whoever can read it already typed the code.
-      allow read:   if signedIn();
+      // A joining phone is not a member yet and has to read this document to find out whether the
+      // code it was given is live. get only: the document holds the code, and a list would hand
+      // out every family's code, owner and name in one query.
+      allow get:    if signedIn();
+      allow list:   if false;
       allow update: if isParent(fam);
+      allow delete: if false;
 
       match /members/{uid} {
-        // an approved member sees the family; a waiting phone sees only its own row
-        allow read:   if inFamily(fam) || (signedIn() && uid == request.auth.uid);
+        // an approved member sees the family roster; a waiting phone sees only its own row
+        allow get:    if inFamily(fam) || (signedIn() && uid == request.auth.uid);
+        allow list:   if inFamily(fam);
         allow create: if signedIn() && (
           // the owner opens the family and is the first approved parent
           (uid == request.auth.uid && request.resource.data.approved == true &&
-           get(/databases/$(database)/documents/families/$(fam)).data.owner == request.auth.uid) ||
-          // an approved parent adds or invites anyone
-          isParent(fam) ||
-          // a phone that types the family code may only put itself in the waiting room
+           request.resource.data.role == 'parent' &&
+           famDoc(fam).data.owner == request.auth.uid) ||
+          // an approved parent adds or invites anyone, with a role that exists
+          (isParent(fam) && request.resource.data.role in ['parent', 'child']) ||
+          // a phone that types the family code may only put itself in the waiting room, as a
+          // child: the role is not the client's to choose
           (uid == request.auth.uid && request.resource.data.approved == false &&
-           request.resource.data.code == get(/databases/$(database)/documents/families/$(fam)).data.code &&
-           (!('codeUntil' in get(/databases/$(database)/documents/families/$(fam)).data) ||
-            request.time.toMillis() < get(/databases/$(database)/documents/families/$(fam)).data.codeUntil)));
-        // a parent approves a waiting device; nobody approves themselves and nobody
-        // changes their own role
+           request.resource.data.role == 'child' &&
+           request.resource.data.code == famDoc(fam).data.code &&
+           (!('codeUntil' in famDoc(fam).data) ||
+            request.time.toMillis() < famDoc(fam).data.codeUntil)));
+        // a parent approves a waiting device and may change its role; a member may change its own
+        // name and nothing else - not its role, not its approval, not its controller flag
         allow update: if isParent(fam) ||
           (uid == request.auth.uid &&
            request.resource.data.role == resource.data.role &&
-           request.resource.data.approved == resource.data.approved);
+           request.resource.data.approved == resource.data.approved &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));
         allow delete: if isParent(fam) || uid == request.auth.uid;
       }
 
-      // one doc per child phone: last fix, battery, online, tracking state.
-      // A device writes its own document and nobody else's, it cannot claim a role other than
-      // the one its member row has, and what it writes has to look like a fix.
       // A device document holds a child's coordinates, battery, call and message records and the
-      // notifications it uploaded, so a child reads its own and nothing else. Only a parent reads
-      // every device in the family.
+      // notifications it uploaded, so a child reads its own and nothing else.
       match /devices/{deviceId} {
-        allow read: if inFamily(fam) && (isParent(fam) || resource.data.memberUid == request.auth.uid);
-        // The device a child writes has to be the one already bound to it. Without that check a
-        // child could PATCH another child's document and claim its own uid on it.
-        allow create, update: if inFamily(fam) && fixFieldsOk() && (
+        allow get:  if inFamily(fam) && (isParent(fam) || resource.data.memberUid == request.auth.uid);
+        allow list: if inFamily(fam) && (isParent(fam) || resource.data.memberUid == request.auth.uid);
+        // The device a child writes has to be the one already bound to it, and the role it claims
+        // has to be the one its member row has.
+        allow create, update: if inFamily(fam) && deviceFieldsOk() && (
           isParent(fam) ||
           (request.resource.data.memberUid == request.auth.uid &&
            (resource == null || resource.data.memberUid == request.auth.uid) &&
@@ -109,14 +162,14 @@ service cloud.firestore {
       }
 
       match /messages/{msgId} {
-        allow read:  if inFamily(fam);
+        allow get, list: if inFamily(fam);
         allow create: if inFamily(fam) && request.resource.data.sender == request.auth.uid;
         allow update, delete: if false;
       }
 
       // an alert says who sent it, and it cannot be longer than a sentence or two
       match /alerts/{alertId} {
-        allow read:  if inFamily(fam);
+        allow get, list: if inFamily(fam);
         allow create: if inFamily(fam) &&
           request.resource.data.from == request.auth.uid &&
           request.resource.data.text is string &&
@@ -125,20 +178,20 @@ service cloud.firestore {
         allow update, delete: if isParent(fam);
       }
 
-      // the switches the parent sets per child; the child app reads them and obeys
-      // Keyed by device id, not by uid, so "is this mine" is answered by the device document that
-      // names its member. The uid check alone locked the child out of its own settings, and the
-      // parent's switches then silently stopped reaching it.
+      // the switches the parent sets per child; the child app reads them and obeys. A child reads
+      // only the document that is its own: named after its device, or after its uid for older
+      // installs. Only a parent lists them.
       match /settings/{childId} {
-        allow read:  if inFamily(fam) && (isParent(fam) || isOwnDevice(fam, childId));
+        allow get:   if inFamily(fam) && (isParent(fam) || mine(fam, childId));
+        allow list:  if isParent(fam);
         allow write: if isParent(fam);
       }
 
-      // the child's own consent record, which the child can read and only the child writes;
-      // a parent may clear or correct it
+      // the child's own consent record
       match /consent/{childId} {
-        allow read:   if inFamily(fam) && (isParent(fam) || isOwnDevice(fam, childId));
-        allow create: if inFamily(fam) && (isParent(fam) || isOwnDevice(fam, childId));
+        allow get:    if inFamily(fam) && (isParent(fam) || mine(fam, childId));
+        allow list:   if isParent(fam);
+        allow create: if inFamily(fam) && (isParent(fam) || mine(fam, childId));
         allow update, delete: if isParent(fam);
       }
     }

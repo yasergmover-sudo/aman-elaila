@@ -444,10 +444,17 @@
         if (ap6) { approved.push({ uid: uid6, role: (f6.role && f6.role.stringValue) || 'child', name: nm6 }); continue; }
         pcount++;
         var nm6 = (f6.name && f6.name.stringValue) || 'جهاز جديد';
+        var roleWanted = (f6.role && f6.role.stringValue) || '';
+        var roleLine = roleWanted === 'parent'
+          ? 'طالب إنه يبقى ولي أمر — مش هيتوافق من هنا'
+          : 'جهاز طفل · مستني موافقتك';
+        var approveBtn = roleWanted === 'parent'
+          ? '<div class="btn ghost sm" style="height:30px;padding:0 12px;font-size:11px;opacity:.5">مرفوض</div>'
+          : '<div class="btn ghost sm" data-approve="' + esc(uid6) + '" style="height:30px;padding:0 12px;font-size:11px">أوافق</div>';
         ph += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-size:12.5px;font-weight:700;color:var(--ink)">' + esc(nm6) + '</div>' +
-          '<div style="font-size:10.5px;color:var(--ink3)">مستني موافقتك</div></div>' +
-          '<div class="btn ghost sm" data-approve="' + esc(uid6) + '" style="height:30px;padding:0 12px;font-size:11px">أوافق</div></div>';
+          '<div style="font-size:10.5px;color:var(--ink3)">' + roleLine + '</div></div>' +
+          approveBtn + '</div>';
       }
       if (approved.length > 1) {
         ph += '<div style="font-size:10.5px;color:var(--ink3);margin:12px 0 2px">مين ولي أمر؟</div>';
