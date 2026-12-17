@@ -110,25 +110,31 @@ public class MainActivity extends Activity {
     }
 
     /** Loads the role's home, or the role picker when no role is stored yet. */
-    public void loadPage(String page) {
-        String url;
+    public void loadPage(final String page) {
+        final String url = pageUrl(page);
+        // every @JavascriptInterface call arrives on a WebView worker thread, and loadUrl() on
+        // anything but the UI thread throws. The role picker's whole job is to call this.
+        onUi(new Runnable() { @Override public void run() {
+            if (dead || web == null) return;
+            web.loadUrl(url);
+        } });
+    }
+
+    private String pageUrl(String page) {
         if (page != null && !page.isEmpty()) {
             if ("child".equals(p.role()) && !childPageAllowed(page)) {
-                url = "file:///android_asset/www/10-child-home.html";
-            } else {
-                url = "file:///android_asset/www/" + page;
+                return "file:///android_asset/www/10-child-home.html";
             }
-        } else {
-            String role = p.role();
-            if (role.isEmpty()) url = "file:///android_asset/www/00-role.html";
-            else if ("child".equals(role)) {
-                url = "1".equals(p.get("intro_seen", ""))
-                        ? "file:///android_asset/www/10-child-home.html"
-                        : "file:///android_asset/www/15-child-intro.html";
-            }
-            else url = "file:///android_asset/www/01-home.html";
+            return "file:///android_asset/www/" + page;
         }
-        web.loadUrl(url);
+        String role = p.role();
+        if (role.isEmpty()) return "file:///android_asset/www/00-role.html";
+        if ("child".equals(role)) {
+            return "1".equals(p.get("intro_seen", ""))
+                    ? "file:///android_asset/www/10-child-home.html"
+                    : "file:///android_asset/www/15-child-intro.html";
+        }
+        return "file:///android_asset/www/01-home.html";
     }
 
     /** Hands an event to the page from any thread. */

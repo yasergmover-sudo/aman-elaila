@@ -71,6 +71,9 @@ async function main() {
 
   await test('boot', 'choosing the parent role stores it and opens the map home', async () => {
     await page.click('[data-role="parent"]');
+    // first run lands on the setup wizard by design; skipping it must land on the parent's map
+    await page.waitPage('19-wizard.html');
+    await page.click('[data-wz-skip]');
     await page.waitPage('01-home.html');
     const info = JSON.parse(await page.js('window.Aman.info()'));
     if (info.role !== 'parent') throw new Error('role is ' + info.role);
