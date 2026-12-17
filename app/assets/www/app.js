@@ -502,7 +502,9 @@
     if (ev === 'net:removeMember') {
       var b5 = bridge();
       roleMsg = (d && d.ok === false)
-        ? (d.error === 'notPending' ? 'الصف ده عضو مقبول، مش طلب مستني.' : 'مقدرناش نشيل الطلب: السيرفر رفض (' + String((d && d.error) || 'مش مسموح') + ').')
+        ? (d.error === 'notPending'
+            ? 'الصف ده عضو مقبول، مش طلب مستني.'
+            : (d.error === 'ownerRow' ? 'ده صاحب العيلة، مش طلب مستني.' : 'مقدرناش نشيل الطلب دلوقتي — السيرفر ماردّش. جرّب تاني.'))
         : '';
       if (b5 && b5.net) b5.net('members', '{}');
       return;
