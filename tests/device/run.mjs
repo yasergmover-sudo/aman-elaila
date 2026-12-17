@@ -293,6 +293,11 @@ async function main() {
         })()`);
         if (clicked === 'missing') throw new Error('control not found: ' + sel);
         if (clicked === 'hidden') return 'hidden in this state, nothing to tap';
+        if (c.attr === 'data-wipe') {
+          // first tap asks, second confirms; the call only happens on the confirmation
+          await page.js(`(function(){var e=document.querySelector(${JSON.stringify(sel)});if(e)e.click();return 1;})()`);
+          await sleep(300);
+        }
 
         if (OPENS_SYSTEM_SCREEN.has(c.attr)) {
           const act = await waitFor(async () => {
@@ -302,6 +307,13 @@ async function main() {
           adb(['shell', 'input', 'keyevent', '4'], { allowFail: true });   // back to the app
           await sleep(600);
           return 'opened ' + act.split('/')[0];
+        }
+
+        // a tab that points at the page we are already on has nowhere to go
+        if (c.attr === 'data-nav' && TABS[c.value] === pageName) {
+          const here = await page.pageName();
+          if (here !== pageName) throw new Error('left ' + pageName + ' for ' + here);
+          return 'already on this tab, nothing to open';
         }
 
         // did the tap reach Java at all? a changed line of text is not proof, a recorded call is
@@ -375,11 +387,12 @@ async function main() {
   await test('service', 'startTracking starts the foreground service, stopTracking stops it', async () => {
     adb(['shell', 'pm', 'grant', PKG, 'android.permission.ACCESS_FINE_LOCATION'], { allowFail: true });
     adb(['shell', 'pm', 'grant', PKG, 'android.permission.ACCESS_COARSE_LOCATION'], { allowFail: true });
-    // only a child device tracks; the bridge refuses on a parent device, which is the point
+    // only a child device tracks, and only after the child's own consent: consent() is what
+    // starts the service now, so this is the path a real child takes
     await page.js('window.Aman.setRole("child")');
-    await page.js('window.Aman.startTracking()');
+    await page.js('window.Aman.consent("location", true)');
     await waitFor(() => /ChildService/.test(adb(['shell', 'dumpsys', 'activity', 'services', PKG], { allowFail: true })), 'the service to start', 15000);
-    await page.js('window.Aman.stopTracking()');
+    await page.js('window.Aman.consent("location", false)');   // taking consent back stops it
     await page.js('window.Aman.setRole("parent")');
     await waitFor(() => !/ServiceRecord.*ChildService/.test(adb(['shell', 'dumpsys', 'activity', 'services', PKG], { allowFail: true })), 'the service to stop', 15000);
     return 'started then stopped';
