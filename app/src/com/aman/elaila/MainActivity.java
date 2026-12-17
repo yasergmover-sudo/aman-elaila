@@ -143,7 +143,7 @@ public class MainActivity extends Activity {
     }
 
     /** The only pages a child phone may open. Everything else is a parent screen. */
-    private static boolean childPageAllowed(String page) {
+    static boolean childPageAllowed(String page) {   // the one list; Bridge.go() uses it too
         if (page == null) return false;
         return page.equals("10-child-home.html") || page.equals("11-consent.html")
                 || page.equals("13-setup.html") || page.equals("14-family.html")
@@ -340,7 +340,7 @@ public class MainActivity extends Activity {
     /** Starts tracking only when location is already granted; a foreground service cannot start without it. */
     public void startChildService() {
         onUi(new Runnable() { @Override public void run() {
-            if (!new Prefs(MainActivity.this).sw("consent_location", false)) return;   // no consent, no tracking
+            if (!new Prefs(MainActivity.this).trackingConsented()) return;   // no consent, no tracking
             if (!permGranted("location")) { requestPermUi("location"); return; }
             Intent s = new Intent(MainActivity.this, ChildService.class);
             try {

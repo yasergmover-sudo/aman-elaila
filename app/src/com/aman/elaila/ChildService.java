@@ -35,6 +35,8 @@ public class ChildService extends Service implements LocationListener {
         try { Protection.ensureSkin(this); } catch (Throwable t) { }
         super.onCreate();
         p = new Prefs(this);
+        // a service that is already running when consent is gone has no business running
+        if (!p.trackingConsented()) { stopSelf(); return; }
         h = new Handler(Looper.getMainLooper());
         channel();
         if (!startForegroundCompat()) return;   // nothing below may run in a service that is stopping
@@ -131,7 +133,7 @@ public class ChildService extends Service implements LocationListener {
         // hand the fix to the family, but only while location sharing is on
         // consent_location is the child's own yes, stored by Bridge.consent(); sw("location")
         // defaults to true and is the parent's switch, which is not consent.
-        if (!p.sw("consent_location", false) || Store.fam(p).isEmpty()) return;
+        if (!p.trackingConsented() || Store.fam(p).isEmpty()) return;
         final double lat = l.getLatitude(), lon = l.getLongitude();
         final double acc = l.hasAccuracy() ? l.getAccuracy() : 0d;
         new Thread(new Runnable() {

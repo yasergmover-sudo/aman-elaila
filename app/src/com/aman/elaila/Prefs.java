@@ -12,6 +12,10 @@ public class Prefs {
         sp = c.getApplicationContext().getSharedPreferences(FILE, Context.MODE_PRIVATE);
     }
 
+    /** The child's own yes to location sharing. Nothing starts tracking without it, and every
+     *  path that could start it asks this one question. */
+    public boolean trackingConsented() { return sp.getBoolean("sw_consent_location", false); }
+
     public String role() { return sp.getString("role", ""); }
     public void setRole(String r) { sp.edit().putString("role", r).apply(); }
 

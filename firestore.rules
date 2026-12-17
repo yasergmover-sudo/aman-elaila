@@ -21,11 +21,30 @@ service cloud.firestore {
     function isParent(fam) {
       return inFamily(fam) && memberData(fam).role == 'parent';
     }
+    // Whatever a device write carries has to look like a fix, whoever writes it. Fields that
+    // are not in the write are not checked, so a settings or comms write is not forced to carry
+    // a coordinate it has no reason to have.
+    function fixFieldsOk() {
+      return (!('lat' in request.resource.data) ||
+              (request.resource.data.lat is number &&
+               request.resource.data.lat >= -90 && request.resource.data.lat <= 90)) &&
+             (!('lon' in request.resource.data) ||
+              (request.resource.data.lon is number &&
+               request.resource.data.lon >= -180 && request.resource.data.lon <= 180)) &&
+             (!('battery' in request.resource.data) ||
+              (request.resource.data.battery is number &&
+               request.resource.data.battery >= 0 && request.resource.data.battery <= 100)) &&
+             (!('ts' in request.resource.data) || request.resource.data.ts is number);
+    }
 
     match /families/{fam} {
       // a parent creates the family; the code is what a second phone types in
       allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
-      allow read:   if inFamily(fam);
+      // A phone that is joining is not a member yet, and it has to read this document to find out
+      // whether the code it was given is live. The document holds the owner's uid, the code and
+      // its expiry - nothing about a child - and its id is the code itself ("f" + code), so
+      // whoever can read it already typed the code.
+      allow read:   if signedIn();
       allow update: if isParent(fam);
 
       match /members/{uid} {
@@ -54,19 +73,18 @@ service cloud.firestore {
       // one doc per child phone: last fix, battery, online, tracking state.
       // A device writes its own document and nobody else's, it cannot claim a role other than
       // the one its member row has, and what it writes has to look like a fix.
+      // A device document holds a child's coordinates, battery, call and message records and the
+      // notifications it uploaded, so a child reads its own and nothing else. Only a parent reads
+      // every device in the family.
       match /devices/{deviceId} {
-        allow read: if inFamily(fam);
-        allow create, update: if inFamily(fam) && (
+        allow read: if inFamily(fam) && (isParent(fam) || resource.data.memberUid == request.auth.uid);
+        // The device a child writes has to be the one already bound to it. Without that check a
+        // child could PATCH another child's document and claim its own uid on it.
+        allow create, update: if inFamily(fam) && fixFieldsOk() && (
           isParent(fam) ||
           (request.resource.data.memberUid == request.auth.uid &&
-           request.resource.data.role == memberData(fam).role &&
-           request.resource.data.lat is number &&
-           request.resource.data.lat >= -90 && request.resource.data.lat <= 90 &&
-           request.resource.data.lon is number &&
-           request.resource.data.lon >= -180 && request.resource.data.lon <= 180 &&
-           request.resource.data.battery is number &&
-           request.resource.data.battery >= 0 && request.resource.data.battery <= 100 &&
-           request.resource.data.ts is number));
+           (resource == null || resource.data.memberUid == request.auth.uid) &&
+           request.resource.data.role == memberData(fam).role));
         allow delete: if isParent(fam);
       }
 
@@ -89,14 +107,14 @@ service cloud.firestore {
 
       // the switches the parent sets per child; the child app reads them and obeys
       match /settings/{childId} {
-        allow read:  if inFamily(fam);
+        allow read:  if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);
         allow write: if isParent(fam);
       }
 
       // the child's own consent record, which the child can read and only the child writes;
       // a parent may clear or correct it
       match /consent/{childId} {
-        allow read:   if inFamily(fam);
+        allow read:   if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);
         allow create: if inFamily(fam) && (childId == request.auth.uid || isParent(fam));
         allow update, delete: if isParent(fam);
       }

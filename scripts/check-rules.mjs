@@ -5,6 +5,26 @@
 import fs from 'fs';
 
 const rules = fs.readFileSync('firestore.rules', 'utf8');
+let bad = 0;
+
+/** A rule that stops being there is a rule that stopped protecting anything. */
+function must(name, needle) {
+  if (rules.includes(needle)) { console.log('ok    ' + name); return; }
+  console.error('FAIL  ' + name + ': firestore.rules no longer contains ' + JSON.stringify(needle));
+  bad++;
+}
+
+// A child's phone must not be able to read the rest of the family: the device document carries
+// coordinates, battery, call and message records and uploaded notifications.
+must('a child reads only its own device document',
+     'allow read: if inFamily(fam) && (isParent(fam) || resource.data.memberUid == request.auth.uid);');
+must('a device write is bound to the device already owned',
+     '(resource == null || resource.data.memberUid == request.auth.uid)');
+must('a child reads only its own settings',
+     'allow read:  if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);');
+must('a child reads only its own consent record',
+     'allow read:   if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);');
+must('a joining phone can read the family it has the code for', 'allow read:   if signedIn();');
 const guard = "!('codeUntil' in get(/databases/$(database)/documents/families/$(fam)).data)";
 if (!rules.includes(guard)) {
   console.error('firestore.rules: the join rule reads codeUntil without allowing it to be missing.');
@@ -23,7 +43,6 @@ const cases = [
   ['an expired code', { codeUntil: Date.UTC(2026, 0, 1) }, Date.UTC(2026, 11, 17), false]
 ];
 
-let bad = 0;
 for (const [name, family, now, want] of cases) {
   const got = codeAccepted(family, now);
   if (got !== want) { console.error('FAIL  ' + name + ': rule says ' + got + ', should be ' + want); bad++; }

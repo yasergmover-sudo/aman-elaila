@@ -733,9 +733,9 @@ public class Bridge {
         try {
         if ("child".equals(p.role())) {
             if (page == null || page.isEmpty()) { act.loadPage(null); return "ok"; }
-            if (!("10-child-home.html".equals(page) || "11-consent.html".equals(page)
-                    || "13-setup.html".equals(page) || "14-family.html".equals(page)
-                    || "15-child-intro.html".equals(page) || "03-chat.html".equals(page))) {
+            // one allowlist, shared with the page loader: two lists is how the child's own wizard
+            // got redirected to the child home while MainActivity already allowed it
+            if (!MainActivity.childPageAllowed(page)) {
                 act.loadPage("10-child-home.html");
                 return "ok";
             }
