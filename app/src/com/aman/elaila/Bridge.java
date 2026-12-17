@@ -90,7 +90,8 @@ public class Bridge {
             String[] keys = {"location","history","zones","gpsalert","netalert","limit","bedtime",
                              "appblock","notif","gallery","camera","screen","alerts","weekly",
                              "parent2","consent","chat","hide","admin","netpause","installblock","dnsfilter",
-                             "consent_notif","consent_gallery","consent_calls","consent_sms","applimits","nsfw"};
+                             "consent_notif","consent_gallery","consent_calls","consent_sms","applimits","nsfw",
+                             "calls","sms"};   // the switches 05-control.html actually taps
             for (String k : keys) o.put(k, p.sw(k, true));
             o.put("ok", true);
             return o.toString();

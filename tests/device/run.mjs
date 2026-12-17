@@ -41,7 +41,10 @@ const OPENS_SYSTEM_SCREEN = new Set(['data-perm', 'data-prot-admin']);
 const TABS = { map: '01-home.html', chat: '03-chat.html', bell: '04-alerts.html', set: '09-settings.html' };
 
 const state = () => `JSON.stringify((function(){
-  var s = { page: location.pathname.split('/').pop(), text: document.body ? document.body.innerText.length : -1 };
+  var s = { page: location.pathname.split('/').pop(),
+            text: document.body ? document.body.innerText.length : -1,
+            html: document.body ? document.body.innerHTML.length : -1,
+            vals: [].map.call(document.querySelectorAll('input,select,textarea'), function(e){ return e.value; }).join('|') };
   try { s.info = window.Aman ? window.Aman.info() : 'no bridge'; } catch (e) { s.info = 'threw'; }
   try { s.switches = window.Aman ? window.Aman.switches() : ''; } catch (e) { s.switches = 'threw'; }
   return s;
@@ -221,10 +224,18 @@ async function main() {
         const clicked = await page.js(`(function(){
           var e = document.querySelector(${JSON.stringify(sel)});
           if (!e) return 'missing';
+          // a text field's job is to take text, not to be tapped: typing is what it must do
+          if (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') {
+            e.focus();
+            e.value = 'اختبار';
+            e.dispatchEvent(new Event('input', { bubbles: true }));
+            e.dispatchEvent(new Event('change', { bubbles: true }));
+            return 'typed';
+          }
           e.click();
           return 'ok';
         })()`);
-        if (clicked !== 'ok') throw new Error('control not found: ' + sel);
+        if (clicked === 'missing') throw new Error('control not found: ' + sel);
 
         if (OPENS_SYSTEM_SCREEN.has(c.attr)) {
           const act = await waitFor(async () => {
