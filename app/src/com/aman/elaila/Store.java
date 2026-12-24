@@ -95,7 +95,13 @@ public final class Store {
     }
 
     // ---------- firestore calls ----------
-    private static Net.Res patch(Prefs p, String path, JSONObject fields) throws Exception {
+    /**
+     * Writes a document IN FULL. The REST API replaces the whole document when no updateMask is
+     * given, so this is only for a create, or for a document whose every field is in `fields`.
+     * A partial write goes through patchFields() below - using this one is what silently wiped a
+     * member's role on approval and the child's trail on every location fix.
+     */
+    private static Net.Res replaceWholeDoc(Prefs p, String path, JSONObject fields) throws Exception {
         JSONObject body = new JSONObject().put("fields", fields);
         return Net.call("PATCH", Net.DOCS + path + "?key=" + Net.KEY, token(p), body.toString());
     }
@@ -111,6 +117,24 @@ public final class Store {
         StringBuilder u = new StringBuilder(Net.DOCS + path + "?key=" + Net.KEY);
         for (String m : mask.split(",")) u.append("&updateMask.fieldPaths=").append(m.trim());
         return Net.call("PATCH", u.toString(), token(p), body.toString());
+    }
+
+    /**
+     * A partial write that keeps every field it does not name.
+     *
+     * The REST API replaces the WHOLE document when no updateMask is given. That is how a parent
+     * approving a waiting phone wiped the row's role and name (the rules then refused every write
+     * that phone made), and how a location fix wiped the child's trail, calls and gallery.
+     * Anything that writes some fields of an existing document goes through here.
+     */
+    private static Net.Res patchFields(Prefs p, String path, JSONObject fields) throws Exception {
+        StringBuilder mask = new StringBuilder();
+        java.util.Iterator<String> it = fields.keys();
+        while (it.hasNext()) {
+            if (mask.length() > 0) mask.append(',');
+            mask.append(it.next());
+        }
+        return patchMask(p, path, fields, mask.toString());
     }
 
     private static Net.Res read(Prefs p, String path) throws Exception {
@@ -129,19 +153,19 @@ public final class Store {
                     .put("codeUntil", num(System.currentTimeMillis() + CODE_DAYS * 24L * 3600L * 1000L))
                     .put("name", str(name))
                     .put("created", num(System.currentTimeMillis()));
-            r = patch(p, "families/" + f, fields);
+            r = replaceWholeDoc(p, "families/" + f, fields);
             if (!r.ok()) return err("createFamily", r);
             JSONObject m = new JSONObject()
                     .put("role", str("parent"))
                     .put("name", str(name))
                     .put("approved", bool(true))
                     .put("joined", num(System.currentTimeMillis()));
-            r = patch(p, "families/" + f + "/members/" + uid(p), m);
+            r = replaceWholeDoc(p, "families/" + f + "/members/" + uid(p), m);
             if (!r.ok()) return err("createOwnerMember", r);
             // the code index, so this family can change its code later without changing its id,
             // and so a joining phone can find the family without reading the family document.
             // Checked: an index write that fails silently leaves a family nobody can join.
-            Net.Res idx = patch(p, "codes/" + joinCode.trim().toUpperCase(),
+            Net.Res idx = replaceWholeDoc(p, "codes/" + joinCode.trim().toUpperCase(),
                     new JSONObject().put("fam", str(f))
                             .put("until", num(System.currentTimeMillis() + CODE_DAYS * 24L * 3600L * 1000L)));
             if (!idx.ok()) return err("createFamilyIndex", idx);
@@ -185,9 +209,9 @@ public final class Store {
                     .put("name", str(name))
                     .put("approved", bool(false))
                     .put("joined", num(System.currentTimeMillis()));
-            r = patch(p, "families/" + f + "/members/" + uid(p), m);
+            r = replaceWholeDoc(p, "families/" + f + "/members/" + uid(p), m);
             if (!r.ok() && r.code == 403 && !f.equals("f" + typed)) {
-                Net.Res alt = patch(p, "families/" + ("f" + typed) + "/members/" + uid(p), m);
+                Net.Res alt = replaceWholeDoc(p, "families/" + ("f" + typed) + "/members/" + uid(p), m);
                 if (alt.ok()) { f = "f" + typed; r = alt; }
             }
             // A waiting row left over from before a rotation is dead: the update branch wants the
@@ -213,7 +237,7 @@ public final class Store {
                     Net.Res del = Net.call("DELETE",
                             Net.DOCS + "families/" + f + "/members/" + uid(p) + "?key=" + Net.KEY, token(p), null);
                     if (del.ok() || del.code == 404) {
-                        Net.Res again = patch(p, "families/" + f + "/members/" + uid(p), m);
+                        Net.Res again = replaceWholeDoc(p, "families/" + f + "/members/" + uid(p), m);
                         if (again.ok()) r = again;
                     }
                 }
@@ -243,7 +267,7 @@ public final class Store {
             long until = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000;
             // the index first, and its answer checked: a rotate that reports success while the
             // index write failed leaves a family nobody can join
-            Net.Res idx = patch(p, "codes/" + code, new JSONObject().put("fam", str(f)).put("until", num(until)));
+            Net.Res idx = replaceWholeDoc(p, "codes/" + code, new JSONObject().put("fam", str(f)).put("until", num(until)));
             if (!idx.ok()) return err("rotateIndex", idx);
             r = patchMask(p, "families/" + f,
                     new JSONObject().put("code", str(code)).put("codeUntil", num(until)), "code,codeUntil");
@@ -331,7 +355,7 @@ public final class Store {
                 if (ownerUid.equals(memberUid) && !"parent".equals(role)) return err("ownerRole", null);
             }
             JSONObject fields = new JSONObject().put("role", str(role));
-            r = patch(p, "families/" + f + "/members/" + memberUid, fields);
+            r = patchFields(p, "families/" + f + "/members/" + memberUid, fields);
             return r.ok() ? ok() : err("setMemberRole", r);
         } catch (Exception ex) { return err("setMemberRole", r); }
     }
@@ -366,7 +390,7 @@ public final class Store {
                 }
             }
             JSONObject fields = new JSONObject().put("approved", bool(on));
-            r = patch(p, "families/" + f + "/members/" + memberUid, fields);
+            r = patchFields(p, "families/" + f + "/members/" + memberUid, fields);
             return r.ok() ? ok() : err("approveMember", r);
         } catch (Exception ex) { return err("approveMember", r); }
     }
@@ -418,7 +442,7 @@ public final class Store {
                     .put("role", str(p.role()))
                     .put("memberUid", str(uid(p)))
                     .put("model", str(model == null ? "" : model));
-            r = patch(p, "families/" + f + "/devices/" + deviceId(p), fields);
+            r = patchFields(p, "families/" + f + "/devices/" + deviceId(p), fields);
             return r.ok() ? ok() : err("pushFix", r);
         } catch (Exception ex) { return err("pushFix", r); }
     }
@@ -492,11 +516,11 @@ public final class Store {
         try {
             String f = fam(p);
             if (f.isEmpty()) return err("noFamily", null);
-            r = patch(p, "families/" + f + "/settings/" + childUid, fields);
+            r = patchFields(p, "families/" + f + "/settings/" + childUid, fields);
             // mirror the write on the member uid, so an older install keeps working
             String member = memberOfDevice(p, childUid);
             if (!member.isEmpty() && !member.equals(childUid)) {
-                try { patch(p, "families/" + f + "/settings/" + member, fields); } catch (Exception e) { }
+                try { patchFields(p, "families/" + f + "/settings/" + member, fields); } catch (Exception e) { }
             }
             return r.ok() ? ok() : err("writeSettings", r);
         } catch (Exception ex) { return err("writeSettings", r); }
@@ -674,7 +698,7 @@ public final class Store {
                     .put("usageAccess", bool(summary.optBoolean("usageAccess", false)))
                     .put("dataMb", num(summary.optLong("dataMb", 0)))
                     .put("ts", num(System.currentTimeMillis()));
-            r = patch(p, "families/" + f + "/usage/" + uid(p), fields);
+            r = replaceWholeDoc(p, "families/" + f + "/usage/" + uid(p), fields);
             return r.ok() ? ok() : err("pushUsage", r);
         } catch (Exception ex) { return err("pushUsage", r); }
     }
@@ -703,7 +727,7 @@ public final class Store {
             if (f.isEmpty()) return err("noFamily", null);
             if (deviceId == null || deviceId.isEmpty()) return err("noDevice", null);
             JSONObject fields = new JSONObject().put("role", str(role));
-            r = patch(p, "families/" + f + "/devices/" + deviceId, fields);
+            r = patchFields(p, "families/" + f + "/devices/" + deviceId, fields);
             return r.ok() ? ok() : err("setDeviceRole", r);
         } catch (Exception ex) { return err("setDeviceRole", r); }
     }
@@ -716,7 +740,7 @@ public final class Store {
             if (f.isEmpty()) return err("noFamily", null);
             if (uid == null || uid.isEmpty()) return err("noUid", null);
             JSONObject fields = new JSONObject().put("controller", bool(on));
-            r = patch(p, "families/" + f + "/members/" + uid, fields);
+            r = patchFields(p, "families/" + f + "/members/" + uid, fields);
             return r.ok() ? ok() : err("setController", r);
         } catch (Exception ex) { return err("setController", r); }
     }

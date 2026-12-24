@@ -1,4 +1,14 @@
 (function () {
+  // 1.2.0: منطقة التمرير بتاخد فوكس، عشان الكيبورد وقارئ الشاشة يقدروا يوصلوا لباقي المحتوى
+  function focusableScroll() {
+    var els = document.querySelectorAll('.body');
+    for (var i = 0; i < els.length; i++) {
+      if (!els[i].hasAttribute('tabindex')) els[i].setAttribute('tabindex', '0');
+    }
+  }
+  // app.js is loaded in <head>, so the body does not exist yet: wait for it
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', focusableScroll);
+  else focusableScroll();
   var TABS = { map: '01-home.html', chat: '03-chat.html', bell: '04-alerts.html', set: '09-settings.html' };
 
   function bridge() { return window.Aman || null; }

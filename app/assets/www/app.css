@@ -147,3 +147,15 @@ html,body{background:#040706}
   background:linear-gradient(180deg,rgba(8,12,11,0),#080C0B 78%)}
 .scrollfade{position:absolute;left:0;right:0;bottom:82px;height:40px;pointer-events:none;
   background:linear-gradient(180deg,rgba(8,12,11,0),rgba(8,12,11,.9))}
+
+/* 1.2.0: مقاس اللمس. أي عنصر بيتداس لازم يبقى 44×44 على الأقل (إرشاد أندرويد وWCAG 2.5.5)،
+   والأزرار الصغيرة كانت 40px و27px. الـmin-height بيغلب أي height مكتوب inline. */
+.iconbtn{min-width:44px;min-height:44px}
+.btn.sm,.btn.ghost.sm,.btn.pri.sm{min-height:44px}
+.chip{min-height:44px;padding-top:0;padding-bottom:0}
+/* عنصر التمرير لازم ياخد فوكس من الكيبورد، وإلا اللي بيستخدم مفتاح/قارئ شاشة مايقدرش يوصل لباقي المحتوى */
+.body:focus{outline:2px solid rgba(55,203,173,.55);outline-offset:-2px}
+/* 1.2.0: الحقول كمان 44px — كانت 38 و40 و42 */
+input,select,textarea{min-height:44px}
+/* صف بيتداس كله (سهم «‹») — نفس قاعدة اللمس */
+.row[data-go]{min-height:44px}
