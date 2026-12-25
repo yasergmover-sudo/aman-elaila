@@ -72,6 +72,9 @@ async function seed() {
   await call('PATCH', `/families/${FAM}/settings/${KID1}`, { body: doc({ bedtime: bool(true) }) });
   await call('PATCH', `/families/${FAM}/settings/dev2`, { body: doc({ bedtime: bool(false) }) });   // KID2's, seeded on purpose
   await call('PATCH', `/families/${FAM}/usage/${KID2}`, { body: doc({ totalMinutes: num(20), ts: num(Date.now()) }) });
+  // two voice clips: one for the whole family, one addressed to the other child
+  await call('PATCH', `/families/${FAM}/voices/v-all`, { body: doc({ sender: str(MOM), to: str('all'), mime: str('audio/webm'), dur: num(4000), audio: str('AAAA'), ts: num(Date.now()) }) });
+  await call('PATCH', `/families/${FAM}/voices/v-kid2`, { body: doc({ sender: str(MOM), to: str(KID2), mime: str('audio/webm'), dur: num(5000), audio: str('BBBB'), ts: num(Date.now()) }) });
 }
 
 const run = async () => {
@@ -109,6 +112,25 @@ const run = async () => {
   check('a child cannot list every device', (await call('GET', `/families/${FAM}/devices`, { uid: KID1 })).status, 'deny');
   check('a parent reads every device', (await call('GET', `/families/${FAM}/devices`, { uid: MOM })).status, 'allow');
   check('a stranger reads no device', (await call('GET', `/families/${FAM}/devices/dev1`, { uid: STRANGER })).status, 'deny');
+
+  // --- voice notes: the clip is its own document, and it has to obey the same audience as the
+  //     message row that points at it, or a child could listen to what was said to its sibling.
+  check('a parent reads a clip addressed to the whole family', (await call('GET', `/families/${FAM}/voices/v-all`, { uid: MOM })).status, 'allow');
+  check('a child reads a clip addressed to the whole family', (await call('GET', `/families/${FAM}/voices/v-all`, { uid: KID1 })).status, 'allow');
+  check('a child cannot read a clip addressed to another child', (await call('GET', `/families/${FAM}/voices/v-kid2`, { uid: KID1 })).status, 'deny');
+  check('the child it was addressed to reads it', (await call('GET', `/families/${FAM}/voices/v-kid2`, { uid: KID2 })).status, 'allow');
+  check('a stranger reads no clip', (await call('GET', `/families/${FAM}/voices/v-all`, { uid: STRANGER })).status, 'deny');
+  check('a stranger cannot list the clips', (await call('GET', `/families/${FAM}/voices`, { uid: STRANGER })).status, 'deny');
+  const clip = (o) => doc(Object.assign({ sender: str(KID1), to: str('all'), mime: str('audio/webm'), dur: num(3000), audio: str('CCCC'), ts: num(Date.now()) }, o));
+  check('a child records its own clip', (await call('POST', `/families/${FAM}/voices`, { uid: KID1, body: clip({}) })).status, 'allow');
+  check('a child cannot post a clip as somebody else', (await call('POST', `/families/${FAM}/voices`, { uid: KID1, body: clip({ sender: str(MOM) }) })).status, 'deny');
+  check('a clip over the size cap is refused',
+        (await call('POST', `/families/${FAM}/voices`, { uid: KID1, body: clip({ audio: str('A'.repeat(700001)) }) })).status, 'deny');
+  check('a clip with no duration is refused',
+        (await call('POST', `/families/${FAM}/voices`, { uid: KID1, body: clip({ dur: num(0) }) })).status, 'deny');
+  check('a clip cannot be edited after it is written',
+        (await call('PATCH', `/families/${FAM}/voices/v-all`, { uid: MOM, body: doc({ sender: str(MOM), to: str('all'), mime: str('audio/webm'), dur: num(1), audio: str('ZZZZ'), ts: num(Date.now()) }) })).status, 'deny');
+  check('a stranger cannot post a clip', (await call('POST', `/families/${FAM}/voices`, { uid: STRANGER, body: clip({ sender: str(STRANGER) }) })).status, 'deny');
 
   // --- a child writing things it should not
   check('a child cannot write another child\'s device',
