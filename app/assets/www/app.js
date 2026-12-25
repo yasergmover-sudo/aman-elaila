@@ -353,7 +353,7 @@
 
     var kids = homeDevicesOfChildren(), m = homeChildMembers(), members = m.approved;
     if (sub) {
-      sub.textContent = members.length ? (members.length + ' جهاز طفل على العيلة')
+      sub.textContent = members.length ? (ar(members.length) + ' جهاز طفل على العيلة')
         : (m.pending.length ? 'جهاز مستني موافقتك' : 'مفيش أطفال على العيلة');
     }
 
@@ -374,7 +374,7 @@
 
     if (members.length) {
       el.innerHTML = homeCard(
-        '<div style="font-size:15px;font-weight:700;margin-bottom:6px">فيه ' + members.length + ' جهاز طفل على العيلة</div>' +
+        '<div style="font-size:15px;font-weight:700;margin-bottom:6px">فيه ' + ar(members.length) + ' جهاز طفل على العيلة</div>' +
         '<div style="font-size:12px;color:var(--ink3);line-height:1.85">لسه مجاش منهم موقع. أول ما موبايل الطفل يدّي إذن الموقع ويبعت أول تحديث، هتلاقي آخر موقع والبطارية هنا. لو استمر كده، افتح شاشة العيلة وشوف جهاز الطفل واقف عند أنهي خطوة.</div>' +
         '<div class="btn" data-go="14-family.html" style="height:42px;margin-top:12px;display:flex;align-items:center;justify-content:center">افتح شاشة العيلة</div>');
       return;
@@ -1279,6 +1279,7 @@
     var d = '٠١٢٣٤٥٦٧٨٩';
     return String(n).replace(/[0-9]/g, function (c) { return d.charAt(+c); });
   }
+  window.ar = ar;   // the wizard's own script formats its step counter with the same numerals
 
   /* Time and date without Intl: an old engine may carry no ar-EG locale data,
      and the locale-aware formatter then throws or prints Latin digits. */

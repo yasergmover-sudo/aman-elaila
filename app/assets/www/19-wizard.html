@@ -59,7 +59,7 @@
     var nx = document.getElementById('wz-next');
     if (nx) nx.style.display = (n === 1 ? 'none' : '');
     var lbl = document.getElementById('wz-step');
-    if (lbl) lbl.textContent = 'خطوة ' + n + ' من ٤';
+    if (lbl) lbl.textContent = 'خطوة ' + ar(n) + ' من ٤';
     if (n === 2) prepFamily();
     if (n === 3) paintPerms();
     if (n === 4) finish();
