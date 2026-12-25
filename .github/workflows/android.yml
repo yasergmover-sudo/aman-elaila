@@ -66,6 +66,30 @@ jobs:
 
       - name: ES5 gate result
         run: cat build/unified/es5-check.txt | tail -5
+      # 1.2.2: the APK we published could not install on Android 11 or newer. The repack step that
+      # moves the screening engine into lib/ rewrote every zip entry deflated, resources.arsc
+      # included, and Android refuses to install a targetSdk 30+ app with a compressed arsc.
+      # The emulator build below skips that step with AMAN_NO_JNI, which is exactly why nobody saw
+      # it. So this builds the path users actually get and checks the artifact, not the source.
+      - name: The APK that ships keeps resources.arsc uncompressed
+        env:
+          VNAME: 'repack-check'
+          VCODE: '36'
+        run: |
+          ./build.sh unified > repack.log 2>&1 || { tail -40 repack.log; exit 1; }
+          tail -3 repack.log
+          python3 - <<'PYREPACK'
+          import zipfile
+          with zipfile.ZipFile('dist/aman-unified-repack-check.apk') as z:
+              arsc = z.getinfo('resources.arsc')
+              so = [i for i in z.infolist() if i.filename.startswith('lib/')]
+          assert arsc.compress_type == zipfile.ZIP_STORED, 'resources.arsc came out compressed'
+          assert so, 'no native libraries in the artifact: the repack step did not run'
+          assert all(i.compress_type == zipfile.ZIP_STORED for i in so), 'a native library came out compressed'
+          print('repack check: arsc stored, %d native libraries stored' % len(so))
+          PYREPACK
+          rm -f dist/aman-unified-repack-check.apk
+
 
       # 1.2.1: two functions the join path called were never written, so pairing never completed
       # and nothing failed. The first check parses every file for a call with no declaration; the
