@@ -37,6 +37,24 @@ service cloud.firestore {
     }
     function mine(fam, id) { return isOwnDevice(fam, id) || id == request.auth.uid; }
 
+    // The parent's lock over a child's sharing switches: families/{fam}/lock/{childUid}, a document
+    // only a parent writes. It may be missing (nothing locked), so every read is guarded with
+    // exists() first - a get() on a missing document is an error, and an error is a deny with a
+    // confusing log line. 'on' means the switch is forced on, 'off' means it cannot be turned on.
+    function lockData(fam, childId) {
+      return exists(/databases/$(database)/documents/families/$(fam)/lock/$(childId))
+        ? get(/databases/$(database)/documents/families/$(fam)/lock/$(childId)).data : {};
+    }
+    function lockState(fam, childId, k) { return lockData(fam, childId).get(k, ''); }
+    function lockFieldsOk() {
+      return request.resource.data.keys().hasOnly(['location', 'battery', 'usage', 'chat', 'ts']) &&
+             (!('location' in request.resource.data) || request.resource.data.location in ['on', 'off']) &&
+             (!('battery' in request.resource.data) || request.resource.data.battery in ['on', 'off']) &&
+             (!('usage' in request.resource.data) || request.resource.data.usage in ['on', 'off']) &&
+             (!('chat' in request.resource.data) || request.resource.data.chat in ['on', 'off']) &&
+             (!('ts' in request.resource.data) || request.resource.data.ts is number);
+    }
+
     // A device document carries a fix, the trail, call and message records, notifications and a
     // photo. What a child writes has to be one of those fields and has to look like one: no new
     // fields, no forged types, no unbounded lists.
@@ -133,9 +151,39 @@ service cloud.firestore {
       allow delete: if isParent(resource.data.fam);
     }
 
+    // The consent document's shape: the four switches the app has, each a boolean, and a time.
+    // A modified client cannot park anything else in there.
+    function consentShapeOk() {
+      return request.resource.data.keys().hasOnly(['location', 'battery', 'usage', 'chat', 'ts']) &&
+             (!('location' in request.resource.data) || request.resource.data.location is bool) &&
+             (!('battery' in request.resource.data) || request.resource.data.battery is bool) &&
+             (!('usage' in request.resource.data) || request.resource.data.usage is bool) &&
+             (!('chat' in request.resource.data) || request.resource.data.chat is bool) &&
+             (!('ts' in request.resource.data) || request.resource.data.ts is number);
+    }
+
+    // A parent's write may only turn a switch off. Consent is the child's to give.
+    function consentRevokeOnly() {
+      return (!('location' in request.resource.data) || request.resource.data.location == false) &&
+             (!('battery' in request.resource.data) || request.resource.data.battery == false) &&
+             (!('usage' in request.resource.data) || request.resource.data.usage == false) &&
+             (!('chat' in request.resource.data) || request.resource.data.chat == false);
+    }
+
     match /families/{fam} {
       // a parent creates the family; the code is what a second phone types in
-      allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
+      // the creating parent, and the fields the app writes: a modified client cannot invent a
+      // field, hand over a string where a number belongs, or open a family with a code the join
+      // path could never match
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid &&
+        request.resource.data.keys().hasOnly(['owner', 'code', 'codeUntil', 'name', 'created']) &&
+        request.resource.data.code is string &&
+        request.resource.data.code.size() >= 6 && request.resource.data.code.size() <= 12 &&
+        request.resource.data.code == request.resource.data.code.upper() &&
+        (!('name' in request.resource.data) ||
+         (request.resource.data.name is string && request.resource.data.name.size() <= 60)) &&
+        (!('codeUntil' in request.resource.data) || request.resource.data.codeUntil is number) &&
+        (!('created' in request.resource.data) || request.resource.data.created is number);
       // Members only, and get only. The id is "f" + the family's FIRST code, so a document any
       // signed-in phone could read by id would hand the current code back to whoever knew the old
       // one: rotating the code would lock nobody out. The join path never reads this document -
@@ -199,7 +247,9 @@ service cloud.firestore {
              request.resource.data.code.upper() == famDoc(fam).data.code.upper() &&
              (!('codeUntil' in famDoc(fam).data) ||
               request.time.toMillis() < famDoc(fam).data.codeUntil))));
-        allow delete: if isParent(fam) || uid == request.auth.uid;
+        // The owner's row stays: deleting it leaves a family with nobody who can administer it,
+        // and the family document would still name a member that no longer exists.
+        allow delete: if (isParent(fam) || uid == request.auth.uid) && uid != famDoc(fam).data.owner;
       }
 
       // A device document holds a child's coordinates, battery, call and message records and the
@@ -213,19 +263,40 @@ service cloud.firestore {
           isParent(fam) ||
           (request.resource.data.memberUid == request.auth.uid &&
            (resource == null || resource.data.memberUid == request.auth.uid) &&
-           request.resource.data.role == memberData(fam).role));
+           request.resource.data.role == memberData(fam).role &&
+           // A switch the parent locked off cannot be reported: the battery and the coordinates
+           // may stay as they were, but they cannot change. This holds even if the child's app
+           // ignores the lock, so the lock is not only a screen.
+           (!('battery' in request.resource.data) ||
+            lockState(fam, request.auth.uid, 'battery') != 'off' ||
+            (resource != null && resource.data.get('battery', -1) == request.resource.data.battery)) &&
+           (!('lat' in request.resource.data) ||
+            lockState(fam, request.auth.uid, 'location') != 'off' ||
+            (resource != null && resource.data.get('lat', -1) == request.resource.data.lat)) &&
+           (!('lon' in request.resource.data) ||
+            lockState(fam, request.auth.uid, 'location') != 'off' ||
+            (resource != null && resource.data.get('lon', -1) == request.resource.data.lon))));
         allow delete: if isParent(fam);
       }
 
+      // A child reads the messages that are for it: its own, the ones addressed to it by uid, and
+      // the ones addressed to the whole family ("all"). Anything said to another child stays out of
+      // reach, even from a modified app. The phone asks for each of those with a filter, which is
+      // what lets the rules answer the list without opening the whole collection.
       match /messages/{msgId} {
-        allow get, list: if inFamily(fam);
-        allow create: if inFamily(fam) && request.resource.data.sender == request.auth.uid;
+        allow get, list: if inFamily(fam) && (isParent(fam) ||
+          resource.data.sender == request.auth.uid ||
+          resource.data.get('to', '') == request.auth.uid ||
+          resource.data.get('to', '') == 'all');
+        allow create: if inFamily(fam) && request.resource.data.sender == request.auth.uid &&
+          lockState(fam, request.auth.uid, 'chat') != 'off';
         allow update, delete: if false;
       }
 
       // an alert says who sent it, and it cannot be longer than a sentence or two
+      // a child reads the alerts its own phone sent; the family's feed is the parent's
       match /alerts/{alertId} {
-        allow get, list: if inFamily(fam);
+        allow get, list: if inFamily(fam) && (isParent(fam) || resource.data.from == request.auth.uid);
         allow create: if inFamily(fam) &&
           request.resource.data.from == request.auth.uid &&
           request.resource.data.text is string &&
@@ -248,16 +319,52 @@ service cloud.firestore {
       match /usage/{childId} {
         allow get:   if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);
         allow list:  if isParent(fam);
-        allow write: if inFamily(fam) && usageFieldsOk() &&
-                        (isParent(fam) || childId == request.auth.uid);
+        // A delete carries no request.resource, so the field-shape check cannot run on it - and
+        // running it on one refused every delete there is, a parent's included. Deleting a child's
+        // numbers is the parent's alone; the child never had it and still does not.
+        allow delete: if isParent(fam);
+        allow create, update: if inFamily(fam) && usageFieldsOk() &&
+                        (isParent(fam) ||
+                         (childId == request.auth.uid && lockState(fam, childId, 'usage') != 'off'));
       }
 
-      // the child's own consent record
+      // The parent's «مزامنة»: one field, written by a parent, read by the child it names. The
+      // child's phone keeps a listen stream open on this document, so the request reaches it in
+      // seconds without anybody polling. The child never writes here.
+      match /sync/{childId} {
+        allow get:   if inFamily(fam) && (isParent(fam) || childId == request.auth.uid);
+        allow list:  if isParent(fam);
+        allow create, update: if isParent(fam) &&
+                        request.resource.data.keys().hasOnly(['at']) &&
+                        request.resource.data.at is number;
+        allow delete: if isParent(fam);
+      }
+
+      // The parent's lock over a child's four sharing switches. Only a parent writes it; the child
+      // reads its own and cannot write it, so a lock cannot be lifted from the child's phone. The
+      // devices, messages and usage rules above read this document, which is what makes a locked
+      // switch enforced on the server and not only in the child's app.
+      match /lock/{childId} {
+        allow get:    if inFamily(fam) && (isParent(fam) || mine(fam, childId));
+        allow list:   if isParent(fam);
+        allow create, update: if isParent(fam) && lockFieldsOk();
+        allow delete: if isParent(fam);
+      }
+
+      // The child's own consent record. The child keeps it current (that is the create below),
+      // and a parent may take a switch back: without the update line the record could only ever
+      // be written once, so a revocation had nowhere to land and the child's own toggle could not
+      // be recorded after the first time. A child still cannot write another child's record
+      // (mine() is its own device or its own uid), and cannot promote itself to a parent by
+      // writing here: this collection grants nothing, it records what the child said.
+      // The child's consent record: four switches and a time, nothing else. A child writes its own;
+      // a parent may only take a switch back, never grant one - granting is the child's alone.
       match /consent/{childId} {
         allow get:    if inFamily(fam) && (isParent(fam) || mine(fam, childId));
         allow list:   if isParent(fam);
-        allow create: if inFamily(fam) && (isParent(fam) || mine(fam, childId));
-        allow update, delete: if isParent(fam);
+        allow create, update: if inFamily(fam) && consentShapeOk() &&
+          (mine(fam, childId) || (isParent(fam) && consentRevokeOnly()));
+        allow delete: if inFamily(fam) && (isParent(fam) || mine(fam, childId));
       }
     }
   }
