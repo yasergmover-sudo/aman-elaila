@@ -293,6 +293,26 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      // A voice note is two documents: the small message row above, and the clip itself here.
+      // The chat reads the message row on every poll; the clip is fetched only when somebody
+      // presses play, so a chat full of voice notes does not pull megabytes on every refresh.
+      // Same audience as the message it belongs to: the family, and for a child only what it
+      // sent or what is addressed to it or to "all".
+      match /voices/{voiceId} {
+        allow get: if inFamily(fam) && (isParent(fam) ||
+          resource.data.sender == request.auth.uid ||
+          resource.data.get('to', '') == request.auth.uid ||
+          resource.data.get('to', '') == 'all');
+        allow create: if inFamily(fam) && request.resource.data.sender == request.auth.uid &&
+          lockState(fam, request.auth.uid, 'chat') != 'off' &&
+          request.resource.data.audio is string &&
+          request.resource.data.audio.size() < 700000 &&
+          request.resource.data.dur is number &&
+          request.resource.data.dur > 0 &&
+          request.resource.data.dur <= 62000;
+        allow update, delete: if false;
+      }
+
       // an alert says who sent it, and it cannot be longer than a sentence or two
       // a child reads the alerts its own phone sent; the family's feed is the parent's
       match /alerts/{alertId} {
