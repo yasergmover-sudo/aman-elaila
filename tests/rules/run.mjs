@@ -181,6 +181,32 @@ const run = async () => {
   check('nobody sends a message as someone else',
         (await call('PATCH', `/families/${FAM}/messages/m2`, { uid: KID1, body: doc({ sender: str(MOM), text: str('انتحال'), ts: num(Date.now()) }) })).status, 'deny');
 
+  // 1.2.1: the rules let a child read only what it sent or what is addressed to it, and a rule is
+  // not a filter - so the client has to ask with the same constraint. These cases are the contract
+  // the client now follows: an unconstrained list by a child is refused, a filtered read works.
+  check('a parent lists the family chat',
+        (await call('GET', `/families/${FAM}/messages`, { uid: MOM })).status, 'allow');
+  check('a child cannot list the whole chat (the client must filter)',
+        (await call('GET', `/families/${FAM}/messages`, { uid: KID1 })).status, 'deny');
+  check('a parent sends a message addressed to the family',
+        (await call('PATCH', `/families/${FAM}/messages/m3`, { uid: MOM, body: doc({ sender: str(MOM), to: str('all'), text: str('كلام ماما'), ts: num(Date.now()) }) })).status, 'allow');
+  check('a child reads a message addressed to the family',
+        (await call('GET', `/families/${FAM}/messages/m3`, { uid: KID1 })).status, 'allow');
+  check('a child reads its own message',
+        (await call('GET', `/families/${FAM}/messages/m1`, { uid: KID1 })).status, 'allow');
+  check('a second child cannot read the first child\'s message',
+        (await call('GET', `/families/${FAM}/messages/m1`, { uid: KID2 })).status, 'deny');
+
+  // --- alerts: the family feed is the parent's, a child reads what it sent
+  check('a child sends an alert as itself',
+        (await call('PATCH', `/families/${FAM}/alerts/a1`, { uid: KID1, body: doc({ kind: str('checkin'), text: str('أنا بخير'), from: str(KID1), ts: num(Date.now()) }) })).status, 'allow');
+  check('a parent lists the alerts',
+        (await call('GET', `/families/${FAM}/alerts`, { uid: MOM })).status, 'allow');
+  check('a child cannot list the family alerts (the client must filter)',
+        (await call('GET', `/families/${FAM}/alerts`, { uid: KID1 })).status, 'deny');
+  check('a child reads its own alert',
+        (await call('GET', `/families/${FAM}/alerts/a1`, { uid: KID1 })).status, 'allow');
+
   console.log('');
   // --- the first screen of the app: a new family and its owner row. Nothing above seeds these,
   //     so if either rule is wrong the app fails on launch and no case would have noticed.
