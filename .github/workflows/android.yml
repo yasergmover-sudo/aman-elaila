@@ -71,7 +71,7 @@ jobs:
       # and nothing failed. The first check parses every file for a call with no declaration; the
       # second drives the join -> approval path against a fake bridge and a fake clock.
       - name: The web layer calls only what it declares
-        run: node tests/web/undeclared.mjs
+        run: node tests/web/undeclared.mjs --self-test
 
       - name: A waiting phone keeps asking until a parent approves
         run: node tests/web/join-wait.mjs
