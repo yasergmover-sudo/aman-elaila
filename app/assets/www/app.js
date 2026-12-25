@@ -21,6 +21,14 @@
     var on = false;
     try { on = !!(JSON.parse(b.info()).tracking); } catch (e) { }
     for (var i = 0; i < nodes.length; i++) nodes[i].textContent = on ? 'الموقع شغال' : 'الموقع مقفول';
+    // consent given but nothing being sent is the case a child cannot see on his own: the
+    // Android permission is the missing piece, and the consents screen is where he fixes it
+    var note = document.getElementById('checkin-note');
+    if (note && !on) {
+      var said = false;
+      try { said = !!JSON.parse(b.switches()).consent_location; } catch (e2) { }
+      note.textContent = said ? 'مشاركة الموقع مقفولة — افتح «الموافقات» واسمح بالموقع.' : '';
+    }
   }
 
   function paintPerms() {
@@ -435,13 +443,13 @@
     if (ev === 'net:nsfwDownload') {
       var nd = document.getElementById('nsfw-note');
       paintNsfw();
-      if (nd) nd.textContent = (d && d.ok) ? 'الموديل نزل وجاهز.' : 'التنزيل ماحصلش. جرب تاني وانت على واي فاي.';
+      if (nd) nd.textContent = (d && d.ok) ? 'ملف الفحص نزل وجاهز.' : 'التنزيل ماحصلش. جرب تاني وانت على واي فاي.';
       return;
     }
     if (ev === 'net:nsfwScan') {
       var ns = document.getElementById('nsfw-note');
       paintNsfw();
-      if (ns) ns.textContent = (d && d.ok) ? ('اتفحص ' + ar(d.looked || 0) + ' صورة، و' + ar(d.hits || 0) + ' عدّت الحد.') : 'الفحص مش شغال — اتأكد إن المفتاح مفتوح والموديل نزل.';
+      if (ns) ns.textContent = (d && d.ok) ? ('اتفحص ' + ar(d.looked || 0) + ' صورة، و' + ar(d.hits || 0) + ' عدّت الحد.') : 'الفحص مش شغال — اتأكد إن المفتاح مفتوح وإن ملف الفحص نزل.';
       return;
     }
     if (ev === 'net:appLimits') {
@@ -723,7 +731,7 @@
         tt = fmtTime(c3.ts);
         out += '<div style="display:flex;gap:9px;padding:6px 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-size:12px;color:var(--ink)">' + esc(c3.number || '') + '</div>' +
-          '<div style="font-size:10px;color:var(--ink3)">' + esc(types[c3.type] || '') + ' · ' + Math.round((c3.secs || 0) / 60) + ' د</div></div>' +
+          '<div style="font-size:10px;color:var(--ink3)">' + esc(types[c3.type] || '') + ' · ' + ar(Math.round((c3.secs || 0) / 60)) + ' د</div></div>' +
           '<div style="font-size:10px;color:var(--ink3)">' + esc(tt) + '</div></div>';
       }
       for (var i4 = 0; i4 < sms.length && i4 < 10; i4++) {
@@ -1442,12 +1450,12 @@
     try { d = JSON.parse(b.nsfwState()); } catch (e) { return; }
     var note = document.getElementById('nsfw-note');
     if (!d.ready) {
-      el.textContent = d.got && d.got > 0 ? ('بينزّل… ' + Math.round(d.got / 1048576) + ' ميجا') : 'الموديل مش موجود — نزّله مرة واحدة';
-      if (note && d.on) note.textContent = 'المفتاح مفتوح بس الفحص مش شغال غير لما الموديل ينزل.';
+      el.textContent = d.got && d.got > 0 ? ('بينزّل… ' + Math.round(d.got / 1048576) + ' ميجا') : 'الفحص مش جاهز · نزّل ملف الفحص مرة واحدة';
+      if (note && d.on) note.textContent = 'الفحص مقفول لحد ما ملف الفحص ينزل.';
       return;
     }
-    if (!d.consent) el.textContent = 'الموديل جاهز · مستني موافقة الطفل على الصور';
-    else if (!d.on) el.textContent = 'الموديل جاهز · المفتاح مقفول';
+    if (!d.consent) el.textContent = 'ملف الفحص جاهز · مستني موافقة الطفل على الصور';
+    else if (!d.on) el.textContent = 'ملف الفحص جاهز · الفحص مقفول';
     else el.textContent = 'شغال على الموبايل · حساسية ' + ar(parseInt(d.threshold || '80', 10)) + '٪';
     if (note && d.last) {
       try {
@@ -1464,7 +1472,7 @@
     if (t.closest('[data-nsfw-dl]') && b && b.nsfwDownload) {
       e.preventDefault();
       var el = document.getElementById('nsfw-state');
-      if (el) el.textContent = 'بننزّل الموديل… (٢٣ ميجا، مرة واحدة)';
+      if (el) el.textContent = 'بننزّل ملف الفحص… (٢٣ ميجا، مرة واحدة)';
       b.nsfwDownload();
       return;
     }
