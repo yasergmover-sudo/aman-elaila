@@ -478,7 +478,10 @@ public final class Store {
         try {
             String f = fam(p);
             if (f.isEmpty()) return err("noFamily", null);
-            r = read(p, "families/" + f + "/messages?pageSize=50");
+            // A collection with no orderBy comes back in document-id order, which for an auto-id
+      // collection is no order at all: the chat was painted in whatever order Firestore felt
+      // like. Newest 50 by timestamp; the screen sorts them back into reading order.
+      r = read(p, "families/" + f + "/messages?pageSize=50&orderBy=ts%20desc");
             if (!r.ok()) return err("readMessages", r);
             return r.body;
         } catch (Exception ex) { return err("readMessages", r); }
@@ -880,7 +883,8 @@ public final class Store {
         try {
             String f = fam(p);
             if (f.isEmpty()) return err("noFamily", null);
-            r = read(p, "families/" + f + "/alerts?pageSize=30");
+            // newest first, for the same reason as the messages above
+      r = read(p, "families/" + f + "/alerts?pageSize=30&orderBy=ts%20desc");
             if (!r.ok()) return err("readAlerts", r);
             JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
             JSONArray items = new JSONArray();
