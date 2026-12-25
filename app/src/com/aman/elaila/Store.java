@@ -479,6 +479,74 @@ public final class Store {
         } catch (Exception ex) { return err("sendMessage", r); }
     }
 
+    /** Longest clip we accept, and the largest base64 we will put in one document. */
+    static final int VOICE_MAX_MS = 60_000;
+    static final int VOICE_MAX_B64 = 700_000;
+
+    /**
+     * A voice note is two documents: a small message row the chat reads on every poll, and the
+     * clip itself under families/{fam}/voices, fetched only when somebody presses play. Keeping
+     * the audio out of the message row is what stops every refresh pulling megabytes.
+     */
+    static String sendVoice(Prefs p, JSONObject a) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            String b64 = a.optString("b64", "");
+            String mime = a.optString("mime", "audio/webm");
+            int dur = a.optInt("dur", 0);
+            if (b64.isEmpty()) return err("emptyVoice", null);
+            if (b64.length() > VOICE_MAX_B64) return err("voiceTooLong", null);
+            if (dur <= 0 || dur > VOICE_MAX_MS + 2000) return err("voiceTooLong", null);
+            if (!(mime.startsWith("audio/webm") || mime.startsWith("audio/mp4")
+                    || mime.startsWith("audio/ogg") || mime.startsWith("audio/aac"))) return err("voiceType", null);
+            JSONObject voice = new JSONObject()
+                    .put("sender", str(uid(p)))
+                    .put("to", str("all"))
+                    .put("mime", str(mime))
+                    .put("dur", num(dur))
+                    .put("audio", str(b64))
+                    .put("ts", num(System.currentTimeMillis()));
+            r = post(p, "families/" + f + "/voices", voice);
+            if (!r.ok()) return err("sendVoice", r);
+            String id = docId(r.body);
+            if (id.isEmpty()) return err("sendVoice", r);
+            JSONObject fields = new JSONObject()
+                    .put("sender", str(uid(p)))
+                    .put("to", str("all"))
+                    .put("text", str(""))
+                    .put("kind", str("voice"))
+                    .put("voice", str(id))
+                    .put("dur", num(dur))
+                    .put("ts", num(System.currentTimeMillis()));
+            r = post(p, "families/" + f + "/messages", fields);
+            return r.ok() ? ok() : err("sendMessage", r);
+        } catch (Exception ex) { return err("sendVoice", r); }
+    }
+
+    /** One clip, by the id the message row carries. Read only when somebody presses play. */
+    static String readVoice(Prefs p, String id) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            if (id == null || !id.matches("[A-Za-z0-9_-]{1,64}")) return err("badId", null);
+            r = read(p, "families/" + f + "/voices/" + id);
+            if (!r.ok()) return err("readVoice", r);
+            return r.body;
+        } catch (Exception ex) { return err("readVoice", r); }
+    }
+
+    /** The id of a document just created, taken from the "name" the REST API returns. */
+    private static String docId(String body) {
+        try {
+            String name = new JSONObject(body).optString("name", "");
+            int i = name.lastIndexOf('/');
+            return i < 0 ? "" : name.substring(i + 1);
+        } catch (Exception e) { return ""; }
+    }
+
     static String readMessages(Prefs p) {
         Net.Res r = null;
         try {
@@ -1421,6 +1489,8 @@ public final class Store {
             if ("device".equals(action)) return pushFix(p, a.optDouble("lat", 0), a.optDouble("lon", 0), a.optDouble("acc", 0), a.optInt("battery", 0), a.optString("model", ""));
             if ("devices".equals(action)) return readDevices(p);
             if ("send".equals(action)) return sendMessage(p, a.optString("text", ""));
+            if ("sendVoice".equals(action)) return sendVoice(p, a);
+            if ("voice".equals(action)) return readVoice(p, a.optString("id", ""));
             if ("messages".equals(action)) return readMessages(p);
             if ("settings".equals(action)) return readSettings(p);
             if ("members".equals(action)) return readMembers(p);

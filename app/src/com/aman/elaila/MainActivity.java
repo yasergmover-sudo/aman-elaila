@@ -11,6 +11,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebResourceRequest;
@@ -68,6 +70,33 @@ public class MainActivity extends Activity {
                     showPlain("الواجهة مش بترضى تفتح",
                             "في مشكلة في عرض الشاشة على الجهاز ده. جرّب تقفل التطبيق وتفتحه تاني، ولو فضلت، حدّث Android System WebView من المتجر.");
                 }
+            }
+        });
+        // The chat records a voice note inside the page, and a page in this app is never allowed
+        // to take anything from the device on its own. The only resource ever granted is the
+        // microphone, and only once Android's own RECORD_AUDIO permission is on; anything else a
+        // page asks for is denied. When the Android permission is missing the request is denied
+        // and the system dialog is raised, so the next press works.
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(final PermissionRequest req) {
+                onUi(new Runnable() {
+                    @Override public void run() {
+                        boolean mic = false;
+                        try {
+                            for (String res : req.getResources()) {
+                                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) mic = true;
+                            }
+                        } catch (Throwable t) { }
+                        if (!mic) { try { req.deny(); } catch (Throwable t) { } return; }
+                        if (permGranted("mic")) {
+                            try { req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); }
+                            catch (Throwable t) { try { req.deny(); } catch (Throwable t2) { } }
+                        } else {
+                            try { req.deny(); } catch (Throwable t) { }
+                            requestPermUi("mic");
+                        }
+                    }
+                });
             }
         });
         web.addJavascriptInterface(new Bridge(this), "Aman");
