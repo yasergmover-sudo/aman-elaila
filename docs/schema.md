@@ -68,6 +68,41 @@ families/{fam}/settings/{childUid}    the switches a controller sets for one dev
 
 families/{fam}/messages/{id}
   sender: string (uid), text: string, ts: integer
+  # a voice note adds three fields to the message row; the clip itself is a separate document
+  kind: string                        "voice" (absent means a text message)
+  voice: string                       id of the clip under families/{fam}/voices
+  dur: integer                        milliseconds, 1..62000
+
+families/{fam}/voices/{id}            one voice clip, one document
+  sender: string (uid), to: string    same audience as the message row that names it
+  mime: string                        audio/webm (opus), audio/mp4, audio/ogg or audio/aac
+  dur: integer                        milliseconds
+  audio: string                       base64 of the clip
+  ts: integer
+
+> ### Why the clip is not in the message row, and what that costs
+>
+> The chat polls `messages` every 10 seconds on both phones. With the audio inside the message
+> row, every poll would carry every clip in the newest 50 messages - megabytes per minute on
+> mobile data and straight into the free Firestore quota. So the clip lives in its own document
+> and is fetched only when somebody presses play.
+>
+> The cost of that split: the writer has to create the clip before the message row, because the
+> row has to name an id that exists. If the message write then fails (network drop between the
+> two calls), the clip stays behind with nothing pointing at it. It is invisible and unreadable -
+> nobody ever learns its id - but it occupies storage and cannot be cleaned up, because the rules
+> say `allow update, delete: if false` on `voices` so that a sent voice note cannot be edited or
+> withdrawn. The client retries the message write once and, if it still fails, tells the sender
+> plainly that the clip went up without its message.
+>
+> Closing the hole needs a rules change, and it is not free: the cheapest version is to let the
+> sender delete their own clip (`allow delete: if resource.data.sender == request.auth.uid`), and
+> that also lets a child withdraw a voice note after sending it - the other phone may already have
+> heard it, so the deletion is a false promise as much as a cleanup. A cleanup path without that
+> permission would need a privileged writer (Cloud Functions), which this project cannot run: it
+> is on the free Spark plan, where Cloud Functions and Cloud Storage both require Blaze. So the
+> orphan is left in place on purpose, and this paragraph is here so the next person knows it was a
+> decision and not an oversight.
 
 families/{fam}/alerts/{id}            the family log; also the audit trail
   kind: string                        sos|checkin|keyword|tamper|zone|install|battery|sim|extend|
