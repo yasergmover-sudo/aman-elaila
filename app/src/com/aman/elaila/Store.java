@@ -497,7 +497,10 @@ public final class Store {
             String mime = a.optString("mime", "audio/webm");
             int dur = a.optInt("dur", 0);
             if (b64.isEmpty()) return err("emptyVoice", null);
-            if (b64.length() > VOICE_MAX_B64) return err("voiceTooLong", null);
+            // The rule says "audio.size() < 700000", so the client has to refuse at the same
+            // boundary: with a plain ">" a clip of exactly 700,000 got past here and was then
+            // refused by the server with a generic error the screen could not explain.
+            if (b64.length() >= VOICE_MAX_B64) return err("voiceTooLong", null);
             if (dur <= 0 || dur > VOICE_MAX_MS + 2000) return err("voiceTooLong", null);
             if (!(mime.startsWith("audio/webm") || mime.startsWith("audio/mp4")
                     || mime.startsWith("audio/ogg") || mime.startsWith("audio/aac"))) return err("voiceType", null);
@@ -520,8 +523,21 @@ public final class Store {
                     .put("voice", str(id))
                     .put("dur", num(dur))
                     .put("ts", num(System.currentTimeMillis()));
+            // The clip is written first, because the message row has to name an id that exists.
+            // That leaves one hole: if this second write fails, the clip stays behind with no
+            // message pointing at it, and the rules forbid update and delete, so nothing can
+            // clean it up. It is invisible and unreadable (nobody ever learns its id), and the
+            // only way to close the hole is to let the writer delete its own clip - a rules
+            // change, which this release does not make. What is done here is the cheap part:
+            // try the message write twice, and if it still fails say so in a way the screen can
+            // show, instead of reporting a generic send failure over a clip that did go up.
             r = post(p, "families/" + f + "/messages", fields);
-            return r.ok() ? ok() : err("sendMessage", r);
+            if (!r.ok()) {
+                Thread.sleep(400);
+                r = post(p, "families/" + f + "/messages", fields);
+            }
+            if (r.ok()) return ok();
+            return err("voiceOrphaned", r);
         } catch (Exception ex) { return err("sendVoice", r); }
     }
 
