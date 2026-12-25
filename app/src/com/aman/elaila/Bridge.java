@@ -81,6 +81,8 @@ public class Bridge {
             o.put("batterySaver", dev.batterySaverOn());
             o.put("pkg", act.getPackageName());
             o.put("version", act.versionName());
+            // whether this phone is actually sharing: the consent flag every service path checks
+            o.put("tracking", p.trackingConsented() && p.sw("location", true));
             return o.toString();
         } catch (Exception e) { return err(e.toString()); }
     }

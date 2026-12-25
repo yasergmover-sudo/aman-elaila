@@ -391,6 +391,7 @@ public final class Store {
             }
             JSONObject fields = new JSONObject().put("approved", bool(on));
             r = patchFields(p, "families/" + f + "/members/" + memberUid, fields);
+            forgetChild();
             return r.ok() ? ok() : err("approveMember", r);
         } catch (Exception ex) { return err("approveMember", r); }
     }
@@ -466,6 +467,7 @@ public final class Store {
             if (f.isEmpty()) return err("noFamily", null);
             JSONObject fields = new JSONObject()
                     .put("sender", str(uid(p)))
+                    .put("to", str("all"))
                     .put("text", str(text))
                     .put("ts", num(System.currentTimeMillis()));
             r = post(p, "families/" + f + "/messages", fields);
@@ -478,13 +480,78 @@ public final class Store {
         try {
             String f = fam(p);
             if (f.isEmpty()) return err("noFamily", null);
-            // A collection with no orderBy comes back in document-id order, which for an auto-id
-      // collection is no order at all: the chat was painted in whatever order Firestore felt
-      // like. Newest 50 by timestamp; the screen sorts them back into reading order.
-      r = read(p, "families/" + f + "/messages?pageSize=50&orderBy=ts%20desc");
-            if (!r.ok()) return err("readMessages", r);
-            return r.body;
+            if (!"child".equals(p.role())) {
+                // A collection with no orderBy comes back in document-id order, which for an
+                // auto-id collection is no order at all: newest 50 by timestamp.
+                r = read(p, "families/" + f + "/messages?pageSize=50&orderBy=ts%20desc");
+                if (!r.ok()) return err("readMessages", r);
+                return r.body;
+            }
+            // 1.2.1: the deployed rules let a child read only what it sent or what is addressed to
+            // it, and a rule is not a filter - an unconstrained list is refused for the whole
+            // query, which left the child's chat empty and its screen looking broken. A child asks
+            // twice, for exactly what the rule allows, and the two answers are merged.
+            JSONArray mine = runQuery(p, f, "messages", "sender", uid(p), "ts");
+            JSONArray all = runQuery(p, f, "messages", "to", "all", "ts");
+            return merged(mine, all, "ts").toString();
         } catch (Exception ex) { return err("readMessages", r); }
+    }
+
+    /**
+     * One structured query: field == value, newest first. The REST list endpoint cannot filter,
+     * and a child's chat and alerts are both filtered by the rules, so those reads go through
+     * runQuery with the same constraint the rule asks for.
+     */
+    private static JSONArray runQuery(Prefs p, String fam, String collection, String field, String value, String orderField) {
+        JSONArray out = new JSONArray();
+        try {
+            JSONObject q = new JSONObject()
+                    .put("from", new JSONArray().put(new JSONObject().put("collectionId", collection)))
+                    .put("where", new JSONObject().put("fieldFilter", new JSONObject()
+                            .put("field", new JSONObject().put("fieldPath", field))
+                            .put("op", "EQUAL")
+                            .put("value", str(value))))
+                    .put("orderBy", new JSONArray().put(new JSONObject()
+                            .put("field", new JSONObject().put("fieldPath", orderField))
+                            .put("direction", "DESCENDING")))
+                    .put("limit", 50);
+            JSONObject body = new JSONObject().put("structuredQuery", q);
+            Net.Res r = Net.call("POST", Net.DOCS + "families/" + fam + ":runQuery?key=" + Net.KEY, token(p), body.toString());
+            if (!r.ok()) return out;
+            JSONArray rows = new JSONArray(r.body);
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject row = rows.optJSONObject(i);
+                JSONObject doc = row == null ? null : row.optJSONObject("document");
+                if (doc != null) out.put(doc);
+            }
+        } catch (Exception ex) { }
+        return out;
+    }
+
+    /** Two answer sets into the {"documents":[...]} shape the screens already read, newest first. */
+    private static JSONObject merged(JSONArray a, JSONArray b, String orderField) {
+        JSONObject res = new JSONObject();
+        try {
+            java.util.LinkedHashMap<String, JSONObject> byId = new java.util.LinkedHashMap<String, JSONObject>();
+            for (int i = 0; i < a.length(); i++) { JSONObject d = a.optJSONObject(i); if (d != null) byId.put(d.optString("name", "a" + i), d); }
+            for (int i = 0; i < b.length(); i++) { JSONObject d = b.optJSONObject(i); if (d != null) byId.put(d.optString("name", "b" + i), d); }
+            java.util.List<JSONObject> list = new java.util.ArrayList<JSONObject>(byId.values());
+            java.util.Collections.sort(list, new java.util.Comparator<JSONObject>() {
+                public int compare(JSONObject x, JSONObject y) { return Long.compare(tsOf(y, orderField), tsOf(x, orderField)); }
+            });
+            JSONArray docs = new JSONArray();
+            for (int i = 0; i < list.size() && i < 50; i++) docs.put(list.get(i));
+            res.put("documents", docs);
+        } catch (Exception e) { }
+        return res;
+    }
+
+    private static long tsOf(JSONObject doc, String field) {
+        try {
+            JSONObject fl = doc.optJSONObject("fields");
+            JSONObject f = fl == null ? null : fl.optJSONObject(field);
+            return f == null ? 0 : Long.parseLong(f.optString("integerValue", "0"));
+        } catch (Exception e) { return 0; }
     }
 
     // ---------- switches ----------
@@ -893,7 +960,12 @@ public final class Store {
             String f = fam(p);
             if (f.isEmpty()) return err("noFamily", null);
             // newest first, for the same reason as the messages above
-      r = read(p, "families/" + f + "/alerts?pageSize=30&orderBy=ts%20desc");
+      if ("child".equals(p.role())) {
+          // the same constraint the rules put on a child: its own alerts, nothing else
+          r = new Net.Res(200, merged(runQuery(p, f, "alerts", "from", uid(p), "ts"), new JSONArray(), "ts").toString());
+      } else {
+          r = read(p, "families/" + f + "/alerts?pageSize=30&orderBy=ts%20desc");
+      }
             if (!r.ok()) return err("readAlerts", r);
             JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
             JSONArray items = new JSONArray();
@@ -1099,7 +1171,15 @@ public final class Store {
     }
 
     /** Every approved child in the family, so a screen can say which one it is showing. */
+    /** The resolved child per family, so one screen does not re-read the roster six times. */
+    private static final java.util.HashMap<String, String> SEL_CACHE = new java.util.HashMap<String, String>();
+
+    static void forgetChild() { SEL_CACHE.clear(); }
+
     static String selectedChild(Prefs p) {
+        String famKey = fam(p);
+        String hit = SEL_CACHE.get(famKey);
+        if (hit != null && !hit.isEmpty()) return hit;
         String sel = p.get("sel_child", "");
         String first = "";
         Net.Res r = null;
@@ -1122,8 +1202,9 @@ public final class Store {
                 if (cut <= 0) continue;
                 String uid = nm.substring(cut + 1);
                 if (first.isEmpty()) first = uid;
-                if (uid.equals(sel)) return uid;
+                if (uid.equals(sel)) { SEL_CACHE.put(famKey, uid); return uid; }
             }
+            if (!first.isEmpty()) SEL_CACHE.put(famKey, first);
             return first;
         } catch (Exception ex) { return first; }
     }
@@ -1349,7 +1430,7 @@ public final class Store {
             if ("comms".equals(action)) return readComms(p);
             if ("joinState".equals(action)) return joinState(p);
             if ("children".equals(action)) return children(p);
-            if ("selectChild".equals(action)) { p.put("sel_child", a.optString("uid", "")); return ok(); }
+            if ("selectChild".equals(action)) { p.put("sel_child", a.optString("uid", "")); forgetChild(); return ok(); }
             if ("setMemberRole".equals(action)) return setMemberRole(p, a.optString("uid", ""), a.optString("role", "child"));
             if ("approveMember".equals(action)) return approveMember(p, a.optString("uid", ""), a.optBoolean("on", true));
             if ("removeMember".equals(action)) return removeMember(p, a.optString("uid", ""));
