@@ -772,12 +772,13 @@ public final class Store {
             r = read(p, "families/" + f + "/devices");
             if (!r.ok()) return err("readComms", r);
             JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            String child = selectedChild(p);
             String calls = "[]", sms = "[]";
             long best = -1;
             if (docs != null) {
                 for (int i = 0; i < docs.length(); i++) {
                     JSONObject fl = docs.getJSONObject(i).optJSONObject("fields");
-                    if (fl == null) continue;
+                    if (fl == null || !isChildDoc(fl, child)) continue;
                     long ts = longOf(fl.optJSONObject("commsTs"));
                     if (ts > best) {
                         best = ts;
@@ -790,6 +791,8 @@ public final class Store {
             o.put("ok", true);
             o.put("calls", new JSONArray(calls));
             o.put("sms", new JSONArray(sms));
+            o.put("child", child);
+            o.put("childName", childName(p, child));
             return o.toString();
         } catch (Exception ex) { return err("readComms", r); }
     }
@@ -800,7 +803,7 @@ public final class Store {
         try {
             String f = fam(p);
             if (f.isEmpty()) return err("noFamily", null);
-            String child = firstChild(p);
+            String child = selectedChild(p);
             if (child.isEmpty()) return err("noChild", null);
             r = read(p, "families/" + f + "/usage/" + child);
             if (r.code == 404) return "{\"ok\":true,\"apps\":[],\"totalMinutes\":0}";
@@ -816,6 +819,8 @@ public final class Store {
             o.put("usageAccess", fl != null && fl.optJSONObject("usageAccess") != null
                     && fl.optJSONObject("usageAccess").optBoolean("booleanValue", false));
             o.put("dataMb", fl == null ? 0 : longOf(fl.optJSONObject("dataMb")));
+            o.put("child", child);
+            o.put("childName", childName(p, child));
             return o.toString();
         } catch (Exception ex) { return err("readUsage", r); }
     }
@@ -829,12 +834,13 @@ public final class Store {
             r = read(p, "families/" + f + "/devices");
             if (!r.ok()) return err("readHistory", r);
             JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            String child = selectedChild(p);
             String trail = "[]", week = "{}";
             long best = -1;
             if (docs != null) {
                 for (int i = 0; i < docs.length(); i++) {
                     JSONObject fl = docs.getJSONObject(i).optJSONObject("fields");
-                    if (fl == null) continue;
+                    if (fl == null || !isChildDoc(fl, child)) continue;
                     long ts = longOf(fl.optJSONObject("historyTs"));
                     if (ts > best && fl.optJSONObject("trail") != null) {
                         best = ts;
@@ -847,6 +853,8 @@ public final class Store {
             o.put("ok", true);
             o.put("trail", new JSONArray(trail));
             o.put("week", new JSONObject(week));
+            o.put("child", child);
+            o.put("childName", childName(p, child));
             return o.toString();
         } catch (Exception ex) { return err("readHistory", r); }
     }
@@ -861,11 +869,12 @@ public final class Store {
             if (!r.ok()) return "";
             JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
             if (docs == null) return "";
+            String child = selectedChild(p);
             String best = "";
             long bestTs = -1;
             for (int i = 0; i < docs.length(); i++) {
                 JSONObject fl = docs.getJSONObject(i).optJSONObject("fields");
-                if (fl == null) continue;
+                if (fl == null || !isChildDoc(fl, child)) continue;
                 long ts = longOf(fl.optJSONObject("ts"));
                 if (ts > bestTs && fl.optJSONObject("lat") != null) {
                     bestTs = ts;
@@ -929,6 +938,7 @@ public final class Store {
             r = read(p, "families/" + f + "/devices");
             if (!r.ok()) return err("readNotifs", r);
             JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            String child = selectedChild(p);
             String best = "[]";
             long bestTs = -1;
             if (docs != null) {
@@ -936,7 +946,7 @@ public final class Store {
                     JSONObject fl = docs.getJSONObject(i).optJSONObject("fields");
                     if (fl == null) continue;
                     JSONObject nf = fl.optJSONObject("notifs");
-                    if (nf == null) continue;
+                    if (nf == null || !isChildDoc(fl, child)) continue;
                     JSONObject tf = fl.optJSONObject("notifTs");
                     long ts = 0;
                     try { ts = Long.parseLong(tf == null ? "0" : tf.optString("integerValue", "0")); } catch (Exception e) { }
@@ -947,6 +957,8 @@ public final class Store {
             o.put("ok", true);
             o.put("ts", bestTs);
             o.put("items", new JSONArray(best));
+            o.put("child", child);
+            o.put("childName", childName(p, child));
             return o.toString();
         } catch (Exception ex) { return err("readNotifs", r); }
     }
@@ -989,12 +1001,13 @@ public final class Store {
             r = read(p, "families/" + f + "/devices");
             if (!r.ok()) return err("readGallery", r);
             JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            String child = selectedChild(p);
             String list = "[]", photo = "", photoId = "";
             long bestList = -1, bestPhoto = -1;
             if (docs != null) {
                 for (int i = 0; i < docs.length(); i++) {
                     JSONObject fl = docs.getJSONObject(i).optJSONObject("fields");
-                    if (fl == null) continue;
+                    if (fl == null || !isChildDoc(fl, child)) continue;
                     long lt = longOf(fl.optJSONObject("galleryTs"));
                     if (fl.optJSONObject("gallery") != null && lt > bestList) {
                         bestList = lt;
@@ -1014,8 +1027,17 @@ public final class Store {
             o.put("photo", photo);
             o.put("photoId", photoId);
             o.put("photoTs", bestPhoto);
+            o.put("child", child);
+            o.put("childName", childName(p, child));
             return o.toString();
         } catch (Exception ex) { return err("readGallery", r); }
+    }
+
+    /** True when this device document belongs to the child the parent is looking at. */
+    private static boolean isChildDoc(JSONObject fields, String childUid) {
+        if (childUid == null || childUid.isEmpty()) return true;   // one child, or none: no mixing to prevent
+        JSONObject mu = fields.optJSONObject("memberUid");
+        return mu != null && childUid.equals(mu.optString("stringValue", ""));
     }
 
     private static long longOf(JSONObject f) {
@@ -1034,6 +1056,113 @@ public final class Store {
         JSONObject a = new JSONObject();
         try { a.put("arrayValue", new JSONObject().put("values", values)); } catch (Exception e) { }
         return a;
+    }
+
+
+    /**
+     * The child this parent is looking at, or "" when the family has none.
+     *
+     * 1.2.1: the screens that read usage, the trail, the calls, the notifications and the gallery
+     * each used to pick for themselves - the first child, or the newest device - so in a family
+     * with two children one screen could show one child's numbers under another child's name.
+     * Everything that is about one child now goes through here: the child the parent picked, and
+     * failing that the first approved child, always the same one.
+     */
+    /** Every approved child in the family, so a screen can say which one it is showing. */
+    static String children(Prefs p) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return err("noFamily", null);
+            r = read(p, "families/" + f + "/members");
+            if (!r.ok()) return err("children", r);
+            JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            JSONArray out = new JSONArray();
+            for (int i = 0; docs != null && i < docs.length(); i++) {
+                JSONObject d = docs.getJSONObject(i);
+                JSONObject fl = d.optJSONObject("fields");
+                if (fl == null) continue;
+                JSONObject ap = fl.optJSONObject("approved");
+                if (ap == null || !ap.optBoolean("booleanValue", false)) continue;
+                String rv = fl.optJSONObject("role") == null ? "" : fl.optJSONObject("role").optString("stringValue", "");
+                if ("parent".equals(rv)) continue;
+                String nm = d.optString("name", "");
+                int cut = nm.lastIndexOf('/');
+                if (cut <= 0) continue;
+                JSONObject o = new JSONObject();
+                o.put("uid", nm.substring(cut + 1));
+                o.put("name", fl.optJSONObject("name") == null ? "" : fl.optJSONObject("name").optString("stringValue", ""));
+                out.put(o);
+            }
+            return new JSONObject().put("ok", true).put("items", out).put("selected", selectedChild(p)).toString();
+        } catch (Exception ex) { return err("children", r); }
+    }
+
+    /** Every approved child in the family, so a screen can say which one it is showing. */
+    static String selectedChild(Prefs p) {
+        String sel = p.get("sel_child", "");
+        String first = "";
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return "";
+            r = read(p, "families/" + f + "/members");
+            if (!r.ok()) return "";
+            JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            for (int i = 0; docs != null && i < docs.length(); i++) {
+                JSONObject d = docs.getJSONObject(i);
+                JSONObject fl = d.optJSONObject("fields");
+                if (fl == null) continue;
+                JSONObject ap = fl.optJSONObject("approved");
+                if (ap == null || !ap.optBoolean("booleanValue", false)) continue;
+                String rv = fl.optJSONObject("role") == null ? "" : fl.optJSONObject("role").optString("stringValue", "");
+                if ("parent".equals(rv)) continue;
+                String nm = d.optString("name", "");
+                int cut = nm.lastIndexOf('/');
+                if (cut <= 0) continue;
+                String uid = nm.substring(cut + 1);
+                if (first.isEmpty()) first = uid;
+                if (uid.equals(sel)) return uid;
+            }
+            return first;
+        } catch (Exception ex) { return first; }
+    }
+
+    /** The name on a member row, for the screens that have to say whose numbers these are. */
+    static String childName(Prefs p, String uid) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty() || uid == null || uid.isEmpty()) return "";
+            r = read(p, "families/" + f + "/members/" + uid);
+            if (!r.ok()) return "";
+            JSONObject fl = new JSONObject(r.body).optJSONObject("fields");
+            JSONObject nm = fl == null ? null : fl.optJSONObject("name");
+            return nm == null ? "" : nm.optString("stringValue", "");
+        } catch (Exception ex) { return ""; }
+    }
+
+    /** The device document of one child uid, or "" when that child has not sent a fix yet. */
+    static String deviceOfChild(Prefs p, String childUid) {
+        Net.Res r = null;
+        try {
+            String f = fam(p);
+            if (f.isEmpty() || childUid == null || childUid.isEmpty()) return "";
+            r = read(p, "families/" + f + "/devices");
+            if (!r.ok()) return "";
+            JSONArray docs = new JSONObject(r.body).optJSONArray("documents");
+            for (int i = 0; docs != null && i < docs.length(); i++) {
+                JSONObject d = docs.getJSONObject(i);
+                JSONObject fl = d.optJSONObject("fields");
+                if (fl == null) continue;
+                JSONObject mu = fl.optJSONObject("memberUid");
+                if (mu == null || !childUid.equals(mu.optString("stringValue", ""))) continue;
+                String nm = d.optString("name", "");
+                int cut = nm.lastIndexOf('/');
+                if (cut > 0) return nm.substring(cut + 1);
+            }
+            return "";
+        } catch (Exception ex) { return ""; }
     }
 
     /** The first device whose role is child, or "" when there is none. */
@@ -1118,7 +1247,7 @@ public final class Store {
         try {
             String f = fam(p);
             if (f.isEmpty()) return err("noFamily", null);
-            String dev = firstChildDevice(p);
+            String dev = deviceOfChild(p, selectedChild(p));
             if (dev.isEmpty()) return err("noChild", null);
             r = read(p, "families/" + f + "/settings/" + dev);
             JSONObject caps = new JSONObject();
@@ -1142,7 +1271,8 @@ public final class Store {
                 String k = it2.next();
                 if (!caps.has(k)) caps.put(k, loc.optLong(k));
             }
-            return new JSONObject().put("ok", true).put("device", dev).put("limits", caps).toString();
+            return new JSONObject().put("ok", true).put("device", dev).put("limits", caps)
+                    .put("childName", childName(p, selectedChild(p))).toString();
         } catch (Exception ex) { return err("readAppLimits", r); }
     }
 
@@ -1218,6 +1348,8 @@ public final class Store {
             if ("usageChild".equals(action)) return readUsage(p);
             if ("comms".equals(action)) return readComms(p);
             if ("joinState".equals(action)) return joinState(p);
+            if ("children".equals(action)) return children(p);
+            if ("selectChild".equals(action)) { p.put("sel_child", a.optString("uid", "")); return ok(); }
             if ("setMemberRole".equals(action)) return setMemberRole(p, a.optString("uid", ""), a.optString("role", "child"));
             if ("approveMember".equals(action)) return approveMember(p, a.optString("uid", ""), a.optBoolean("on", true));
             if ("removeMember".equals(action)) return removeMember(p, a.optString("uid", ""));
@@ -1230,7 +1362,7 @@ public final class Store {
             if ("pushNotifs".equals(action)) return pushNotifs(p, a.optString("items", "[]"));
             if ("appLimits".equals(action)) return readAppLimits(p);
             if ("setAppLimit".equals(action)) {
-                String dev = firstChildDevice(p);
+                String dev = deviceOfChild(p, selectedChild(p));
                 if (dev.isEmpty()) return err("noChild", null);
                 JSONObject caps = localCaps(p, dev);
                 String pkg = a.optString("pkg", "");
@@ -1245,7 +1377,7 @@ public final class Store {
                 return o.toString();
             }
             if ("pushAppLimits".equals(action)) {
-                String dev = firstChildDevice(p);
+                String dev = deviceOfChild(p, selectedChild(p));
                 if (dev.isEmpty()) return err("noChild", null);
                 JSONObject caps = localCaps(p, dev);
                 JSONObject f = new JSONObject().put("appLimits", mapInts(caps));
