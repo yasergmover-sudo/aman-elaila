@@ -155,7 +155,11 @@
       return;
     }
   }, true);
+  // 1.2.1: app.js owns amanEvent; this page used to replace it outright, which killed the
+  // approval wait (and every other shared answer) on the first-run screens. Delegate first.
+  var prevEvent = window.amanEvent;
   window.amanEvent = function (ev, json) {
+    if (prevEvent) { try { prevEvent(ev, json); } catch (e) { } }
     var d = {};
     try { d = JSON.parse(json); } catch (e) { }
     var s = document.getElementById('wz-fam-status');

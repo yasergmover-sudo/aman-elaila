@@ -215,6 +215,12 @@
     } catch (err) { }
     if (b.net) {
       b.net('state', '{}');
+      if (document.getElementById('fam-status-card')) b.net('joinState', '{}');
+      if (document.getElementById('chat-live')) { b.net('members', '{}'); setInterval(function () { if (bridge() && bridge().net) bridge().net('messages', '{}'); }, 10000); }
+      if (document.getElementById('alerts-live')) setInterval(function () {
+        if (!bridge() || !bridge().net) return;
+        bridge().net('alerts', '{}'); bridge().net('notifs', '{}'); bridge().net('comms', '{}');
+      }, 30000);
       if (document.getElementById('chat-live')) b.net('messages', '{}');
       if (document.getElementById('notif-live')) b.net('notifs', '{}');
       if (document.getElementById('gal-grid')) b.net('gallery', '{}');
@@ -242,6 +248,30 @@
   // ---------- parent home: three honest states, refreshed while it is open ----------
   var homeMembers = null, homeDevices = null, homeFailed = false, homeTimer = null;
   var roleMsg = '';   // said once on the family screen when a role change was refused
+
+  // 1.2.1: the join path called waitForApproval() and stopWaiting() and neither was ever
+  // written, so the child's phone threw the moment it joined: no error on screen, no poll,
+  // and the approval a parent gave was never noticed. A waiting phone now asks its own member
+  // row until a parent says yes, and picks the wait back up the next time the screen opens.
+  var waitTimer = null, waitTries = 0, waitFails = 0;
+  function stopWaiting() {
+    if (waitTimer) { clearTimeout(waitTimer); waitTimer = null; }
+    waitTries = 0; waitFails = 0;
+  }
+  function waitForApproval() {
+    stopWaiting();
+    var b = bridge();
+    if (!b || !b.net) return;
+    (function tick() {
+      var bb = bridge();
+      if (!bb || !bb.net) { stopWaiting(); return; }
+      bb.net('joinState', '{}');
+      waitTries++;
+      // a phone that just joined asks every 5 seconds for the first two minutes, then every
+      // 20: a parent may be asleep, and a poll that never gives up is a battery bill
+      waitTimer = setTimeout(tick, waitTries < 24 ? 5000 : 20000);
+    })();
+  }
 
   /** Approved child members: a child who joined but has not sent a location yet still counts. */
   function homeChildMembers() {
@@ -445,7 +475,18 @@
         var bj = bridge();
         if (bj && bj.startTracking) bj.startTracking();
         setTimeout(function () { if (bj && bj.go) bj.go(''); }, 1200);
+        return;
       }
+      if (d && d.ok === false) {
+        // the row could not be read: not the same thing as "still waiting", and a parent who
+        // already said yes should not be told to wait because the phone is offline
+        waitFails++;
+        if (waitFails >= 3) famShow('مش عارفين نسأل السيرفر', 'الجهاز مش عارف يوصل للسيرفر دلوقتي. سيب الشاشة مفتوحة وهو هيحاول لوحده.', null);
+        return;
+      }
+      // a phone with a family row that is not approved yet keeps asking, whether it just
+      // joined or reopened this screen after the app was closed
+      if (d && d.ok && d.approved === false) waitForApproval();
       return;
     }
     if (ev === 'net:members') {
@@ -454,7 +495,7 @@
       var pb = document.getElementById('pending-live');
       if (!pb) return;
       var docs2 = (d && d.documents) || [];
-      var ph = '', pcount = 0, approved = [];
+      var ph = '', pcount = 0, approved = [], names = {};
       for (var i6 = 0; i6 < docs2.length; i6++) {
         var f6 = docs2[i6].fields || {};
         var uid6 = (docs2[i6].name || '').split('/').pop();
@@ -462,7 +503,7 @@
         var nm6 = (f6.name && f6.name.stringValue) || 'جهاز جديد';
         // read the name before using it: this line used to sit after the push below, so an
         // approved row showed the previous row's name, or none at all
-        if (ap6) { approved.push({ uid: uid6, role: (f6.role && f6.role.stringValue) || 'child', name: nm6 }); continue; }
+        if (ap6) { approved.push({ uid: uid6, role: (f6.role && f6.role.stringValue) || 'child', name: nm6 }); names[uid6] = nm6; continue; }
         pcount++;
         var roleWanted = (f6.role && f6.role.stringValue) || '';
         var roleLine = roleWanted === 'parent'
@@ -477,6 +518,7 @@
           '<div style="font-size:10.5px;color:var(--ink3)">' + roleLine + '</div></div>' +
           approveBtn + rejectBtn + '</div>';
       }
+      window.__amanNames = names;   // the chat names a sender by the name on the member row
       if (approved.length > 1) {
         if (roleMsg) {
           ph += '<div style="font-size:11px;color:#F0897F;line-height:1.6;margin:10px 0 2px">' + esc(roleMsg) + '</div>';
@@ -537,6 +579,7 @@
         return;
       }
       LIM.total = (d && typeof d.totalMinutes === 'number') ? d.totalMinutes : LIM.total;
+      LIM.usageAccess = !!(d && d.usageAccess);
       LIM.apps = (d && d.apps) ? d.apps : [];
       LIM.installed = (d && d.installed) ? d.installed : [];
       if (document.getElementById('limit-apps')) { limitsLocalPaint(); }
@@ -669,7 +712,7 @@
     if (ev === 'net:alerts') {
       var box2 = document.getElementById('alerts-live');
       if (!box2) return;
-      var items2 = (d && d.items) || [];
+      var items2 = ((d && d.items) || []).slice().sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
       var noAlerts = netRefused(d, 'التنبيهات');
       if (noAlerts) { box2.innerHTML = noAlerts; return; }
       if (!items2.length) {
@@ -728,8 +771,8 @@
       return;
     }
     if (ev === 'net:grant') {
-      var gnote = document.getElementById('alerts-live');
-      if (gnote && !d.ok) gnote.textContent = 'مفيش موبايل طفل منضم للعيلة.';
+      var gnote = document.getElementById('alerts-note') || document.getElementById('alerts-live');
+      if (gnote) gnote.textContent = d.ok ? 'اتبعت لموبايل الطفل: ١٥ دقيقة زيادة.' : 'مفيش موبايل طفل منضم للعيلة.';
       return;
     }
     if (ev === 'net:checkIn') {
@@ -738,7 +781,7 @@
       return;
     }
     if (ev === 'net:ping') {
-      var pl = document.getElementById('alerts-live');
+      var pl = document.getElementById('alerts-note') || document.getElementById('alerts-live');
       if (pl) pl.textContent = d.ok ? 'بعتنا طلب طمأنة لموبايل الطفل.' : 'مفيش موبايل طفل منضم لحد الآن.';
       return;
     }
@@ -804,6 +847,7 @@
     if (ev === 'net:send') {
       var inp = document.getElementById('chat-input');
       if (d.ok && inp) inp.value = '';
+      if (d.ok && bridge() && bridge().net) bridge().net('messages', '{}');
       if (!d.ok) {
         var st = document.getElementById('chat-status');
         if (st) st.textContent = 'الرسالة مابعتتش — جرب تاني';
@@ -813,18 +857,46 @@
     if (ev === 'net:messages') {
       var list = document.getElementById('chat-live');
       if (!list) return;
+      var empty = document.getElementById('chat-empty');
       var noMsg = netRefused(d, 'الرسايل');
-      if (noMsg) { list.innerHTML = '<div style="font-size:12px;color:#F0897F;line-height:1.7">' + noMsg + '</div>'; return; }
+      if (noMsg) { list.innerHTML = '<div style="font-size:12px;color:#F0897F;line-height:1.7">' + noMsg + '</div>'; if (empty) empty.style.display = 'none'; return; }
       var docs = (d && d.documents) || [];
+      var myUid = '';
+      try { myUid = (JSON.parse(bridge().state()) || {}).uid || ''; } catch (e) { }
+      // Firestore hands a collection back in document-id order, which for an auto-id collection
+      // is no order at all: the chat has to sort on its own timestamp before it is painted.
+      docs = docs.slice().sort(function (a, b) {
+        function t(x) {
+          var ts = x && x.fields && x.fields.ts;
+          var v = ts ? (ts.integerValue !== undefined ? ts.integerValue : ts.doubleValue) : 0;
+          return Number(v) || 0;
+        }
+        return t(a) - t(b);
+      });
       list.innerHTML = '';
+      if (empty) empty.style.display = docs.length ? 'none' : 'flex';
       for (var i = 0; i < docs.length; i++) {
         var f = docs[i].fields || {};
         var text = (f.text && f.text.stringValue) || '';
+        var from = (f.sender && f.sender.stringValue) || '';
+        var mine = from !== '' && from === myUid;
+        var who = (window.__amanNames && window.__amanNames[from]) || 'الطفل';
+        var when = f.ts ? fmtTime(f.ts) : '';
         var row = document.createElement('div');
-        row.style.cssText = 'align-self:flex-start;max-width:270px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:10px 13px;font-size:13px;line-height:1.5';
-        row.textContent = text;
+        row.style.cssText = 'align-self:' + (mine ? 'flex-end' : 'flex-start') + ';max-width:270px;' +
+          (mine ? 'background:rgba(55,203,173,.14);border:1px solid rgba(55,203,173,.22);border-radius:18px 18px 6px 18px'
+                : 'background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:18px 18px 18px 6px') +
+          ';padding:9px 13px 7px;font-size:13px;line-height:1.55';
+        var body = document.createElement('div');
+        body.textContent = text;
+        row.appendChild(body);
+        var meta = document.createElement('div');
+        meta.style.cssText = 'font-size:9.5px;color:var(--ink3);margin-top:4px;text-align:' + (mine ? 'left' : 'right');
+        meta.textContent = (mine ? 'انت' : who) + (when ? ' · ' + when : '');
+        row.appendChild(meta);
         list.appendChild(row);
       }
+      list.scrollTop = list.scrollHeight;
       return;
     }
   };
@@ -849,7 +921,7 @@
       var c = document.getElementById('join-code');
       var n = document.getElementById('join-name');
       var code = ((c && c.value) || '').trim().toUpperCase();
-      if (code.length < 4) { famShow('اكتب الكود الأول', 'الكود ٦ حروف وأرقام.', null); return; }
+      if (code.length < 6) { famShow('اكتب الكود الأول', 'الكود ٨ حروف وأرقام — زي ما ولي الأمر بعتهولك.', null); return; }
       famShow('بيدخل...', 'لحظة واحدة.', null);
       net('join', { fam: '', code: code, name: (n && n.value) || '' });
       return;
