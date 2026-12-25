@@ -440,7 +440,14 @@
   // lives in its own document and is fetched only when somebody presses play, so the chat's
   // refresh (every 10s) never carries it.
   var VOICE = {};            // id -> data url, so a second press plays without a round trip
-  var vrec = null, vchunks = [], vstart = 0, vstream = null;
+  var vrec = null, vchunks = [], vstart = 0, vstream = null, vtimer = null;
+  // Is the finger (or the space bar) still down? getUserMedia resolves a moment later, and a
+  // quick tap can be released before it does: without this the recording would start after the
+  // release and nothing would ever stop it.
+  var vpress = false;
+  // WebView's default is about 13.5 KB a second, which puts a full minute past both the server's
+  // cap and Firestore's 1 MiB document limit. 32 kbps keeps a minute around 240 KB.
+  var VBITRATE = 32000;
 
   function chatStatus(t) {
     var s = document.getElementById('chat-status');
@@ -454,8 +461,14 @@
       return;
     }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      if (!vpress) {   // released while the permission was resolving
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
+        return;
+      }
       vstream = stream;
-      var mr = new MediaRecorder(stream);
+      var mr;
+      try { mr = new MediaRecorder(stream, { audioBitsPerSecond: VBITRATE }); }
+      catch (e) { mr = new MediaRecorder(stream); }
       vrec = mr; vchunks = []; vstart = Date.now();
       mr.ondataavailable = function (e) { if (e.data && e.data.size) vchunks.push(e.data); };
       mr.onstop = function () {
@@ -466,15 +479,31 @@
       mr.start();
       if (btn) btn.style.background = 'rgba(240,137,127,.22)';
       chatStatus('بتسجّل… سيب الزرار لما تخلص');
-    }).catch(function () {
-      chatStatus('محتاجين إذن المايك. لو مظهرلكش سؤال، افتح «الموافقات» واسمح بالمايك، وبعدين اضغط تاني.');
-      var b = bridge();
-      if (b && b.request) b.request('mic');
+      // The minute lives in two places on purpose. Here it stops a forgotten press from filling
+      // memory and being refused only after upload; on the server the rules refuse anything over
+      // it, because a modified app can skip this line. Neither makes the other redundant.
+      clearTimeout(vtimer);
+      vtimer = setTimeout(function () { voiceStop(document.getElementById('chat-mic')); }, 60000);
+    }).catch(function (err) {
+      var n = (err && err.name) || '';
+      // The Android permission dialog is raised by the app itself when the page asks for the mic
+      // (MainActivity's WebChromeClient), so nothing here asks again: a second request queued a
+      // second dialog behind the first.
+      if (n === 'NotAllowedError' || n === 'SecurityError') {
+        chatStatus('محتاجين إذن المايك. لو مظهرلكش سؤال، افتح «الموافقات» واسمح بالمايك، وبعدين اضغط تاني.');
+      } else if (n === 'NotFoundError' || n === 'OverconstrainedError') {
+        chatStatus('مفيش مايك متاح على الجهاز ده.');
+      } else if (n === 'NotReadableError' || n === 'AbortError') {
+        chatStatus('المايك مشغول بتطبيق تاني. اقفله وجرب تاني.');
+      } else {
+        chatStatus('التسجيل مابيبدأش على الجهاز ده.');
+      }
     });
   }
 
   function voiceStop(btn) {
     if (btn) btn.style.background = '';
+    clearTimeout(vtimer);
     if (!vrec) return;
     try { vrec.stop(); } catch (e) { }
   }
@@ -485,7 +514,7 @@
     var blob = new Blob(vchunks, { type: type });
     vrec = null; vchunks = [];
     if (dur < 700) { chatStatus('التسجيل قصير أوي — اضغط وامسك واتكلم.'); return; }
-    if (dur > 60000) { chatStatus('التسجيل أطول من دقيقة. جرب أقصر.'); return; }
+    if (dur > 61000) { chatStatus('التسجيل أطول من دقيقة. جرب أقصر.'); return; }
     var fr = new FileReader();
     fr.onload = function () {
       var raw = String(fr.result || '');
@@ -991,6 +1020,8 @@
         if (bridge() && bridge().net) bridge().net('messages', '{}');
       } else if (d && d.error === 'voiceTooLong') {
         chatStatus('التسجيل طويل. خليه أقصر من دقيقة.');
+      } else if (d && d.error === 'voiceOrphaned') {
+        chatStatus('الصوتية اترفعت بس الرسالة مابعتتش — اضغط وبعت تاني.');
       } else if (d && d.error === 'voiceType') {
         chatStatus('نوع التسجيل ده مش مدعوم على الجهاز.');
       } else {
@@ -1137,15 +1168,46 @@
   // Hold to record, release to send. pointerdown/up covers touch and mouse the same way.
   document.addEventListener('pointerdown', function (e) {
     var m = e.target && e.target.closest ? e.target.closest('[data-chat-mic]') : null;
-    if (m) { e.preventDefault(); voiceStart(m); }
+    if (m) { e.preventDefault(); vpress = true; voiceStart(m); }
   }, true);
+  // A finger that slides off the button before letting go must still stop the recording: the
+  // pointerup lands on whatever is under it, so the check is "is anything recording", not
+  // "was the button released". Otherwise the recorder runs on until the next press.
   document.addEventListener('pointerup', function (e) {
+    vpress = false;
     var m = e.target && e.target.closest ? e.target.closest('[data-chat-mic]') : null;
-    if (m) voiceStop(m);
+    if (m || vrec) voiceStop(m || document.getElementById('chat-mic'));
   }, true);
   document.addEventListener('pointercancel', function () {
+    vpress = false;
     voiceStop(document.getElementById('chat-mic'));
   }, true);
+
+  // The mic is a real button, so it can be reached with a keyboard and read by a screen reader:
+  // space or enter starts, letting go stops, same as a finger.
+  document.addEventListener('keydown', function (e) {
+    var m = e.target && e.target.closest ? e.target.closest('[data-chat-mic]') : null;
+    if (!m) return;
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'Spacebar') {
+      e.preventDefault();
+      if (!e.repeat) { vpress = true; voiceStart(m); }
+    }
+  }, true);
+  document.addEventListener('keyup', function (e) {
+    var m = e.target && e.target.closest ? e.target.closest('[data-chat-mic]') : null;
+    if (!m) return;
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'Spacebar') {
+      e.preventDefault();
+      vpress = false;
+      voiceStop(m);
+    }
+  }, true);
+  // A page that loses focus mid-recording stops instead of recording on in the background.
+  function voiceBlur() { vpress = false; voiceStop(document.getElementById('chat-mic')); }
+  if (window.addEventListener) window.addEventListener('blur', voiceBlur);
+  if (document.addEventListener) document.addEventListener('visibilitychange', function () {
+    if (document.hidden) voiceBlur();
+  });
 
   // ---------- updater ----------
   function updNote(text, ok) {
