@@ -107,4 +107,17 @@ APK="$OUT/aman-$FLAVOR-$VNAME.apk"
 "$BT/apksigner" sign --ks "$KS" --ks-pass env:AMAN_KS_PASS \
     --key-pass env:AMAN_KS_PASS --v1-signing-enabled true --v2-signing-enabled true \
     --out "$APK" "$WORK/aligned.apk"
+# resources.arsc has to be stored, not deflated: Android 11+ refuses to install an app that
+# targets API 30 or higher when resources.arsc is compressed. The repack step below once
+# deflated every entry, and every APK it produced was uninstallable on Android 11 and newer.
+python3 - "$APK" <<'PYARSC'
+import sys, zipfile
+apk = sys.argv[1]
+with zipfile.ZipFile(apk) as z:
+    info = z.getinfo("resources.arsc")
+if info.compress_type != zipfile.ZIP_STORED:
+    sys.exit("ARSC GATE FAILED: resources.arsc is compressed; Android 11+ will not install this APK")
+print("arsc gate: resources.arsc stored uncompressed")
+PYARSC
+
 echo "built $APK"
