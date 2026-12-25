@@ -62,6 +62,9 @@ const document = {
 
 const bridge = {
   net(action, arg) { calls.push('net:' + action + ':' + (arg || '')); },
+  consent(key, v) { calls.push('consent:' + key + ',' + v); },
+  request(what) { calls.push('request:' + what); },
+  introSeen() { calls.push('introSeen'); },
   go(page) { calls.push('go:' + page); },
   startTracking() { calls.push('startTracking'); },
   stopTracking() { calls.push('stopTracking'); },
@@ -133,6 +136,20 @@ ok(true, 'a failed check does not throw', '');
 calls.length = 0;
 emit('net:joinState', { ok: true, approved: false });
 ok(calls.some(c => c.indexOf('net:joinState:') === 0), 'a reopened waiting screen resumes the check', calls.join(' | '));
+
+// ---- the child's location consent: without it the service never starts ------------------------
+calls.length = 0;
+ok(!calls.some(c => c === 'consent:location,true'), 'nothing has granted location consent before the child taps', calls.join(' | '));
+
+tap({ 'data-consent': 'location' });
+ok(calls.indexOf('consent:location,true') >= 0, 'the consent row turns location consent on', calls.join(' | '));
+ok(calls.indexOf('startTracking') >= 0, 'and starts the tracking service in the same tap', calls.join(' | '));
+ok(calls.indexOf('request:location') >= 0, 'and asks Android for the permission', calls.join(' | '));
+
+calls.length = 0;
+tap({ 'data-intro-start': '' });
+ok(calls.indexOf('consent:location,true') >= 0, 'the child intro is a second, explicit yes', calls.join(' | '));
+ok(calls.indexOf('startTracking') >= 0, 'and it starts tracking too', calls.join(' | '));
 
 console.log(failures ? `join-wait: ${failures} failed` : 'join-wait: all checks passed');
 process.exit(failures ? 1 : 0);

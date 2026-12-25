@@ -5,7 +5,11 @@
 // noticed and pairing looked broken from both sides. A parse finds that class of bug in a
 // second, on every page, without a phone.
 //
-//   node tests/web/undeclared.mjs
+// This checks app.js against itself, and every inline page script against its own declarations
+// plus what app.js exposes on window. `--self-test` proves the check can fail: it plants a call
+// to a function that does not exist and requires the gate to catch it.
+//
+//   node tests/web/undeclared.mjs [--self-test]
 import fs from 'fs';
 import path from 'path';
 
@@ -22,17 +26,42 @@ const WWW = 'app/assets/www';
 const BUILTIN = new Set([
   'JSON', 'Math', 'String', 'Number', 'Array', 'Object', 'Date', 'parseInt', 'parseFloat', 'isNaN',
   'setTimeout', 'setInterval', 'clearInterval', 'clearTimeout', 'encodeURIComponent',
-  'decodeURIComponent', 'RegExp', 'Error', 'Boolean', 'Function', 'Intl', 'console'
+  'decodeURIComponent', 'RegExp', 'Error', 'Boolean', 'Function', 'Intl', 'console', 'alert',
+  'fetch', 'Promise', 'Map', 'Set', 'encodeURI', 'decodeURI', 'escape', 'unescape'
 ]);
 
-function declaredAndCalled(src) {
-  const ast = espree.parse(src, { ecmaVersion: 5, loc: true });
-  const declared = new Set(), called = new Map();
+function parse(src) {
+  return espree.parse(src, { ecmaVersion: 5, loc: true });
+}
+
+/** Every name a script declares, assigns, or hangs off window. */
+function declaredIn(src) {
+  const declared = new Set();
   (function walk(n) {
     if (!n || typeof n !== 'object') return;
     if ((n.type === 'FunctionDeclaration' || n.type === 'FunctionExpression') && n.id) declared.add(n.id.name);
     if (n.type === 'VariableDeclarator' && n.id && n.id.type === 'Identifier') declared.add(n.id.name);
-    if (n.type === 'AssignmentExpression' && n.left && n.left.type === 'Identifier' && n.operator === '=') declared.add(n.left.name);
+    if (n.type === 'AssignmentExpression') {
+      if (n.left && n.left.type === 'Identifier') declared.add(n.left.name);
+      // window.amanEvent = … exposes a name to every page
+      if (n.left && n.left.type === 'MemberExpression' && n.left.object && n.left.object.name === 'window' &&
+          n.left.property && n.left.property.type === 'Identifier') declared.add(n.left.property.name);
+    }
+    if (n.type === 'FunctionDeclaration' && n.id) declared.add(n.id.name);
+    for (const k in n) {
+      const v = n[k];
+      if (Array.isArray(v)) v.forEach(walk);
+      else if (v && typeof v === 'object' && v.type) walk(v);
+    }
+  })(parse(src));
+  return declared;
+}
+
+/** Every bare-name call, with the line it sits on. */
+function callsIn(src) {
+  const called = new Map();
+  (function walk(n) {
+    if (!n || typeof n !== 'object') return;
     if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && !called.has(n.callee.name)) {
       called.set(n.callee.name, n.loc.start.line);
     }
@@ -41,35 +70,48 @@ function declaredAndCalled(src) {
       if (Array.isArray(v)) v.forEach(walk);
       else if (v && typeof v === 'object' && v.type) walk(v);
     }
-  })(ast);
-  return [...called.entries()].filter(([k]) => !declared.has(k) && !BUILTIN.has(k));
+  })(parse(src));
+  return called;
 }
 
-let bad = 0, checked = 0;
-
-// app.js is one file with one scope: a call it never declares is a call that throws at runtime
-const js = fs.readFileSync(path.join(WWW, 'app.js'), 'utf8');
-checked++;
-for (const [name, line] of declaredAndCalled(js)) {
-  bad++;
-  console.log(`FAIL app.js:${line} calls ${name}() and never declares it`);
-}
-
-// a page's own inline script is its own scope; a call it makes has to be declared there or be
-// something the app exposes on window (the browser's own globals are not modelled, so only
-// names that look like this app's own helpers are reported)
-const pages = fs.readdirSync(WWW).filter(f => f.endsWith('.html')).sort();
-for (const p of pages) {
-  const raw = fs.readFileSync(path.join(WWW, p), 'utf8');
-  const inline = [...raw.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
-  if (!inline.trim()) continue;
-  checked++;
-  for (const [name, line] of declaredAndCalled(inline)) {
-    if (!/^(wait|stop|paint|show|prep|finish|refresh)/.test(name)) continue;
-    bad++;
-    console.log(`FAIL ${p}:${line} calls ${name}() and never declares it`);
+const problems = [];
+function check(label, src, known) {
+  for (const [name, line] of callsIn(src)) {
+    if (known.has(name) || BUILTIN.has(name)) continue;
+    problems.push(`${label}:${line} calls ${name}() and never declares it`);
   }
 }
 
-console.log(bad ? `undeclared: ${bad} call(s) in ${checked} file(s)` : `undeclared: none in ${checked} file(s)`);
-process.exit(bad ? 1 : 0);
+// app.js: one file, one scope
+const appJs = fs.readFileSync(path.join(WWW, 'app.js'), 'utf8');
+const appDeclared = declaredIn(appJs);
+check('app.js', appJs, appDeclared);
+
+// every page's inline scripts: their own declarations, plus anything app.js puts on window
+const pages = fs.readdirSync(WWW).filter(f => f.endsWith('.html')).sort();
+let scripts = 0;
+for (const page of pages) {
+  const raw = fs.readFileSync(path.join(WWW, page), 'utf8');
+  const inline = [...raw.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
+  if (!inline.trim()) continue;
+  scripts++;
+  check(page, inline, new Set([...declaredIn(inline), ...appDeclared]));
+}
+
+// The gate has to be able to fail. Plant a call that cannot resolve and require it to be caught.
+if (process.argv.includes('--self-test')) {
+  const before = problems.length;
+  check('self-test', 'zzzTotallyMissing();', appDeclared);
+  if (problems.length === before) {
+    console.log('FAIL  the gate did not catch a planted missing call');
+    process.exit(1);
+  }
+  problems.length = before;
+  console.log('PASS  the gate catches a planted missing call');
+}
+
+for (const p of problems) console.log('FAIL  ' + p);
+console.log(problems.length
+  ? `undeclared: ${problems.length} call(s) in app.js + ${scripts} page script(s)`
+  : `undeclared: none in app.js + ${scripts} page script(s)`);
+process.exit(problems.length ? 1 : 0);
