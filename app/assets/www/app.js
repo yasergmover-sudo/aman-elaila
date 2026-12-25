@@ -13,6 +13,16 @@
 
   function bridge() { return window.Aman || null; }
 
+  /** The child home's «الموقع شغال» line was hard-coded; it says what the app actually holds. */
+  function paintTracking() {
+    var nodes = document.querySelectorAll('[data-fact="tracking"]');
+    if (!nodes.length) return;
+    var b = bridge();
+    var on = false;
+    try { on = !!(JSON.parse(b.info()).tracking); } catch (e) { }
+    for (var i = 0; i < nodes.length; i++) nodes[i].textContent = on ? 'الموقع شغال' : 'مشاركة الموقع مقفولة';
+  }
+
   function paintPerms() {
     var b = bridge();
     if (!b) return;
@@ -193,6 +203,16 @@
     try { cur = !!JSON.parse(b.switches())['consent_' + key]; } catch (err) { }
     b.consent(key, !cur);
     if (!cur && key === 'notif' && b.pushNotifsNow) b.pushNotifsNow();
+    // 1.2.1: the child's yes for location is what starts the tracking service (Bridge.consent
+    // starts it and Prefs.trackingConsented gates every path that could). Nothing used to offer
+    // that yes at all, so a child could be approved and still never send a fix.
+    if (key === 'location') {
+      if (!cur) {
+        if (b.request) b.request('location');
+        if (b.startTracking) b.startTracking();
+      } else if (b.stopTracking) b.stopTracking();
+      paintTracking();
+    }
     setTimeout(paintConsent, 400);
   }, true);
 
@@ -201,6 +221,7 @@
     if (!b) return;
     paintPerms();
     paintConsent();
+    paintTracking();
     paintSwitches();
     paintProtection();
     if (document.getElementById('limit-apps')) limitsLocalPaint();
@@ -1058,6 +1079,11 @@
     var intro = t.closest('[data-intro-start]');
     if (intro && bridge()) {
       e.preventDefault();
+      // the intro is where the child says yes to sharing: record it, ask Android, start the
+      // service, and only then leave the screen
+      if (bridge().consent) bridge().consent('location', true);
+      if (bridge().request) bridge().request('location');
+      if (bridge().startTracking) bridge().startTracking();
       bridge().introSeen();
       bridge().go('');
       return;
