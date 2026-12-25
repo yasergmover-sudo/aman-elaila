@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="app.css"><link rel="stylesheet" href="app-shell.css"><title>تطبيق الطفل</title><script src="app.js"></script></head><body>
 <div class="phone"><div class="screen"><div class="statusbar"><div class="icons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9a11 11 0 0 1 15 0M7.5 13a7 7 0 0 1 9 0"/><circle cx="12" cy="18" r="1.4" fill="currentColor"/></svg><svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="8" width="17" height="8" rx="2.2" opacity=".9"/><rect x="21" y="10.5" width="1.6" height="3" rx=".8"/></svg></div><div>٩:٤١</div></div>
 <div class="appbar" style="padding-top:10px">
-  <div class="av lg" id="child-av"></div>
+  <div class="av lg" id="child-av">أ</div>
   <div class="grow"><div class="h1" style="font-size:23px">إزيك</div>
     <div class="sub"><span data-fact="online">متصل</span> · البطارية <span data-fact="battery">—</span> · <span data-fact="tracking">الموقع شغال</span></div></div>
   <div class="iconbtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.6a8 8 0 0 1-11.4 7.2L4 20.4l1.7-4.8A8 8 0 1 1 20.5 11.6Z"/></svg></div>
@@ -10,32 +10,33 @@
 <div class="body" style="gap:14px;padding-top:6px">
   <div id="checkin-note" style="font-size:11.5px;color:var(--ink3);text-align:center;min-height:16px"></div>
   <div style="display:flex;gap:10px">
-    <div data-checkin="ok" style="flex:1;height:74px;border-radius:20px;background:var(--teal);color:#03201A;display:flex;align-items:center;justify-content:center;gap:9px;font-size:17px;font-weight:800;box-shadow:0 10px 26px rgba(55,203,173,.2);cursor:pointer">
+    <div data-checkin="ok" style="flex:1;height:88px;border-radius:20px;background:var(--teal);color:#03201A;display:flex;align-items:center;justify-content:center;gap:9px;font-size:17px;font-weight:800;box-shadow:0 10px 26px rgba(55,203,173,.2);cursor:pointer">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.8l4.6 4.6L19 7"/></svg> أنا بخير</div>
-    <div data-checkin="sos" style="flex:1;height:74px;border-radius:20px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;gap:9px;font-size:15px;font-weight:700;color:#E7D3D0;cursor:pointer">
+    <div data-checkin="sos" style="flex:1;height:88px;border-radius:20px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;gap:9px;font-size:15px;font-weight:700;color:#E7D3D0;cursor:pointer">
       <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.2 21 20H3Z"/><path d="M12 9.5v4.2M12 16.6v.2"/></svg> مش بخير</div>
   </div>
+  <div style="display:flex;gap:9px">
   <div class="card tight" style="flex:1;text-align:center;padding:11px 6px">
       <div style="color:#7FE3CE;display:flex;justify-content:center"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
       <div style="font-size:10.5px;color:var(--ink2);margin-top:5px">الموقع شغال</div></div>
     <div class="card tight" style="flex:1;text-align:center;padding:11px 6px">
       <div style="color:#7FE3CE;display:flex;justify-content:center"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg></div>
-      <div style="font-size:10.5px;color:var(--ink2);margin-top:5px">وقت النوم ٩:٣٠</div></div>
-    <div class="card tight" style="flex:1;text-align:center;padding:11px 6px">
+      <div style="font-size:10.5px;color:var(--ink2);margin-top:5px">البطارية <span data-fact="battery">—</span></div></div>
+    <div class="card tight" data-go="11-consent.html" style="flex:1;text-align:center;padding:11px 6px;cursor:pointer">
       <div style="color:#7FE3CE;display:flex;justify-content:center"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7l4 4v13h-11Z"/><path d="M13.5 3.5v4h4M9 12h6M9 15.5h4"/></svg></div>
       <div style="font-size:10.5px;color:var(--ink2);margin-top:5px">الموافقات</div></div>
   </div>
-  <div class="card tight" style="display:flex;gap:11px;align-items:flex-start">
+  <div class="card tight" data-go="03-chat.html" style="display:flex;gap:11px;align-items:center;cursor:pointer">
     <div class="av sm b">م</div>
-    <div class="grow"><div style="font-size:11px;color:var(--ink3)">ماما · ٨:٠٤ص</div>
-      <div style="font-size:12.5px;margin-top:3px;line-height:1.5">خد بالك من نفسك في المدرسة، وكلمني لما توصل</div></div>
+    <div class="grow"><div style="font-size:12.5px;font-weight:700">المحادثة</div>
+      <div style="font-size:10.5px;color:var(--ink3);margin-top:2px">كلم ماما، وشوف اللي بعتته</div></div>
     <div class="chev"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg></div>
   </div>
 
   <div class="card tight">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-      <div style="font-size:12.5px;font-weight:700">أذونات محتاجة منك</div>
-      <span class="chip amber" style="height:22px;font-size:10px">٢</span></div>
+      <div style="font-size:12.5px;font-weight:700">أذونات التطبيق</div>
+      <span class="chip" style="height:22px;font-size:10px">على الجهاز ده</span></div>
     <div class="row" data-perm="usage" style="padding:9px 0;cursor:pointer">
       <div style="width:28px;height:28px;border-radius:9px;background:rgba(230,169,78,.13);color:#F0BC6E;display:grid;place-items:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V10M9.3 19.5V5M14.6 19.5v-6M20 19.5V8"/></svg></div>
       <div class="grow"><div style="font-size:12px">استخدام التطبيقات</div><div style="font-size:10.5px;color:var(--ink3)">عشان وقت الشاشة يتحسب</div></div>
