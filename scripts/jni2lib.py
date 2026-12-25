@@ -12,7 +12,11 @@ with zipfile.ZipFile(apk) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED
             else:
                 continue
         zi = zipfile.ZipInfo(name, date_time=it.date_time)
-        zi.compress_type = zipfile.ZIP_DEFLATED
+        # resources.arsc must stay uncompressed: Android 11+ refuses to install an app
+        # targeting API 30 or higher when it is deflated. Native libraries stay stored
+        # too, so zipalign -p can page-align them instead of padding a compressed entry.
+        stored = name == "resources.arsc" or name.startswith("lib/")
+        zi.compress_type = zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED
         zi.external_attr = it.external_attr
         zout.writestr(zi, data)
 shutil.move(tmp, apk)
