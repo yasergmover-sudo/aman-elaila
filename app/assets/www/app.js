@@ -216,6 +216,7 @@
     if (b.net) {
       b.net('state', '{}');
       if (document.getElementById('fam-status-card')) b.net('joinState', '{}');
+      if (document.getElementById('child-switch')) b.net('children', '{}');
       if (document.getElementById('chat-live')) { b.net('members', '{}'); setInterval(function () { if (bridge() && bridge().net) bridge().net('messages', '{}'); }, 10000); }
       if (document.getElementById('alerts-live')) setInterval(function () {
         if (!bridge() || !bridge().net) return;
@@ -446,6 +447,44 @@
     }
     if (ev && ev.indexOf('net:update:') === 0) {
       window.__amanUpdate(ev.substring('net:update:'.length), json);
+      return;
+    }
+    if (ev === 'net:children') {
+      var box = document.getElementById('child-switch');
+      var items = (d && d.items) || [];
+      window.__amanKids = items;
+      if (!box) return;
+      if (!items.length) { box.innerHTML = ''; return; }
+      var sel = (d && d.selected) || '';
+      var cur = '';
+      for (var i9 = 0; i9 < items.length; i9++) if (items[i9].uid === sel) cur = items[i9].name;
+      var h9 = '';
+      if (items.length === 1) {
+        h9 = '<div style="font-size:10.5px;color:var(--ink3);padding:2px 2px 0">أرقام ' + esc(cur || items[0].name) + ' · الجهاز ده لوحده</div>';
+      } else {
+        h9 = '<div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:2px 0 0">' +
+          '<div style="font-size:10.5px;color:var(--ink3)">بتشوف:</div>';
+        for (var i10 = 0; i10 < items.length; i10++) {
+          var k10 = items[i10];
+          h9 += '<span class="chip' + (k10.uid === sel ? ' teal' : '') + '" data-pick-child="' + esc(k10.uid) + '" style="height:30px;padding:0 11px;font-size:11px;cursor:pointer">' + esc(k10.name || 'طفل') + '</span>';
+        }
+        h9 += '</div>';
+      }
+      box.innerHTML = h9;
+      return;
+    }
+    if (ev === 'net:selectChild') {
+      // the parent picked a child: re-ask for every list on this screen
+      var bb9 = bridge();
+      if (bb9 && bb9.net) {
+        bb9.net('children', '{}');
+        bb9.net('usageChild', '{}');
+        bb9.net('appLimits', '{}');
+        bb9.net('history', '{}');
+        bb9.net('comms', '{}');
+        bb9.net('notifs', '{}');
+        bb9.net('gallery', '{}');
+      }
       return;
     }
     if (ev === 'net:state') {
@@ -904,6 +943,17 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+
+    var pick = t.closest('[data-pick-child]');
+    if (pick && bridge() && bridge().net) {
+      e.preventDefault();
+      var uid9 = pick.getAttribute('data-pick-child');
+      var chips = document.querySelectorAll('[data-pick-child]');
+      for (var c9 = 0; c9 < chips.length; c9++) chips[c9].className = 'chip';
+      pick.className = 'chip teal';
+      bridge().net('selectChild', JSON.stringify({ uid: uid9 }));
+      return;
+    }
 
     var create = t.closest('[data-fam-create]');
     if (create) {
