@@ -20,7 +20,7 @@
     var b = bridge();
     var on = false;
     try { on = !!(JSON.parse(b.info()).tracking); } catch (e) { }
-    for (var i = 0; i < nodes.length; i++) nodes[i].textContent = on ? 'الموقع شغال' : 'مشاركة الموقع مقفولة';
+    for (var i = 0; i < nodes.length; i++) nodes[i].textContent = on ? 'الموقع شغال' : 'الموقع مقفول';
   }
 
   function paintPerms() {
@@ -233,6 +233,8 @@
       fill('battery', info.battery >= 0 ? info.battery + '%' : '—');
       fill('android', 'أندرويد ' + info.android);
       fill('role', info.role === 'child' ? 'طفل' : 'ولي أمر');
+      // the settings screen showed «نسخة —» and «الإصدار —»: the version was never painted
+      fill('version', info.version);
     } catch (err) { }
     if (b.net) {
       b.net('state', '{}');
