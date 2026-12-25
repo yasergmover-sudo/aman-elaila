@@ -152,7 +152,7 @@
       var z = items[i] || {};
       h += '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)">' +
         '<div class="grow"><div style="font-size:12.5px;font-weight:700;color:var(--ink)">' + esc(z.name || '') + '</div>' +
-        '<div style="font-size:10.5px;color:var(--ink3);margin-top:2px">' + esc(String(z.r || 300)) + ' متر</div></div>' +
+        '<div style="font-size:10.5px;color:var(--ink3);margin-top:2px">' + esc(ar(z.r || 300)) + ' متر</div></div>' +
         '<div class="btn ghost sm" data-zone-del="' + esc(z.name || '') + '" style="height:28px;padding:0 10px;font-size:11px">امسح</div></div>';
     }
     box.innerHTML = h;
@@ -238,7 +238,7 @@
     try {
       var info = JSON.parse(b.info());
       fill('model', info.model);
-      fill('battery', info.battery >= 0 ? info.battery + '%' : '—');
+      fill('battery', info.battery >= 0 ? ar(info.battery) + '٪' : '—');
       fill('android', 'أندرويد ' + info.android);
       fill('role', info.role === 'child' ? 'طفل' : 'ولي أمر');
       // the settings screen showed «نسخة —» and «الإصدار —»: the version was never painted
@@ -366,7 +366,7 @@
           '<div class="grow"><div style="font-size:13px;font-weight:700">' + esc(c.name) + '</div>' +
           '<div style="font-size:10.5px;color:var(--ink3)">' +
           (c.when ? 'آخر موقع وصل ' + fmtTime(c.when) : 'لسه مجاش موقع من الجهاز ده') +
-          (c.battery === null ? '' : ' · بطارية ' + c.battery + '٪') + '</div></div></div>';
+          (c.battery === null ? '' : ' · بطارية ' + ar(c.battery) + '٪') + '</div></div></div>';
       }
       el.innerHTML = h;
       return;
