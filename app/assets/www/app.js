@@ -435,6 +435,77 @@
     }
   }
 
+  // ---------- voice notes ----------
+  // Hold the mic, speak, let go: the clip goes up, the other phone plays it. The audio itself
+  // lives in its own document and is fetched only when somebody presses play, so the chat's
+  // refresh (every 10s) never carries it.
+  var VOICE = {};            // id -> data url, so a second press plays without a round trip
+  var vrec = null, vchunks = [], vstart = 0, vstream = null;
+
+  function chatStatus(t) {
+    var s = document.getElementById('chat-status');
+    if (s) s.textContent = t || '';
+  }
+
+  function voiceStart(btn) {
+    if (vrec) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      chatStatus('الجهاز ده مابيسجّلش صوت من الشاشة دي.');
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      vstream = stream;
+      var mr = new MediaRecorder(stream);
+      vrec = mr; vchunks = []; vstart = Date.now();
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) vchunks.push(e.data); };
+      mr.onstop = function () {
+        try { vstream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
+        vstream = null;
+        voiceSend();
+      };
+      mr.start();
+      if (btn) btn.style.background = 'rgba(240,137,127,.22)';
+      chatStatus('بتسجّل… سيب الزرار لما تخلص');
+    }).catch(function () {
+      chatStatus('محتاجين إذن المايك. لو مظهرلكش سؤال، افتح «الموافقات» واسمح بالمايك، وبعدين اضغط تاني.');
+      var b = bridge();
+      if (b && b.request) b.request('mic');
+    });
+  }
+
+  function voiceStop(btn) {
+    if (btn) btn.style.background = '';
+    if (!vrec) return;
+    try { vrec.stop(); } catch (e) { }
+  }
+
+  function voiceSend() {
+    var dur = Date.now() - vstart;
+    var type = (vrec && vrec.mimeType) || 'audio/webm';
+    var blob = new Blob(vchunks, { type: type });
+    vrec = null; vchunks = [];
+    if (dur < 700) { chatStatus('التسجيل قصير أوي — اضغط وامسك واتكلم.'); return; }
+    if (dur > 60000) { chatStatus('التسجيل أطول من دقيقة. جرب أقصر.'); return; }
+    var fr = new FileReader();
+    fr.onload = function () {
+      var raw = String(fr.result || '');
+      var i = raw.indexOf(',');
+      var b64 = i >= 0 ? raw.slice(i + 1) : '';
+      if (!b64) { chatStatus('التسجيل مابعتش — جرب تاني.'); return; }
+      chatStatus('بيبعت…');
+      net('sendVoice', { b64: b64, mime: type, dur: dur });
+    };
+    fr.readAsDataURL(blob);
+  }
+
+  function playVoice(id) {
+    if (!id) return;
+    if (VOICE[id]) { try { new Audio(VOICE[id]).play(); } catch (e) { chatStatus('مش قادر يشغّل التسجيل.'); } return; }
+    chatStatus('بنجيب الصوتية…');
+    window.__amanVoicePending = id;
+    net('voice', { id: id });
+  }
+
   window.amanEvent = function (ev, json) {
     if (ev === 'perm:changed') { paintPerms(); paintSelfCheck(); paintNsfw(); return; }
     var d = {};
@@ -914,6 +985,32 @@
       box.innerHTML = html;
       return;
     }
+    if (ev === 'net:sendVoice') {
+      if (d && d.ok) {
+        chatStatus('اتبعتت');
+        if (bridge() && bridge().net) bridge().net('messages', '{}');
+      } else if (d && d.error === 'voiceTooLong') {
+        chatStatus('التسجيل طويل. خليه أقصر من دقيقة.');
+      } else if (d && d.error === 'voiceType') {
+        chatStatus('نوع التسجيل ده مش مدعوم على الجهاز.');
+      } else {
+        chatStatus('الصوتية مابعتتش — جرب تاني.');
+      }
+      return;
+    }
+    if (ev === 'net:voice') {
+      var vid = window.__amanVoicePending || '';
+      window.__amanVoicePending = '';
+      var vf = (d && d.fields) || null;
+      var vb64 = vf && vf.audio && vf.audio.stringValue;
+      if (!vb64) { chatStatus('الصوتية دي مش موجودة على السيرفر.'); return; }
+      var vmime = (vf.mime && vf.mime.stringValue) || 'audio/webm';
+      var vurl = 'data:' + vmime + ';base64,' + vb64;
+      if (vid) VOICE[vid] = vurl;
+      chatStatus('');
+      try { new Audio(vurl).play(); } catch (e) { chatStatus('مش قادر يشغّل التسجيل.'); }
+      return;
+    }
     if (ev === 'net:send') {
       var inp = document.getElementById('chat-input');
       if (d.ok && inp) inp.value = '';
@@ -958,7 +1055,17 @@
                 : 'background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:18px 18px 18px 6px') +
           ';padding:9px 13px 7px;font-size:13px;line-height:1.55';
         var body = document.createElement('div');
-        body.textContent = text;
+        var kind = (f.kind && f.kind.stringValue) || 'text';
+        if (kind === 'voice') {
+          var vid2 = (f.voice && f.voice.stringValue) || '';
+          var ms = f.dur ? Number(f.dur.integerValue !== undefined ? f.dur.integerValue : f.dur.doubleValue) : 0;
+          var secs = Math.max(1, Math.round((Number(ms) || 0) / 1000));
+          body.innerHTML = '<div data-play-voice="' + esc(vid2) + '" style="display:flex;align-items:center;gap:9px;min-width:132px;cursor:pointer">' +
+            '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="flex:0 0 auto"><path d="M8 5.5v13l11-6.5z"/></svg>' +
+            '<span style="font-size:12px">صوتية · ' + ar(secs) + ' ثانية</span></div>';
+        } else {
+          body.textContent = text;
+        }
         row.appendChild(body);
         var meta = document.createElement('div');
         meta.style.cssText = 'font-size:9.5px;color:var(--ink3);margin-top:4px;text-align:' + (mine ? 'left' : 'right');
@@ -1008,6 +1115,13 @@
       return;
     }
 
+    var play = t.closest('[data-play-voice]');
+    if (play) {
+      e.preventDefault();
+      playVoice(play.getAttribute('data-play-voice'));
+      return;
+    }
+
     var send = t.closest('[data-chat-send]');
     if (send) {
       e.preventDefault();
@@ -1019,6 +1133,19 @@
     }
   }, true);
 
+
+  // Hold to record, release to send. pointerdown/up covers touch and mouse the same way.
+  document.addEventListener('pointerdown', function (e) {
+    var m = e.target && e.target.closest ? e.target.closest('[data-chat-mic]') : null;
+    if (m) { e.preventDefault(); voiceStart(m); }
+  }, true);
+  document.addEventListener('pointerup', function (e) {
+    var m = e.target && e.target.closest ? e.target.closest('[data-chat-mic]') : null;
+    if (m) voiceStop(m);
+  }, true);
+  document.addEventListener('pointercancel', function () {
+    voiceStop(document.getElementById('chat-mic'));
+  }, true);
 
   // ---------- updater ----------
   function updNote(text, ok) {
