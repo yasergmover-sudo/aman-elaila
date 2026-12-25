@@ -81,8 +81,11 @@ public class Bridge {
             o.put("batterySaver", dev.batterySaverOn());
             o.put("pkg", act.getPackageName());
             o.put("version", act.versionName());
-            // whether this phone is actually sharing: the consent flag every service path checks
-            o.put("tracking", p.trackingConsented() && p.sw("location", true));
+            // whether this phone is actually sharing: the consent flag, the switch, and the
+            // Android permission. Without the permission startChildService refuses to run, so a
+            // phone that tapped «Don't allow», or booted with consent on and the permission
+            // revoked, must not say it is sharing - the same test the service itself applies.
+            o.put("tracking", p.trackingConsented() && p.sw("location", true) && act.permGranted("location"));
             return o.toString();
         } catch (Exception e) { return err(e.toString()); }
     }

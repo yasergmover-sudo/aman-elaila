@@ -356,6 +356,9 @@ public final class Store {
             }
             JSONObject fields = new JSONObject().put("role", str(role));
             r = patchFields(p, "families/" + f + "/members/" + memberUid, fields);
+            // a child promoted to parent is no longer a child: the cached choice would point at
+            // someone the switcher no longer lists, and every screen would show the wrong child
+            if (r.ok()) forgetChild();
             return r.ok() ? ok() : err("setMemberRole", r);
         } catch (Exception ex) { return err("setMemberRole", r); }
     }
@@ -413,13 +416,14 @@ public final class Store {
             String ownerUid = ow == null ? "" : ow.optString("stringValue", "");
             if (ownerUid.equals(memberUid)) return err("ownerRow", famRes);
             Net.Res m = read(p, "families/" + f + "/members/" + memberUid);
-            if (m.code == 404) return ok();                 // already gone
+            if (m.code == 404) { forgetChild(); return ok(); }   // already gone
             if (!m.ok()) return err("removeMemberNoRow", m);
             JSONObject mf = new JSONObject(m.body).optJSONObject("fields");
             JSONObject ap = mf == null ? null : mf.optJSONObject("approved");
             if (ap != null && ap.optBoolean("booleanValue", false)) return err("notPending", m);
             r = Net.call("DELETE", Net.DOCS + "families/" + f + "/members/" + memberUid + "?key=" + Net.KEY, token(p), null);
-            if (r.code == 404) return ok();                 // already gone is the same outcome
+            if (r.code == 404) { forgetChild(); return ok(); }   // already gone is the same outcome
+            if (r.ok()) forgetChild();
             return r.ok() ? ok() : err("removeMember", r);
         } catch (Exception ex) { return err("removeMember", r); }
     }
