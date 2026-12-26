@@ -100,6 +100,12 @@ jobs:
       - name: A waiting phone keeps asking until a parent approves
         run: node tests/web/join-wait.mjs
 
+      # 1.3.1: the bridge answered an ok with no family id and the wizard called that a family.
+      # This feeds that exact answer and the honest one, and fails if the screen cannot tell them
+      # apart.
+      - name: The wizard does not call an ok without a family a family
+        run: node tests/web/wizard-lie.mjs
+
       # The map puts a pin on a place, and a wrong pin is worse than no map: the arithmetic and
       # the "how old is this" wording are checked here, without a phone.
       - name: The map's arithmetic and its staleness wording

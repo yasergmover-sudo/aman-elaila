@@ -109,7 +109,9 @@ tap({ 'data-fam-join': '' });
 ok(calls.some(c => c.indexOf('net:join:') === 0), 'tapping «انضم للعيلة» asks the server to join', calls.join(' | '));
 
 calls.length = 0;
-emit('net:join', { ok: true, pending: true });
+// the bridge now names the family it joined: an ok without one is an error, and
+// tests/web/wizard-lie.mjs is the test that pins that rule down
+emit('net:join', { ok: true, fam: 'fABCD1234', pending: true });
 ok(timers.some(t => !t.cancelled), 'a waiting phone schedules the next approval check', 'no timer was scheduled');
 
 calls.length = 0;
