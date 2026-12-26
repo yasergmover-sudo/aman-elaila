@@ -1,0 +1,187 @@
+/* الخريطة. كل حاجة بـ position:absolute لأن أقدم WebView بندعمه مابيعرفش grid ولا gap. */
+.map-body { padding: 0; }
+#map-wrap {
+  position: relative;
+  overflow: hidden;
+  background: #0c1412;
+  flex: 1;
+  min-height: 210px;
+  margin: 8px 12px 0;
+  border: 1px solid rgba(255, 255, 255, .08);
+  touch-action: none;
+  -ms-touch-action: none;
+  border-radius: 18px;
+  cursor: grab;
+}
+#map-wrap.dragging { cursor: grabbing; }
+
+#map-tiles, #map-pins {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+#map-tiles img.mtile {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  border: 0;
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* الدبوس: دايرة صغيرة على المكان، والاسم تحته. اللون هو عمر الموقع. */
+.mpin {
+  position: absolute;
+  width: 0;
+  height: 0;
+  cursor: pointer;
+}
+.mpin .mdot {
+  position: absolute;
+  left: -13px;
+  top: -13px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid #37CBAD;
+  background: #0B1412;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .78), 0 0 0 7px rgba(55, 203, 173, .16);
+}
+.mpin .mq {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 16px;
+  color: #C6D6D1;
+}
+.mpin .mtag {
+  position: absolute;
+  right: -6px;
+  top: 12px;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #EAF6F2;
+  background: rgba(8, 12, 11, .82);
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 8px;
+  padding: 2px 7px;
+}
+.mpin.ml .mtag { right: auto; left: -6px; }
+.mpin.warm .mdot { border-color: #E8C46A; box-shadow: 0 0 0 2px rgba(255, 255, 255, .78), 0 0 0 7px rgba(232, 196, 106, .16); }
+.mpin.warm .mtag { color: #F1E4C4; }
+.mpin.cold .mdot {
+  border-color: #6E7C78;
+  border-style: dashed;
+  box-shadow: none;
+  opacity: .95;
+}
+.mpin.cold .mtag { color: #B9C6C2; background: rgba(8, 12, 11, .9); }
+
+/* الشريط اللي بيقول الحقيقة عن المواقع */
+.mnote {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 10px;
+  z-index: 5;
+  font-size: 11px;
+  line-height: 1.7;
+  color: #CFE3DD;
+  background: rgba(8, 12, 11, .88);
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 12px;
+  padding: 7px 11px;
+}
+.mnote.warn { color: #F3D9A4; border-color: rgba(232, 196, 106, .35); }
+.mnote.ok { color: #9FE6D4; border-color: rgba(55, 203, 173, .3); }
+
+/* نسبة المصدر — شرط استخدام بلاطات OpenStreetMap */
+#map-attr {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  z-index: 5;
+  font-size: 9px;
+  color: #C6D6D1;
+  background: rgba(8, 12, 11, .72);
+  border-radius: 6px;
+  padding: 2px 6px;
+  direction: ltr;
+}
+
+#map-zoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 6;
+}
+#map-zoom button {
+  display: block;
+  width: 38px;
+  height: 38px;
+  margin-top: 7px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(8, 12, 11, .86);
+  color: #EAF6F2;
+  font-size: 19px;
+  line-height: 1;
+  padding: 0;
+}
+
+/* قايمة الأطفال تحت الخريطة */
+#map-list {
+  max-height: 38%;
+  overflow-y: auto;
+  padding: 0 14px 6px;
+}
+.mrow {
+  display: flex;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+  cursor: pointer;
+}
+.mrow .mgrow { flex: 1; display: block; padding-right: 10px; }
+.mrow .mname { display: block; font-size: 12.5px; font-weight: 700; color: #EAF6F2; }
+.mrow .mline { display: block; font-size: 10.5px; color: #93A8A2; margin-top: 2px; }
+.mrow .mgo { color: #5E736D; font-size: 18px; }
+.mdot.small {
+  position: static;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 9px;
+  border-radius: 50%;
+  border: 2px solid #37CBAD;
+  background: #0B1412;
+}
+.mdot.small.warm { border-color: #E8C46A; }
+.mdot.small.cold { border-color: #6E7C78; border-style: dashed; }
+
+/* شيت الطفل */
+.msheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  display: none;
+  background: #0F1A17;
+  border-top: 1px solid rgba(255, 255, 255, .1);
+  padding: 13px 16px 16px;
+}
+.msheet.on { display: block; }
+.msheet-name { font-size: 14px; font-weight: 800; color: #EAF6F2; }
+.msheet-line { font-size: 11px; color: #9FB8B1; line-height: 1.8; margin-top: 4px; }
+.msheet-actions { display: flex; margin-top: 11px; }
+.msheet-actions .btn { flex: 1; height: 40px; margin-left: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+.msheet-actions .btn:last-child { margin-left: 0; }

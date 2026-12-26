@@ -42,7 +42,11 @@ const OPENS_SYSTEM_SCREEN = new Set(['data-perm', 'data-prot-admin']);
  *  a correct refresh changes nothing, so the assertion is that it runs cleanly and leaves the
  *  screen intact - not that something moved. (Whether it should say "بيتحدّث…" is a separate
  *  question about the app's manners, and it is written down in docs/releases/0.7.9.md.) */
-const REFRESHES = new Set(['data-refresh-limits', 'data-prot-refresh', 'data-sc-refresh']);
+const REFRESHES = new Set(['data-refresh-limits', 'data-prot-refresh', 'data-sc-refresh',
+  // the map's zoom and recentre redraw tiles and pins from the state the page already holds:
+  // same note, same list, same words, only the drawing moves. A tap passes if it runs cleanly
+  // and leaves the screen intact - the same rule the refresh buttons above follow.
+  'data-map-zoom', 'data-map-recentre']);
 
 /** What each tapped control has to do in Java. A tap passes only if the bridge recorded the call:
  *  a status line that changes while the call was dropped is exactly the bug this catches. */

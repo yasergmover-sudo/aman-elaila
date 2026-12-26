@@ -23,6 +23,8 @@ import org.json.JSONObject;
 
 /** One activity, one WebView: the approved screens are the app's UI. */
 public class MainActivity extends Activity {
+    /** The page a notification asked for. Read once when the activity is created or re-used. */
+    public static final String EXTRA_PAGE = "aman_page";
     private WebView web;
     private Prefs p;
     /** Set in onDestroy. A background call that lands afterwards must do nothing at all. */
@@ -103,8 +105,69 @@ public class MainActivity extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(web);
         try { if (p.get("device_kind", "").isEmpty()) p.put("device_kind", new DeviceInfo(this).kind()); } catch (Throwable t) { }
-        loadPage(null);
+        // a notification tapped while the app was closed starts here: open the page it asked for,
+        // not the default one. A cold start used to ignore the extra and always land on home.
+        loadPage(intentPage(getIntent()));
         Updater.schedule(this);
+        syncBackground();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        // a notification tapped while the app is already open: singleTask keeps this activity,
+        // so the page it asked for has to be loaded here or the tap does nothing at all
+        setIntent(intent);
+        handleIntentPage(intent);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        // a role or a family can change while the app is open; the watch follows it
+        syncBackground();
+    }
+
+    private static String intentPage(Intent intent) {
+        try {
+            String page = intent == null ? null : intent.getStringExtra(EXTRA_PAGE);
+            return page != null && !page.isEmpty() ? page : null;
+        } catch (Throwable t) { return null; }
+    }
+
+    private void handleIntentPage(Intent intent) {
+        String page = intentPage(intent);
+        if (page != null) loadPage(page);
+    }
+
+    /** Keeps the background side of this phone in step with what the phone is now: a parent's
+     *  phone watches the family, anything else does not. */
+    public void syncBackground() {
+        onUi(new Runnable() { @Override public void run() {
+            try {
+                Prefs pp = new Prefs(MainActivity.this);
+                boolean on = "parent".equals(pp.role()) && !Store.fam(pp).isEmpty()
+                        && AlertsService.wanted(pp);
+                if (on) startAlertsService(); else stopAlertsService();
+            } catch (Throwable t) { }
+        } });
+    }
+
+    public void startAlertsService() {
+        onUi(new Runnable() { @Override public void run() {
+            AlertsService.start(MainActivity.this);
+            // ask once, on the way in: a dialog that reappears on every resume is how an app gets
+            // its notifications switched off for good
+            Prefs pp = new Prefs(MainActivity.this);
+            if (!permGranted("notifications") && !"1".equals(pp.get("asked_notif", ""))) {
+                pp.put("asked_notif", "1");
+                askNotifications();
+            }
+        } });
+    }
+
+    public void stopAlertsService() {
+        onUi(new Runnable() { @Override public void run() {
+            AlertsService.stop(MainActivity.this);
+        } });
     }
 
     /**

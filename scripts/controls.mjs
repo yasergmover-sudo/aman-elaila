@@ -13,8 +13,15 @@ const WWW = 'app/assets/www';
 const pages = fs.readdirSync(WWW).filter(f => f.endsWith('.html')).sort();
 const js = fs.readFileSync(path.join(WWW, 'app.js'), 'utf8');
 
-// attributes the delegated click handler looks for
+// attributes the delegated click handler looks for. Every page script counts: the map has its
+// own (map.js) and its controls are as real as the rest, so a check that only reads app.js
+// reports them as dead buttons.
 const wired = new Set([...js.matchAll(/closest\('\[([a-z-]+)\]'\)/g)].map(m => m[1]));
+for (const f of fs.readdirSync(WWW).filter(n => n.endsWith('.js'))) {
+  if (f === 'app.js') continue;
+  const src = fs.readFileSync(path.join(WWW, f), 'utf8');
+  for (const m of src.matchAll(/closest\('\[([a-z-]+)\]'\)/g)) wired.add(m[1]);
+}
 // things handled another way: by id in app.js, or a plain link/input
 // attributes the page script only paints into (querySelectorAll('[data-x]')), not controls
 const displayOnly = new Set([...js.matchAll(/querySelectorAll\('\[([a-z-]+)\]'\)/g)].map(m => m[1]));

@@ -22,8 +22,26 @@
   "tag": "div",
   "id": "",
   "attr": "data-nav",
+  "value": "bell",
+  "label": "",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "01-home.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "21-map.html",
+  "label": "الخريطة مكان كل طفل على الخريطة، وآخر موقع وصل",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "01-home.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
   "value": "map",
-  "label": "الخريطة",
+  "label": "العيلة",
   "wiredBy": "[data-nav]"
  },
  {
@@ -72,6 +90,24 @@
   "wiredBy": "[data-chat-send]"
  },
  {
+  "page": "03-chat.html",
+  "tag": "button",
+  "id": "chat-mic",
+  "attr": "data-chat-mic",
+  "value": "",
+  "label": "",
+  "wiredBy": "[data-chat-mic]"
+ },
+ {
+  "page": "04-alerts.html",
+  "tag": "div",
+  "id": "bg-alerts-btn",
+  "attr": "data-bg-alerts",
+  "value": "on",
+  "label": "شغّل التنبيهات",
+  "wiredBy": "[data-bg-alerts]"
+ },
+ {
   "page": "04-alerts.html",
   "tag": "div",
   "id": "",
@@ -86,7 +122,7 @@
   "id": "",
   "attr": "data-nav",
   "value": "map",
-  "label": "الخريطة",
+  "label": "العيلة",
   "wiredBy": "[data-nav]"
  },
  {
@@ -275,7 +311,7 @@
   "id": "",
   "attr": "data-sw",
   "value": "dnsfilter",
-  "label": "فلترة المواقع (تجريبية)بتقفل مواقع البالغين من",
+  "label": "فلترة المواقعبتقفل مواقع البالغين على الجهاز د",
   "wiredBy": "[data-sw]"
  },
  {
@@ -320,7 +356,7 @@
   "id": "",
   "attr": "data-sw",
   "value": "notif",
-  "label": "قراءة الإشعاراتبيشتغل لما يوسف يوافق كمان",
+  "label": "قراءة الإشعاراتبيشتغل لما الطفل يوافق كمان",
   "wiredBy": "[data-sw]"
  },
  {
@@ -329,7 +365,7 @@
   "id": "",
   "attr": "data-sw",
   "value": "gallery",
-  "label": "معرض الصوربيشتغل لما يوسف يوافق كمان سجل المكا",
+  "label": "معرض الصوربيشتغل لما الطفل يوافق كمان سجل المك",
   "wiredBy": "[data-sw]"
  },
  {
@@ -473,7 +509,7 @@
   "id": "",
   "attr": "data-nav",
   "value": "map",
-  "label": "الخريطة",
+  "label": "العيلة",
   "wiredBy": "[data-nav]"
  },
  {
@@ -607,6 +643,24 @@
   "tag": "div",
   "id": "",
   "attr": "data-go",
+  "value": "18-selfcheck.html",
+  "label": "فحص الجهازكل ميزة شغالة ولا لأ على الجهاز ده",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "20-family-code.html",
+  "label": "كود العيلةتشوفه وتنسخه",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
   "value": "20-family-code.html",
   "label": "كود العيلةتشوفه وتنسخه",
   "wiredBy": "[data-go]"
@@ -626,7 +680,7 @@
   "id": "",
   "attr": "data-nsfw-dl",
   "value": "",
-  "label": "نزّل الموديل (٢٣ ميجا)",
+  "label": "نزّل ملف الفحص (٢٣ ميجا)",
   "wiredBy": "[data-nsfw-dl]"
  },
  {
@@ -678,9 +732,81 @@
   "page": "09-settings.html",
   "tag": "div",
   "id": "",
+  "attr": "data-go",
+  "value": "14-family.html",
+  "label": "الأطفالكل أجهزة العيلة في مكان واحد",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "05-control.html",
+  "label": "لوحة التحكممفتاح لكل خاصية، لكل طفل",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "06-zones.html",
+  "label": "النطاقات الآمنةالمناطق اللي بتوصلك تنبيهات منه",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "05-control.html",
+  "label": "وقت النومبيتظبط من لوحة التحكم",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "07-screentime.html",
+  "label": "حدود وقت الشاشةالحد اللي انت حاطه لكل تطبيق",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "04-alerts.html",
+  "label": "التنبيهاتآخر اللي وصل من موبايل الطفل",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "11-consent.html",
+  "label": "سجل الموافقاتشوف الطفل وافق على إيه وامتى",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "14-family.html",
+  "label": "إضافة ولي أمر تانيبكود دعوة · صلاحيات كاملة",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "09-settings.html",
+  "tag": "div",
+  "id": "",
   "attr": "data-nav",
   "value": "map",
-  "label": "الخريطة",
+  "label": "العيلة",
   "wiredBy": "[data-nav]"
  },
  {
@@ -732,6 +858,24 @@
   "page": "10-child-home.html",
   "tag": "div",
   "id": "",
+  "attr": "data-go",
+  "value": "11-consent.html",
+  "label": "الموافقات",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "10-child-home.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-go",
+  "value": "03-chat.html",
+  "label": "م المحادثة كلم ماما، وشوف اللي بعتته",
+  "wiredBy": "[data-go]"
+ },
+ {
+  "page": "10-child-home.html",
+  "tag": "div",
+  "id": "",
   "attr": "",
   "value": "",
   "label": "—",
@@ -745,6 +889,15 @@
   "value": "",
   "label": "—",
   "wiredBy": "[data-perm]"
+ },
+ {
+  "page": "11-consent.html",
+  "tag": "div",
+  "id": "",
+  "attr": "",
+  "value": "",
+  "label": "—",
+  "wiredBy": "[data-consent]"
  },
  {
   "page": "11-consent.html",
@@ -896,7 +1049,7 @@
   "id": "",
   "attr": "data-nav",
   "value": "map",
-  "label": "الخريطة",
+  "label": "العيلة",
   "wiredBy": "[data-nav]"
  },
  {
@@ -986,7 +1139,7 @@
   "id": "",
   "attr": "data-nav",
   "value": "map",
-  "label": "الخريطة",
+  "label": "العيلة",
   "wiredBy": "[data-nav]"
  },
  {
@@ -1150,5 +1303,104 @@
   "value": "",
   "label": "غيّر الكود",
   "wiredBy": "[data-fc-rotate]"
+ },
+ {
+  "page": "21-map.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "map",
+  "label": "",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "21-map.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-map-recentre",
+  "value": "",
+  "label": "",
+  "wiredBy": "[data-map-recentre]"
+ },
+ {
+  "page": "21-map.html",
+  "tag": "button",
+  "id": "",
+  "attr": "data-map-zoom",
+  "value": "1",
+  "label": "+",
+  "wiredBy": "[data-map-zoom]"
+ },
+ {
+  "page": "21-map.html",
+  "tag": "button",
+  "id": "",
+  "attr": "data-map-zoom",
+  "value": "-1",
+  "label": "−",
+  "wiredBy": "[data-map-zoom]"
+ },
+ {
+  "page": "21-map.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sheet-open",
+  "value": "",
+  "label": "افتح التحكم",
+  "wiredBy": "[data-sheet-open]"
+ },
+ {
+  "page": "21-map.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sheet-history",
+  "value": "",
+  "label": "سجل المواقع",
+  "wiredBy": "[data-sheet-history]"
+ },
+ {
+  "page": "21-map.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-sheet-close",
+  "value": "",
+  "label": "إغلاق",
+  "wiredBy": "[data-sheet-close]"
+ },
+ {
+  "page": "21-map.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "map",
+  "label": "العيلة",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "21-map.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "chat",
+  "label": "المحادثات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "21-map.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "bell",
+  "label": "التنبيهات",
+  "wiredBy": "[data-nav]"
+ },
+ {
+  "page": "21-map.html",
+  "tag": "div",
+  "id": "",
+  "attr": "data-nav",
+  "value": "set",
+  "label": "الإعدادات",
+  "wiredBy": "[data-nav]"
  }
 ]

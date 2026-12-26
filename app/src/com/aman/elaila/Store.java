@@ -1075,6 +1075,100 @@ public final class Store {
         } catch (Exception ex) { return err("readAlerts", r); }
     }
 
+    // ---------- what the parent's phone has not seen yet (AlertsService) ----------
+    /**
+     * One range query: ts > since, oldest first. The filter and the orderBy sit on the SAME field,
+     * which Firestore indexes by itself. An equality filter beside it (to == 'all' on messages)
+     * would need a composite index, and this project cannot create one from the app - on the free
+     * plan an index is a console click nobody in the app can make. So the service asks for
+     * "everything newer than my watermark" and throws away its own writes afterwards.
+     *
+     * Returns null when the call failed, which is not the same answer as an empty list: a parent
+     * whose network is down must not be told that nothing happened.
+     */
+    private static JSONArray docsSince(Prefs p, String collection, long since, int limit) {
+        try {
+            String f = fam(p);
+            if (f.isEmpty()) return new JSONArray();
+            JSONObject q = new JSONObject()
+                    .put("from", new JSONArray().put(new JSONObject().put("collectionId", collection)))
+                    .put("where", new JSONObject().put("fieldFilter", new JSONObject()
+                            .put("field", new JSONObject().put("fieldPath", "ts"))
+                            .put("op", "GREATER_THAN")
+                            .put("value", num(since))))
+                    .put("orderBy", new JSONArray().put(new JSONObject()
+                            .put("field", new JSONObject().put("fieldPath", "ts"))
+                            .put("direction", "ASCENDING")))
+                    .put("limit", limit);
+            JSONObject body = new JSONObject().put("structuredQuery", q);
+            Net.Res r = Net.call("POST", Net.DOCS + "families/" + f + ":runQuery?key=" + Net.KEY,
+                    token(p), body.toString());
+            if (!r.ok()) return null;
+            JSONArray rows = new JSONArray(r.body);
+            JSONArray out = new JSONArray();
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject row = rows.optJSONObject(i);
+                JSONObject doc = row == null ? null : row.optJSONObject("document");
+                if (doc != null) out.put(doc);
+            }
+            return out;
+        } catch (Exception ex) { return null; }
+    }
+
+    private static String idOf(JSONObject doc) {
+        String name = doc == null ? "" : doc.optString("name", "");
+        int cut = name.lastIndexOf('/');
+        return cut < 0 ? name : name.substring(cut + 1);
+    }
+
+    private static String strOf(JSONObject fields, String key) {
+        JSONObject f = fields == null ? null : fields.optJSONObject(key);
+        return f == null ? "" : f.optString("stringValue", "");
+    }
+
+    /** Alerts newer than `since`, as {id, kind, text, from, ts}. Null when the read failed. */
+    static String newAlerts(Prefs p, long since) {
+        JSONArray docs = docsSince(p, "alerts", since, 25);
+        if (docs == null) return "{\"ok\":false,\"error\":\"read\"}";
+        JSONArray items = new JSONArray();
+        try {
+            for (int i = 0; i < docs.length(); i++) {
+                JSONObject d = docs.getJSONObject(i);
+                JSONObject fl = d.optJSONObject("fields");
+                if (fl == null) continue;
+                items.put(new JSONObject()
+                        .put("id", idOf(d))
+                        .put("kind", strOf(fl, "kind"))
+                        .put("text", strOf(fl, "text"))
+                        .put("from", strOf(fl, "from"))
+                        .put("ts", longOf(fl.optJSONObject("ts"))));
+            }
+            return new JSONObject().put("ok", true).put("items", items).toString();
+        } catch (Exception ex) { return "{\"ok\":false,\"error\":\"parse\"}"; }
+    }
+
+    /** Chat messages newer than `since`, as {id, sender, text, voice, dur, ts}. Null when it failed. */
+    static String newMessages(Prefs p, long since) {
+        JSONArray docs = docsSince(p, "messages", since, 25);
+        if (docs == null) return "{\"ok\":false,\"error\":\"read\"}";
+        JSONArray items = new JSONArray();
+        try {
+            for (int i = 0; i < docs.length(); i++) {
+                JSONObject d = docs.getJSONObject(i);
+                JSONObject fl = d.optJSONObject("fields");
+                if (fl == null) continue;
+                items.put(new JSONObject()
+                        .put("id", idOf(d))
+                        .put("sender", strOf(fl, "sender"))
+                        .put("text", strOf(fl, "text"))
+                        .put("voice", strOf(fl, "kind"))
+                        .put("dur", longOf(fl.optJSONObject("dur")))
+                        .put("ts", longOf(fl.optJSONObject("ts"))));
+            }
+            return new JSONObject().put("ok", true).put("items", items).toString();
+        } catch (Exception ex) { return "{\"ok\":false,\"error\":\"parse\"}"; }
+    }
+
     /** The child's recent notifications ride on its device doc, so no new collection or rule is needed. */
     static String pushNotifs(Prefs p, String json) {
         Net.Res r = null;

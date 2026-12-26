@@ -1,0 +1,29 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="app.css"><link rel="stylesheet" href="app-shell.css"><link rel="stylesheet" href="map.css"><title>الخريطة</title><script src="app.js"></script><script src="map.js"></script></head><body>
+<div class="phone"><div class="screen hasnav"><div class="statusbar"><div class="icons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9a11 11 0 0 1 15 0M7.5 13a7 7 0 0 1 9 0"/><circle cx="12" cy="18" r="1.4" fill="currentColor"/></svg><svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="8" width="17" height="8" rx="2.2" opacity=".9"/><rect x="21" y="10.5" width="1.6" height="3" rx=".8"/></svg></div><div>٩:٤١</div></div>
+<div class="appbar">
+  <div class="iconbtn" data-nav="map" style="cursor:pointer"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></div>
+  <div class="grow"><div class="h1" style="font-size:22px">الخريطة</div>
+    <div class="sub">مكان كل طفل وآخر موقع وصله</div></div>
+  <div class="iconbtn" data-map-recentre style="cursor:pointer"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></div>
+</div>
+<div class="body map-body">
+  <div id="map-wrap">
+    <div id="map-tiles"></div>
+    <div id="map-pins"></div>
+    <div id="map-note" class="mnote">بنجيب آخر المواقع…</div>
+    <div id="map-attr">© OpenStreetMap contributors</div>
+    <div id="map-zoom"><button type="button" data-map-zoom="1" aria-label="كبّر الخريطة">+</button><button type="button" data-map-zoom="-1" aria-label="صغّر الخريطة">−</button></div>
+    <div id="map-sheet" class="msheet">
+      <div class="msheet-name" id="sheet-name">طفل</div>
+      <div class="msheet-line" id="sheet-line"></div>
+      <div class="msheet-actions">
+        <div class="btn" data-sheet-open style="cursor:pointer">افتح التحكم</div>
+        <div class="btn ghost" data-sheet-history style="cursor:pointer">سجل المواقع</div>
+        <div class="btn ghost" data-sheet-close style="cursor:pointer">إغلاق</div>
+      </div>
+    </div>
+  </div>
+  <div id="map-list"></div>
+</div>
+<div style="position:absolute;left:0;right:0;bottom:78px;height:46px;pointer-events:none;background:linear-gradient(180deg,rgba(8,12,11,0),rgba(8,12,11,.92) 80%)"></div><div class="nav"><div class="item" data-nav="map"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg><div class="lbl">العيلة</div></div><div class="item" data-nav="chat"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.6a8 8 0 0 1-11.4 7.2L4 20.4l1.7-4.8A8 8 0 1 1 20.5 11.6Z"/></svg><div class="lbl">المحادثات</div></div><div class="item" data-nav="bell"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 6.6-2.6 7-2.6 8.6h17.2C20.6 15 18 14.6 18 8"/><path d="M10.2 20.4a2 2 0 0 0 3.6 0"/></svg><div class="lbl">التنبيهات</div></div><div class="item" data-nav="set"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h4M12 17h8"/><circle cx="15" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg><div class="lbl">الإعدادات</div></div></div></div></div></body></html>

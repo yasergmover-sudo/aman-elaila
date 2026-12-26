@@ -12,7 +12,9 @@
   <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.SET_WALLPAPER" />
@@ -101,6 +103,13 @@
     <service android:name="com.aman.elaila.ChildService"
         android:exported="false"
         android:foregroundServiceType="location" />
+
+    <!-- the parent's phone: keeps asking the family server what is new while the app is closed -->
+    <service android:name="com.aman.elaila.AlertsService"
+        android:exported="false"
+        android:foregroundServiceType="dataSync" />
+
+    <receiver android:name="com.aman.elaila.AlertsWakeReceiver" android:exported="false" />
 
     <receiver android:name="com.aman.elaila.BootReceiver" android:exported="true">
       <intent-filter>

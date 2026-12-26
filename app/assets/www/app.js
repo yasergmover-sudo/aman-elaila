@@ -74,6 +74,17 @@
     var hretry = t.closest('[data-home-retry]');
     if (hretry) { e.preventDefault(); homeStart(); return; }
 
+    var bg = t.closest('[data-bg-alerts]');
+    if (bg && bridge()) {
+      e.preventDefault();
+      var act = bg.getAttribute('data-bg-alerts');
+      if (act === 'perm') bridge().request('notifications');
+      else if (act === 'battery') bridge().openSetting('battery');
+      else bridge().setAlerts(act === 'on');
+      setTimeout(paintBgAlerts, 800);
+      return;
+    }
+
     var perm = t.closest('[data-perm]');
     if (perm && bridge()) {
       e.preventDefault();
@@ -85,6 +96,58 @@
       return;
     }
   }, true);
+
+  /**
+   * «التنبيهات والتطبيق مقفول»: الحالة الحقيقية للخدمة اللي في الخلفية، مش وعد.
+   * كل واحد من التلاتة بيمنع التنبيه من إنه يوصل: الخدمة نفسها، وإذن الإشعارات،
+   * واستثناء البطارية (النظام بيسيب الواك لوك وبيوقف الشغل في وضع النوم).
+   */
+  function paintBgAlerts() {
+    var box = document.getElementById('bg-alerts');
+    if (!box) return;
+    var b = bridge();
+    if (!b || !b.alertsState) return;
+    var st = {};
+    try { st = JSON.parse(b.alertsState()); } catch (e) { return; }
+    var chip = document.getElementById('bg-alerts-chip');
+    var btn = document.getElementById('bg-alerts-btn');
+    function setChip(text, cls) { if (chip) { chip.textContent = text; chip.className = 'chip ' + cls; } }
+    function setBtn(show, label, act) {
+      if (!btn) return;
+      btn.style.display = show ? 'flex' : 'none';
+      btn.textContent = label;
+      btn.setAttribute('data-bg-alerts', act);
+    }
+    if (st.role === 'child' || !st.family) {
+      setChip('—', '');
+      box.textContent = 'الشاشة دي لموبايل ولي الأمر. التطبيق ده لسه مش مربوط بعيلة.';
+      setBtn(false, '', 'on');
+      return;
+    }
+    if (st.running && st.notifPerm && st.batteryExempt) {
+      setChip('شغالة', 'teal');
+      box.textContent = 'التنبيهات بتوصل وانت مش فاتح التطبيق: SOS، والبطارية، والخروج من منطقة، والرسايل.';
+      setBtn(true, 'اقفل التنبيهات', 'off');
+      return;
+    }
+    if (st.running && !st.notifPerm) {
+      setChip('محتاجة إذن', 'amber');
+      box.textContent = 'الخدمة شغالة، بس أندرويد مش سامح للتطبيق يعرض إشعارات، فالتنبيه مش هيوصلك.';
+      setBtn(true, 'اسمح بالإشعارات', 'perm');
+      return;
+    }
+    if (st.running && !st.batteryExempt) {
+      setChip('ممكن تتوقف', 'amber');
+      box.textContent = 'شغالة دلوقتي، بس لما الموبايل ينام النظام بيوقفها. عشان كده محتاجة استثناء البطارية.';
+      setBtn(true, 'اسمح باستثناء البطارية', 'battery');
+      return;
+    }
+    setChip('مقفولة', 'amber');
+    box.textContent = st.wanted === false
+      ? 'قافل التنبيهات بنفسك. وهي مقفولة، مفيش حاجة هتوصلك وانت مش فاتح التطبيق.'
+      : 'التنبيهات مش بتوصل وانت مش فاتح التطبيق.';
+    setBtn(true, 'شغّل التنبيهات', 'on');
+  }
 
   function paintSwitches() {
     var b = bridge();
@@ -256,6 +319,7 @@
       if (document.getElementById('chat-live')) b.net('messages', '{}');
       if (document.getElementById('notif-live')) b.net('notifs', '{}');
       if (document.getElementById('gal-grid')) b.net('gallery', '{}');
+      if (document.getElementById('bg-alerts')) paintBgAlerts();
       if (document.getElementById('alerts-live')) b.net('alerts', '{}');
       if (document.getElementById('comms-live')) b.net('comms', '{}');
       if (document.getElementById('devices-live')) b.net('devices', '{}');
@@ -536,7 +600,9 @@
   }
 
   window.amanEvent = function (ev, json) {
-    if (ev === 'perm:changed') { paintPerms(); paintSelfCheck(); paintNsfw(); return; }
+    // صفحة الخريطة عندها منطقها: بتاخد أحداثها الأول، وباقي الصفحات مابتتأثرش
+    if (window.__amanMap && window.__amanMap(ev, json)) return;
+    if (ev === 'perm:changed') { paintPerms(); paintSelfCheck(); paintNsfw(); paintBgAlerts(); return; }
     var d = {};
     try { d = JSON.parse(json); } catch (e) { }
     if (ev === 'net:pushSwitches') { window.__amanPush(json); return; }
@@ -591,7 +657,7 @@
       for (var i9 = 0; i9 < items.length; i9++) if (items[i9].uid === sel) cur = items[i9].name;
       var h9 = '';
       if (items.length === 1) {
-        h9 = '<div style="font-size:10.5px;color:var(--ink3);padding:2px 2px 0">أرقام ' + esc(cur || items[0].name) + ' · الجهاز ده لوحده</div>';
+        h9 = '<div style="font-size:10.5px;color:var(--ink3);padding:2px 2px 0">بتبص على ' + esc(cur || items[0].name) + ' — مفيش موبايل طفل تاني في العيلة.</div>';
       } else {
         h9 = '<div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:2px 0 0">' +
           '<div style="font-size:10.5px;color:var(--ink3)">بتشوف:</div>';
@@ -820,7 +886,7 @@
       if (!cb2) return;
       var calls = (d && d.calls) || [], sms = (d && d.sms) || [];
       if (!calls.length && !sms.length) {
-        cb2.innerHTML = 'مفيش مكالمات أو رسائل معروضة. لو مفعّلتش المفتاح أو الطفل لسه ماوافقش، مش هيبان حاجة.';
+        cb2.innerHTML = 'مفيش مكالمات ولا رسائل ظاهرة. عشان تبان: مفتاح «المكالمات والرسائل» في شاشة التحكم مفتوح، والطفل موافق عليه من شاشة الموافقات.';
         return;
       }
       var out = '';
@@ -881,8 +947,15 @@
     }
     if (ev === 'net:alerts') {
       var box2 = document.getElementById('alerts-live');
+      var sub2 = document.getElementById('alerts-sub');
+      var all2 = (d && d.items) || [];
+      if (sub2 && d && d.ok !== false) {
+        var dayAgo = new Date().getTime() - 24 * 3600 * 1000, recent = 0;
+        for (var i8 = 0; i8 < all2.length; i8++) if ((Number(all2[i8].ts) || 0) >= dayAgo) recent++;
+        sub2.textContent = recent ? alertCount(recent) : 'مفيش تنبيهات في آخر ٢٤ ساعة';
+      }
       if (!box2) return;
-      var items2 = ((d && d.items) || []).slice().sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
+      var items2 = all2.slice().sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
       var noAlerts = netRefused(d, 'التنبيهات');
       if (noAlerts) { box2.innerHTML = noAlerts; return; }
       if (!items2.length) {
@@ -1469,6 +1542,15 @@
     return String(n).replace(/[0-9]/g, function (c) { return d.charAt(+c); });
   }
   window.ar = ar;   // the wizard's own script formats its step counter with the same numerals
+
+  /* عدد التنبيهات بيتكتب بالعربي الصح، مش «٢ تنبيه»: واحد، اتنين، من ٣ لـ ١٠، وبعد كده المفرد.
+     نفس اللي map.js بيعمله في المدد. */
+  function alertCount(n) {
+    if (n === 1) return 'تنبيه واحد في آخر ٢٤ ساعة';
+    if (n === 2) return 'تنبيهين في آخر ٢٤ ساعة';
+    if (n >= 3 && n <= 10) return ar(n) + ' تنبيهات في آخر ٢٤ ساعة';
+    return ar(n) + ' تنبيه في آخر ٢٤ ساعة';
+  }
 
   /* Time and date without Intl: an old engine may carry no ar-EG locale data,
      and the locale-aware formatter then throws or prints Latin digits. */

@@ -492,6 +492,28 @@ public class Bridge {
     public void setRole(String role) { note("setRole");
         if (!"parent".equals(role) && !"child".equals(role)) return;   // nothing else is a role
         p.setRole(role);
+        act.syncBackground();   // a phone that just became a parent starts watching the family
+    }
+
+    /** The map's «افتح بياناته»: pick a child now, synchronously, then go to a screen that reads
+     *  the selection. Going through net() left the page opening before the choice had landed. */
+    @JavascriptInterface
+    public String openChild(String uid) { note("openChild");
+        p.put("sel_child", uid == null ? "" : uid);
+        Store.forgetChild();
+        return "ok";
+    }
+
+    /** What the alerts screen says about background alerts: running, allowed, exempt. */
+    @JavascriptInterface
+    public String alertsState() { note("alertsState"); return AlertsService.state(act); }
+
+    /** Parent action: turn the background watch on or off from the alerts screen. The choice is
+     *  stored first and then applied, so the next resume cannot quietly undo it. */
+    @JavascriptInterface
+    public void setAlerts(boolean on) { note("setAlerts");
+        p.put("alerts_on", on ? "1" : "0");
+        act.syncBackground();
     }
 
     @JavascriptInterface
