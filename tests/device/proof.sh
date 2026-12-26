@@ -9,7 +9,25 @@ curl -sSL -o "$APK" https://github.com/yasergmover-sudo/aman-elaila/releases/dow
 echo "published apk sha256: $(sha256sum "$APK" | cut -d' ' -f1)"
 echo "expected         : 95eeb248b68f5c9ba6372cc5b71ab997c3fe928b8f2eb278152bc974788417cf"
 adb wait-for-device
-adb install -r "$APK" || { echo "::error::the published APK did not install"; exit 1; }
+# wait-for-device returns when adbd is up, not when the system is: the first run tried to install
+# at 40 seconds and the package manager was not there yet, so wait for the boot to finish and keep
+# adb's own words if the install still refuses.
+for i in $(seq 1 90); do
+  BOOT=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+  [ "$BOOT" = "1" ] && break
+  sleep 2
+done
+echo "boot_completed: $(adb shell getprop sys.boot_completed | tr -d '\r')"
+OUT=""
+for i in 1 2 3 4 5; do
+  OUT=$(adb install -r "$APK" 2>&1) && break
+  echo "install attempt $i: $OUT"
+  sleep 15
+done
+case "$OUT" in
+  *Success*) echo "install: $OUT" ;;
+  *) echo "::error::the published APK did not install: $OUT"; exit 1 ;;
+esac
 INSTALLED=$(adb shell dumpsys package com.aman.elaila | grep -m1 versionName | tr -d '\r' | sed 's/.*versionName=//')
 echo "installed versionName: $INSTALLED"
 case "$INSTALLED" in
