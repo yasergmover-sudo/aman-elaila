@@ -35,13 +35,15 @@ case "$INSTALLED" in
   *) echo "::error::the emulator is running $INSTALLED, not the published 1.3.0"; exit 1 ;;
 esac
 node tests/device/net-probe.mjs
-echo "--- wizard diagnosis above, proof below ---"
+echo "--- sign-in failure, then the proofs ---"
+node tests/device/signin-fail.mjs
+echo "--- sign-in failure above, proofs below ---"
 node tests/device/proof.mjs
 CODE=$?
 {
   echo '### proof 1.3.0'
   echo '```'
-  cat build/proof/log.txt 2>/dev/null | tail -120
+  cat build/proof/log.txt 2>/dev/null | tail -240
   echo '```'
 } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 echo "proof exit code: $CODE"
