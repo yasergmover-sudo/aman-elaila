@@ -106,6 +106,12 @@ jobs:
       - name: The wizard does not call an ok without a family a family
         run: node tests/web/wizard-lie.mjs
 
+      # The reviewer's second finding: the create button printed the code before the answer came
+      # back, so a failed create left a code on screen that belonged to nothing. The code may only
+      # be shown for a family the answer names.
+      - name: The wizard leaves no code on screen when no family was made
+        run: node tests/web/wizard-code.mjs
+
       # The map puts a pin on a place, and a wrong pin is worse than no map: the arithmetic and
       # the "how old is this" wording are checked here, without a phone.
       - name: The map's arithmetic and its staleness wording

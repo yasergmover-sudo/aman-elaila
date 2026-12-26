@@ -235,7 +235,11 @@ public final class Store {
                     waiting = !approvedAlready;
                 }
                 if (approvedAlready) {
-                    // already in the family: that is not a wrong code
+                    // already in the family: that is not a wrong code. Keep the family and the
+                    // code on the phone too: an answer that says joined while the phone holds no
+                    // fam leaves it outside the family it was just told it is in.
+                    p.put("fam", f);
+                    p.put("code", joinCode);
                     JSONObject in = new JSONObject(ok());
                     in.put("fam", f);
                     in.put("approved", true);

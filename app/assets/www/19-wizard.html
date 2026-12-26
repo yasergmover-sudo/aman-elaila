@@ -166,7 +166,18 @@
     if (ev === 'net:create') {
       // the same rule as the family screen: ok without a family id is not a family
       var madeFam = (d && typeof d.fam === 'string') ? d.fam : '';
-      if (s) s.textContent = (d && d.ok && madeFam) ? 'العيلة اتعملت. الكود اللي فوق ده اللي هتديه للأجهزة التانية.' : 'ماحصلش، جرب تاني.';
+      if (d && d.ok && madeFam) {
+        if (s) s.textContent = 'العيلة اتعملت. الكود اللي فوق ده اللي هتديه للأجهزة التانية.';
+      } else {
+        // The code is printed before the answer arrives, so a failure left a code that belongs to
+        // nothing as the biggest thing on the screen. Hide it: a code is only shown for a family
+        // that exists, which is what the family screen already did.
+        var box = document.getElementById('wz-code');
+        var val = document.getElementById('wz-code-val');
+        if (box) box.style.display = 'none';
+        if (val) val.textContent = '—';
+        if (s) s.textContent = 'ماحصلش، جرب تاني.';
+      }
       return;
     }
     if (ev === 'net:join') {

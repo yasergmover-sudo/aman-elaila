@@ -694,7 +694,7 @@
       // here, and the screen told a parent his family was made when nothing said it was.
       var madeFam = (d && typeof d.fam === 'string') ? d.fam : '';
       if (d && d.ok && madeFam) famShow('العيلة اتعملت', 'الكود تحت، ادّيه لموبايل الطفل. الكود هو المفتاح الوحيد للعيلة.', window.__amanCode || '');
-      else famShow('مقدرناش نعمل العيلة', 'حاول تاني. لو المشكلة كملت شوف الاتصال بالنت، وبعدين جرّب تاني.', null);
+      else famShow('مقدرناش نعمل العيلة', 'حاول تاني. لو المشكلة كملت شوف الاتصال بالنت.', null);
       return;
     }
     if (ev === 'net:join') {
