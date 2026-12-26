@@ -136,7 +136,13 @@ function grantState(perm) {
       let o = {};
       try { o = JSON.parse(raw); } catch (e) { return false; }
       return (o.fam && o.fam.length > 3) ? { fam: o.fam, code: o.code, role: o.role } : false;
-    }, 'the family id from the app itself', 60000, 1500);
+    }, 'the family id from the app itself', 60000, 1500).catch(async (e) => {
+      say('wizard status line: ' + JSON.stringify(await page.js("((document.getElementById('wz-fam-status')||{}).textContent||'').trim()")));
+      say('app info: ' + await page.js('window.Aman.info()'));
+      say('familyInfo: ' + await page.js('window.Aman.familyInfo()'));
+      shot('wizard');
+      throw e;
+    });
     say('family created: ' + prefs.fam + ' code ' + prefs.code);
     say('wizard status line: ' + JSON.stringify(await page.js("((document.getElementById('wz-fam-status')||{}).textContent||'').trim()")));
     fs.writeFileSync(OUT + '/family.txt', 'fam=' + prefs.fam + '\ncode=' + prefs.code + '\n');
@@ -179,7 +185,7 @@ function grantState(perm) {
     await sleep(2500);
     const xml = uiDump('notif-prompt');
     shot('notif-prompt');
-    const asked = /POST_NOTIFICATIONS|الإشعارات/.test(xml);
+    const asked = /permissioncontroller|POST_NOTIFICATIONS/.test(xml);
     say('system dialog on screen: ' + asked);
     if (asked) {
       const tapped = tapText(/^(Allow|السماح|أثناء استخدام التطبيق|While using the app)$/, xml);
@@ -214,7 +220,7 @@ function grantState(perm) {
     await sleep(2500);
     const xml = uiDump('mic-prompt');
     shot('mic-prompt');
-    const asked = /RECORD_AUDIO|الميكروفون|الميك|تسجيل/.test(xml);
+    const asked = /permissioncontroller|RECORD_AUDIO/.test(xml);
     say('system dialog on screen: ' + asked);
     if (asked) {
       say('dialog answer: ' + tapText(/^(Allow|السماح|أثناء استخدام التطبيق|While using the app)$/, xml));
