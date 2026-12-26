@@ -34,7 +34,7 @@ case "$INSTALLED" in
   1.3.0) : ;;
   *) echo "::error::the emulator is running $INSTALLED, not the published 1.3.0"; exit 1 ;;
 esac
-node tests/device/wizard-diagnose.mjs
+node tests/device/net-probe.mjs
 echo "--- wizard diagnosis above, proof below ---"
 node tests/device/proof.mjs
 CODE=$?
