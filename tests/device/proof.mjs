@@ -167,7 +167,8 @@ function grantState(perm) {
       await sleep(1500);
       const dir = adb(['shell', 'ls', '/data/data/' + PKG + '/shared_prefs/'], { allowFail: true });
       say('prefs dir: ' + dir.replace(/\s+/g, ' ').trim());
-      const file = (dir.match(/\S+\.xml/) || [])[0];
+      // two files live here: the WebView's own preferences and the app's. Take the app's.
+      const file = dir.split(/\s+/).filter(f => /\.xml$/.test(f) && !/^WebView/.test(f))[0];
       const uidNum = adb(['shell', 'stat', '-c', '%u', '/data/data/' + PKG], { allowFail: true }).trim();
       if (!file) throw new Error('the app has no prefs file to point at the family');
       adb(['pull', '/data/data/' + PKG + '/shared_prefs/' + file, '/tmp/aman.xml'], { allowFail: true });
