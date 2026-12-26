@@ -117,76 +117,82 @@ function grantState(perm) {
 
   // ---- a parent, with a family of its own ----
   //
-  // The wizard's create button reported «العيلة اتعملت» on this emulator while the app's own
-  // familyInfo() still said fam="" — so the phone was a parent with no family, and AlertsService
-  // stops on exactly that. Rather than guess at the wizard, this puts the phone in the state a
-  // parent's phone is in after a family exists, using the app's own identity: the same anonymous
-  // uid and refresh token the app stored, the same documents Store.createFamily writes, and the
-  // same two preference keys it writes them under.
-  head('the parent phone: a family, and the app pointed at it');
+  // This emulator will not give up the app's private prefs, so the harness does not read them.
+  // The family is built first, from an identity of its own, and the app is brought into it the way
+  // a second phone is: it keeps the parent role it was given on the first screen, types the family
+  // code on the wizard's join field, and the family's owner then approves that row and makes it a
+  // parent. Everything after that is the app's own machinery.
+  head('the parent phone: a family, and the app brought into it');
   clearApp();
-  adb(['root'], { allowFail: true });
-  await sleep(2500);
-  adb(['wait-for-device'], { allowFail: true });
   adb(['shell', 'pm', 'revoke', PKG, 'android.permission.RECORD_AUDIO'], { allowFail: true });
   say('RECORD_AUDIO after clear: ' + grantState('RECORD_AUDIO'));
 
   let prefs = {};
   try {
-    page = await Page.attach();
-    await page.waitPage('00-role.html', 25000);
-    await page.click('[data-role="parent"]');
-    await waitFor(async () => await page.js("!!document.querySelector('[data-wz-skip]')"), 'the wizard', 8000);
-    await page.click('[data-wz-skip]');
-    await page.waitPage('01-home.html', 15000);
-    say('the app is a parent and on the map');
-
-    const p0 = readPrefs();
-    say('prefs keys: ' + Object.keys(p0).join(','));
-    if (!p0.uid || !p0.refresh) throw new Error('the app has no anonymous identity in its prefs');
-    const ptok = await parentToken(p0.refresh);
+    const owner = await anonSignIn();
     const code = 'PROOF' + String(Date.now()).slice(-4);
     const fam = 'f' + code;
     const now = Date.now();
     const mk = async (path, fields) => {
-      const r = await fsCall('PATCH', path, ptok, { fields });
+      const r = await fsCall('PATCH', path, owner.token, { fields });
       say('wrote ' + path.split('/').slice(-2).join('/') + ': ' + r.code + (r.code === 200 ? '' : ' ' + r.text));
       if (r.code !== 200) throw new Error('could not write ' + path + ': ' + r.text);
     };
     await mk('families/' + fam, {
-      owner: { stringValue: p0.uid }, code: { stringValue: code },
+      owner: { stringValue: owner.uid }, code: { stringValue: code },
       codeUntil: { integerValue: String(now + 30 * 24 * 3600 * 1000) },
       name: { stringValue: 'عيلة' }, created: { integerValue: String(now) }
     });
-    await mk('families/' + fam + '/members/' + p0.uid, {
+    await mk('families/' + fam + '/members/' + owner.uid, {
       role: { stringValue: 'parent' }, name: { stringValue: 'عيلة' },
       approved: { booleanValue: true }, joined: { integerValue: String(now) }
     });
     await mk('codes/' + code, { fam: { stringValue: fam }, until: { integerValue: String(now + 30 * 24 * 3600 * 1000) } });
-    say('family created: ' + fam + ' code ' + code);
+    say('family ready: ' + fam + ' code ' + code);
 
-    // point the app at it: the same two keys Store.createFamily writes
-    const uidNum = adb(['shell', 'stat', '-c', '%u', '/data/data/' + PKG], { allowFail: true }).trim();
-    adb(['shell', 'am', 'force-stop', PKG], { allowFail: true });
-    adb(['pull', '/data/data/' + PKG + '/shared_prefs/aman.xml', '/tmp/aman.xml'], { allowFail: true });
-    let xml = fs.readFileSync('/tmp/aman.xml', 'utf8');
-    xml = xml.replace(/\s*<string name="fam">[^<]*<\/string>/g, '').replace(/\s*<string name="code">[^<]*<\/string>/g, '');
-    xml = xml.replace('</map>', '    <string name="fam">' + fam + '</string>\n    <string name="code">' + code + '</string>\n</map>');
-    fs.writeFileSync('/tmp/aman.xml', xml);
-    adb(['push', '/tmp/aman.xml', '/data/local/tmp/aman.xml'], { allowFail: true });
-    adb(['shell', 'su', '0', 'cp', '/data/local/tmp/aman.xml', '/data/data/' + PKG + '/shared_prefs/aman.xml'], { allowFail: true });
-    adb(['shell', 'su', '0', 'chown', uidNum + ':' + uidNum, '/data/data/' + PKG + '/shared_prefs/aman.xml'], { allowFail: true });
-    adb(['shell', 'su', '0', 'chmod', '660', '/data/data/' + PKG + '/shared_prefs/aman.xml'], { allowFail: true });
-    adb(['shell', 'su', '0', 'rm', '-f', '/data/data/' + PKG + '/shared_prefs/aman.xml.bak'], { allowFail: true });
-    if (page) page.close();
     page = await Page.attach();
-    await page.waitPage('01-home.html', 25000);
-    const info = JSON.parse(await page.js('window.Aman.familyInfo()'));
-    say('the app now says: ' + JSON.stringify(info));
-    if (!info.fam) throw new Error('the app still has no family after the prefs write');
-    prefs = { fam: fam, code: code, uid: p0.uid, refresh: p0.refresh };
+    await page.waitPage('00-role.html', 25000);
+    await page.click('[data-role="parent"]');
+    await page.waitPage('19-wizard.html', 15000);
+    await waitFor(async () => await page.js("!!document.querySelector('[data-wz-join]')"), 'the wizard join button', 8000);
+    say('typed the code and asked to join: ' + await page.js(`(function(){
+      var i = document.getElementById('wz-code-in');
+      if (!i) return 'missing';
+      var d = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
+      d.set.call(i, ${JSON.stringify(code)});
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+      var b = document.querySelector('[data-wz-join]');
+      if (b) b.click();
+      return 'ok';
+    })()`));
+    const got = await waitFor(async () => {
+      const o = JSON.parse(await page.js('window.Aman.familyInfo()'));
+      return o.fam === fam ? o : false;
+    }, 'the app to take the family', 60000, 1500).catch(async (e) => {
+      say('wizard status line: ' + JSON.stringify(await page.js("((document.getElementById('wz-fam-status')||{}).textContent||'').trim()")));
+      say('familyInfo: ' + await page.js('window.Aman.familyInfo()'));
+      shot('wizard');
+      throw e;
+    });
+    say('the app took the family: ' + JSON.stringify(got));
+
+    const list = await fetch(FS + 'families/' + fam + '/members?pageSize=50', { headers: { Authorization: 'Bearer ' + owner.token } });
+    const docs = (await list.json()).documents || [];
+    const waiting = docs.map(d => d.name.split('/').pop()).filter(u => u !== owner.uid);
+    say('waiting rows: ' + waiting.join(','));
+    for (const u of waiting) {
+      const a1 = await fsCall('PATCH', 'families/' + fam + '/members/' + u + '?updateMask.fieldPaths=approved',
+        owner.token, { fields: { approved: { booleanValue: true } } });
+      const a2 = await fsCall('PATCH', 'families/' + fam + '/members/' + u + '?updateMask.fieldPaths=role',
+        owner.token, { fields: { role: { stringValue: 'parent' } } });
+      say('approved ' + u + ': ' + a1.code + ', made parent: ' + a2.code);
+    }
+    await sleep(5000);
+    say('the app now says: ' + await page.js('window.Aman.familyInfo()'));
+    say('alerts service: ' + ((adb(['shell', 'dumpsys', 'activity', 'services', PKG], { allowFail: true }).match(/AlertsService[^\n]*/g) || ['not in dumpsys'])[0]));
+    prefs = { fam: fam, code: code, owner: owner };
     global.__prefs = prefs;
-    fs.writeFileSync(OUT + '/family.txt', 'fam=' + fam + '\ncode=' + code + '\nparent_uid=' + p0.uid + '\n');
+    fs.writeFileSync(OUT + '/family.txt', 'fam=' + fam + '\ncode=' + code + '\nowner=' + owner.uid + '\n');
   } catch (e) {
     finding('could not put the parent into a family: ' + String(e.message || e));
   }
@@ -302,11 +308,10 @@ function grantState(perm) {
       }
     });
     say('child joined the family (waiting): ' + join.code + ' ' + (join.code === 200 ? '' : join.text));
-    // the parent approves the waiting phone, with the parent's own token and the rules' own path
-    const ptok2 = await parentToken(prefs.refresh);
+    // the family's owner approves the waiting child, with the rules' own path
     const appr = await fsCall('PATCH',
       'families/' + prefs.fam + '/members/' + child.uid + '?updateMask.fieldPaths=approved',
-      ptok2, { fields: { approved: { booleanValue: true } } });
+      prefs.owner.token, { fields: { approved: { booleanValue: true } } });
     say('parent approved the child: ' + appr.code + ' ' + (appr.code === 200 ? '' : appr.text));
     if (appr.code !== 200) throw new Error('the parent could not approve the child: ' + appr.text);
     say('alerts service: ' + (adb(['shell', 'dumpsys', 'activity', 'services', PKG], { allowFail: true }).match(/AlertsService[^\n]*/g) || ['not in dumpsys'])[0]);
@@ -340,10 +345,7 @@ function grantState(perm) {
     const i0 = lines.findIndex(l => l.includes('com.aman.elaila'));
     if (i0 >= 0) say('dumpsys, around our package:\n' + lines.slice(Math.max(0, i0 - 6), i0 + 14).join('\n'));
     say('pidof: ' + adb(['shell', 'pidof', PKG], { allowFail: true }).trim());
-    const after = readPrefs();
-    say('the service own record: alert_last_ok=' + (after.alert_last_ok || 'never') +
-        ' alert_last_error=' + JSON.stringify(after.alert_last_error || '') +
-        ' alert_seen_ts=' + (after.alert_seen_ts || 'none'));
+    say('the app still holds the family: ' + await page.js('window.Aman.familyInfo()'));
     if (posted) {
       adb(['shell', 'cmd', 'statusbar', 'expand-notifications'], { allowFail: true });
       await sleep(2500);
