@@ -29,10 +29,16 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: The published APK, on an Android 13 image
+      # Android 13 would be the right image for the notification grant, and it cannot take this
+      # APK: the published file carries only armeabi-v7a and arm64-v8a native libraries (the
+      # tensorflow lite JNI), and Google's Android 13 images are x86_64 with no ARM translation,
+      # so the package manager refuses it with INSTALL_FAILED_NO_MATCHING_ABIS. Android 11 is the
+      # newest image that still translates 32-bit ARM, which is why the device suite runs there.
+      # The notification prompt needs a real Android 13 phone; this run proves the rest.
+      - name: The published APK, on the newest image that can install it
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          api-level: 30
           target: google_apis
           arch: x86_64
           disable-animations: true

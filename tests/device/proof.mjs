@@ -142,7 +142,15 @@ function grantState(perm) {
   // ---- 1. the notification permission, asked for by the app ----
   head('the notification permission prompt');
   let notifGranted = false;
-  try {
+  const sdk = Number(adb(['shell', 'getprop', 'ro.build.version.sdk'], { allowFail: true }).trim());
+  say('abi list: ' + adb(['shell', 'getprop', 'ro.product.cpu.abilist'], { allowFail: true }).trim());
+  if (sdk < 33) {
+    // Below Android 13 a notification needs no grant, and the app says so in its own code. The
+    // prompt itself can only be proven on 13 or newer, where this APK cannot install: it is
+    // armeabi-v7a + arm64-v8a only, and Google's 13 images are x86_64.
+    say('sdk ' + sdk + ': no POST_NOTIFICATIONS grant exists here, so there is no prompt to prove');
+    notifGranted = true;
+  } else try {
     // the alerts box offers «اسمح بالإشعارات» when the service runs without the grant
     let hit = 'not found';
     for (const p of ['01-home.html', '09-settings.html']) {
