@@ -118,6 +118,9 @@ function grantState(perm) {
   // ---- a parent, with a family of its own ----
   head('the parent phone: first run, role, family');
   clearApp();
+  // revoking a runtime permission force-stops the app, so it happens here and not in the middle
+  // of the run: the first attempt revoked it while the app was open and lost the page.
+  adb(['shell', 'pm', 'revoke', PKG, 'android.permission.RECORD_AUDIO'], { allowFail: true });
   say('RECORD_AUDIO after clear: ' + grantState('RECORD_AUDIO'));
   try {
     page = await Page.attach();
@@ -125,15 +128,18 @@ function grantState(perm) {
     await page.click('[data-role="parent"]');
     await page.waitPage('19-wizard.html', 15000);
     await waitFor(async () => await page.js("!!document.querySelector('[data-wz-create]')"), 'the wizard create button', 8000);
+    say('wizard role tap: ' + await page.js("(function(){var r=document.querySelector('[data-wz-role=\"parent\"]');if(!r)return 'missing';r.click();return 'ok';})()"));
+    await sleep(1000);
     await page.click('[data-wz-create]');
-    const prefs = await waitFor(() => {
-      const p = readPrefs();
-      return p.fam ? p : false;
-    }, 'the family id in the app prefs', 60000, 1500);
-    say('family created: ' + prefs.fam);
-    say('family code: ' + prefs.code);
-    say('parent uid: ' + prefs.uid);
-    fs.writeFileSync(OUT + '/family.txt', 'fam=' + prefs.fam + '\ncode=' + prefs.code + '\nparent_uid=' + prefs.uid + '\n');
+    const prefs = await waitFor(async () => {
+      const raw = await page.js('window.Aman.familyInfo()');
+      let o = {};
+      try { o = JSON.parse(raw); } catch (e) { return false; }
+      return (o.fam && o.fam.length > 3) ? { fam: o.fam, code: o.code, role: o.role } : false;
+    }, 'the family id from the app itself', 60000, 1500);
+    say('family created: ' + prefs.fam + ' code ' + prefs.code);
+    say('wizard status line: ' + JSON.stringify(await page.js("((document.getElementById('wz-fam-status')||{}).textContent||'').trim()")));
+    fs.writeFileSync(OUT + '/family.txt', 'fam=' + prefs.fam + '\ncode=' + prefs.code + '\n');
     global.__prefs = prefs;
   } catch (e) {
     finding('could not get the parent into a family: ' + String(e.message || e));
@@ -193,7 +199,6 @@ function grantState(perm) {
   // ---- 2. the microphone prompt ----
   head('the microphone prompt');
   try {
-    adb(['shell', 'pm', 'revoke', PKG, 'android.permission.RECORD_AUDIO'], { allowFail: true });
     say('RECORD_AUDIO before the press: ' + grantState('RECORD_AUDIO'));
     await page.js("window.Aman.go('03-chat.html')");
     await page.waitPage('03-chat.html', 10000);
@@ -215,6 +220,7 @@ function grantState(perm) {
       say('dialog answer: ' + tapText(/^(Allow|السماح|أثناء استخدام التطبيق|While using the app)$/, xml));
       await sleep(2000);
     } else {
+      say('screen when the press produced no dialog: ' + String(xml).replace(/\s+/g, ' ').slice(0, 700));
       finding('the microphone dialog did not appear when the mic was pressed');
     }
     say('RECORD_AUDIO after the answer: ' + grantState('RECORD_AUDIO'));
@@ -250,11 +256,25 @@ function grantState(perm) {
       }
     });
     say('child joined the family (waiting): ' + join.code + ' ' + (join.code === 200 ? '' : join.text));
-    const ptok = await parentToken(prefs.refresh);
-    const appr = await fsCall('PATCH',
-      'families/' + prefs.fam + '/members/' + child.uid + '?updateMask.fieldPaths=approved',
-      ptok, { fields: { approved: { booleanValue: true } } });
-    say('parent approved the child: ' + appr.code + ' ' + (appr.code === 200 ? '' : appr.text));
+    // the approval goes through the parent's own screen, the way a real second phone gets in
+    let approved = false;
+    for (let i = 0; i < 10 && !approved; i++) {
+      const hit = await page.js('(function(){var b=document.querySelector(\'[data-approve="' + child.uid + '"]\');if(!b)return "no";b.click();return "clicked";})()');
+      if (hit === 'clicked') { say('tapped the parent «أوافق» for the waiting phone'); await sleep(3000); }
+      const row = await fetch(FS + 'families/' + prefs.fam + '/members/' + child.uid, { headers: { Authorization: 'Bearer ' + child.token } });
+      const txt = await row.text();
+      approved = /"approved"\s*:\s*\{\s*"booleanValue"\s*:\s*true/.test(txt);
+      if (!approved) {
+        await page.js("window.Aman.go('14-family.html')");
+        await sleep(2000);
+        await page.js("window.Aman.go('01-home.html')");
+        await sleep(1500);
+        await page.js("window.Aman.go('14-family.html')");
+        await sleep(1500);
+      }
+    }
+    say('the child is approved: ' + approved);
+    if (!approved) finding('the parent never approved the waiting phone, so no alert can be written');
     // the service starts from now on first run, so the alert has to be newer than that
     await sleep(2000);
     const text = 'الطفل ضغط زر المساعدة — تجربة على جهاز واحد';
