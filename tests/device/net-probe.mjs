@@ -66,7 +66,7 @@ function familyBody(uid, code, name) {
   try {
     await page.js("(function(){var r=document.querySelector('[data-role=\"parent\"]');if(r)r.click();return 1})()");
     await sleep(1500);
-    await page.js("(function(){var o=window.amanEvent;window.__ev=[];window.amanEvent=function(ev,json){try{if(/net:(create|join)/.test(ev))window.__ev.push({ev:ev,json:String(json).slice(0,300)})}catch(e){};return o.apply(window,arguments)};return 'hooked'})()");
+    await page.js("(function(){var o=window.amanEvent;window.__ev=[];window.amanEvent=function(ev,json){try{if(window.__ev.length<60)window.__ev.push({ev:ev,json:String(json).slice(0,200)})}catch(e){};return o.apply(window,arguments)};return 'hooked'})()");
     await page.js("(function(){var r=document.querySelector('[data-wz-role=\"parent\"]');if(r)r.click();return 1})()");
     await sleep(800);
     await page.js("(function(){var c=document.querySelector('[data-wz-create]');if(c)c.click();return 1})()");
@@ -74,9 +74,13 @@ function familyBody(uid, code, name) {
   } catch (e) { say('could not drive the wizard: ' + String(e.message || e)); }
   const p = await waitFor(() => { const q = readPrefs(); return q.uid && q.refresh ? q : false; }, 'the app to sign in', 300000, 3000).catch(() => null);
   if (!p) { say('the app did not sign in within five minutes: no uid and no refresh token in its prefs'); process.exit(0); }
-  say('the bridge answered the create with: ' + await page.js('JSON.stringify(window.__ev||[])'));
+  await sleep(8000);
+  say('every net: event the page saw after the tap: ' + await page.js('JSON.stringify((window.__ev||[]).filter(function(e){return /net:/.test(e.ev)}))'));
   say('familyInfo after the create: ' + await page.js('window.Aman.familyInfo()'));
   say('the wizard status line: ' + JSON.stringify(await page.js("((document.getElementById('wz-fam-status')||{}).textContent||'').trim()")));
+  const log = adb(['logcat', '-d', '-t', '600'], { allowFail: true });
+  const hits = log.split('\n').filter(l => /aman|elaila|firestore|PERMISSION_DENIED|identitytoolkit|AndroidRuntime/i.test(l)).slice(-25);
+  say('logcat, the app and its network:\n' + hits.join('\n'));
   say('uid: ' + p.uid + '  refresh token length: ' + String(p.refresh || '').length);
   const tok = await tokenFor(p.refresh);
   say('minted id token length: ' + tok.length);
