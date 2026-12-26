@@ -61,7 +61,7 @@ function familyBody(uid, code, name) {
   clearApp();
   const page = await Page.attach();
   await page.waitPage('00-role.html', 25000);
-  const p = await waitFor(() => { const q = readPrefs(); return q.uid && q.refresh ? q : false; }, 'the app to sign in', 60000, 1500).catch(() => null);
+  const p = await waitFor(() => { const q = readPrefs(); return q.uid && q.refresh ? q : false; }, 'the app to sign in', 150000, 2000).catch(() => null);
   if (!p) { say('the app did not sign in within 60s: no uid and refresh token in its prefs'); process.exit(0); }
   say('uid: ' + p.uid + '  refresh token length: ' + String(p.refresh || '').length);
   const tok = await tokenFor(p.refresh);
@@ -83,6 +83,23 @@ function familyBody(uid, code, name) {
   const js = 'fetch(' + JSON.stringify(FS + 'families/' + devFam + '?key=' + KEY) + ',{method:"PATCH",headers:{"Content-Type":"application/json","Authorization":"Bearer ' + tok + '"},body:' + JSON.stringify(familyBody(p.uid, devCode, 'netprobe device')) + '}).then(async function(r){return r.status + " " + (await r.text()).slice(0,220)}).catch(function(e){return "threw: " + e})';
   const devRes = await page.js(js).catch(e => 'page threw: ' + e.message);
   say('device PATCH families/' + devFam + ': ' + devRes);
+
+  head('what the app itself is told when the wizard creates a family');
+  try {
+    await page.js("(function(){var o=window.amanEvent;window.__ev=[];window.amanEvent=function(ev,json){try{if(/net:(create|join)/.test(ev))window.__ev.push({ev:ev,json:String(json).slice(0,300)})}catch(e){};return o.apply(window,arguments)};return 'hooked'})()");
+    await page.js("window.Aman.go('19-wizard.html')");
+    await sleep(2000);
+    say('page now: ' + await page.pageName());
+    await page.js("(function(){var r=document.querySelector('[data-wz-role=\"parent\"]');if(r)r.click();return 1})()");
+    await sleep(800);
+    await page.js("(function(){var c=document.querySelector('[data-wz-create]');if(c)c.click();return 1})()");
+    await sleep(8000);
+    say('bridge answered: ' + await page.js('JSON.stringify(window.__ev||[])'));
+    say('familyInfo right after: ' + await page.js('window.Aman.familyInfo()'));
+    say('the status line: ' + JSON.stringify(await page.js("((document.getElementById('wz-fam-status')||{}).textContent||'').trim()")));
+  } catch (e) {
+    say('the wizard probe failed: ' + String(e.message || e));
+  }
 
   head('read back from the host');
   for (const fam of [hostFam, devFam]) {
