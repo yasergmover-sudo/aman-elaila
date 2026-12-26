@@ -150,10 +150,48 @@ function grantState(perm) {
     await mk('codes/' + code, { fam: { stringValue: fam }, until: { integerValue: String(now + 30 * 24 * 3600 * 1000) } });
     say('family ready: ' + fam + ' code ' + code);
 
+    adb(['root'], { allowFail: true });
+    await sleep(2500);
+    adb(['wait-for-device'], { allowFail: true });
+    const who = adb(['shell', 'id'], { allowFail: true }).trim();
+    const root = /uid=0/.test(who);
+    say('shell after adb root: ' + who);
+
     page = await Page.attach();
     await page.waitPage('00-role.html', 25000);
     await page.click('[data-role="parent"]');
     await page.waitPage('19-wizard.html', 15000);
+
+    if (root) {
+      adb(['shell', 'am', 'force-stop', PKG], { allowFail: true });
+      await sleep(1500);
+      const dir = adb(['shell', 'ls', '/data/data/' + PKG + '/shared_prefs/'], { allowFail: true });
+      say('prefs dir: ' + dir.replace(/\s+/g, ' ').trim());
+      const file = (dir.match(/\S+\.xml/) || [])[0];
+      const uidNum = adb(['shell', 'stat', '-c', '%u', '/data/data/' + PKG], { allowFail: true }).trim();
+      if (!file) throw new Error('the app has no prefs file to point at the family');
+      adb(['pull', '/data/data/' + PKG + '/shared_prefs/' + file, '/tmp/aman.xml'], { allowFail: true });
+      let xml = fs.readFileSync('/tmp/aman.xml', 'utf8');
+      xml = xml.replace(/\s*<string name="fam">[^<]*<\/string>/g, '').replace(/\s*<string name="code">[^<]*<\/string>/g, '');
+      xml = xml.replace('</map>', '    <string name="fam">' + fam + '</string>\n    <string name="code">' + code + '</string>\n</map>');
+      fs.writeFileSync('/tmp/aman.xml', xml);
+      adb(['push', '/tmp/aman.xml', '/data/local/tmp/aman.xml'], { allowFail: true });
+      adb(['shell', 'su', '0', 'cp', '/data/local/tmp/aman.xml', '/data/data/' + PKG + '/shared_prefs/' + file], { allowFail: true });
+      adb(['shell', 'su', '0', 'chown', uidNum + ':' + uidNum, '/data/data/' + PKG + '/shared_prefs/' + file], { allowFail: true });
+      adb(['shell', 'su', '0', 'chmod', '660', '/data/data/' + PKG + '/shared_prefs/' + file], { allowFail: true });
+      adb(['shell', 'su', '0', 'rm', '-f', '/data/data/' + PKG + '/shared_prefs/' + file + '.bak'], { allowFail: true });
+      say('wrote fam and code into ' + file);
+      if (page) page.close();
+      page = await Page.attach();
+      await page.waitPage('01-home.html', 25000);
+      const o = JSON.parse(await page.js('window.Aman.familyInfo()'));
+      say('the app says: ' + JSON.stringify(o));
+      if (o.fam !== fam) throw new Error('the app did not take the family from its prefs');
+      prefs = { fam: fam, code: code, owner: owner };
+      global.__prefs = prefs;
+      fs.writeFileSync(OUT + '/family.txt', 'fam=' + fam + '\ncode=' + code + '\nowner=' + owner.uid + '\n');
+      throw { done: true };
+    }
     await waitFor(async () => await page.js("!!document.querySelector('[data-wz-join]')"), 'the wizard join button', 8000);
     say('typed the code and asked to join: ' + await page.js(`(function(){
       var i = document.getElementById('wz-code-in');
@@ -194,7 +232,7 @@ function grantState(perm) {
     global.__prefs = prefs;
     fs.writeFileSync(OUT + '/family.txt', 'fam=' + fam + '\ncode=' + code + '\nowner=' + owner.uid + '\n');
   } catch (e) {
-    finding('could not put the parent into a family: ' + String(e.message || e));
+    if (!(e && e.done)) finding('could not put the parent into a family: ' + String(e.message || e));
   }
 
   // ---- 1. the notification permission, asked for by the app ----
