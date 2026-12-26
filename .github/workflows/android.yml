@@ -112,6 +112,12 @@ jobs:
       - name: The wizard leaves no code on screen when no family was made
         run: node tests/web/wizard-code.mjs
 
+      # A sign-in that failed used to change nothing on screen at all: the app looked normal and
+      # would never work. One line, and only on a failure - never while the answer is pending and
+      # never after a successful sign-in.
+      - name: A failed sign-in says so on the first screen and in the wizard
+        run: node tests/web/signin-silent.mjs
+
       # The map puts a pin on a place, and a wrong pin is worse than no map: the arithmetic and
       # the "how old is this" wording are checked here, without a phone.
       - name: The map's arithmetic and its staleness wording

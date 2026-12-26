@@ -10,6 +10,7 @@
   <div class="card" id="wz-1">
     <div style="font-size:13.5px;font-weight:700;margin-bottom:6px">الجهاز ده إيه؟</div>
     <div style="font-size:11px;color:var(--ink3);line-height:1.7;margin-bottom:12px">تطبيق واحد للعيلة كلها. ولي الأمر بيتحكم، وجهاز الطفل بيتتحكم فيه — وتقدر تغيّر بعدين.</div>
+    <div id="wz-net-note" style="display:none;font-size:11.5px;color:#FFB08A;line-height:1.7;margin-bottom:10px"></div>
     <div class="btn ghost" data-wz-role="parent" style="height:46px;margin-bottom:8px">ده جهاز ولي أمر</div>
     <div class="btn ghost" data-wz-role="child" style="height:46px">ده جهاز طفل</div>
   </div>
@@ -163,6 +164,20 @@
     var d = {};
     try { d = JSON.parse(json); } catch (e) { }
     var s = document.getElementById('wz-fam-status');
+    if (ev === 'net:signin') {
+      // the wizard is where a parent actually is: it must not look normal while sign-in has failed
+      var nn = document.getElementById('wz-net-note');
+      if (nn) {
+        if (d && d.ok === false) {
+          nn.textContent = 'مش قادرين نسجل الدخول. شوف الاتصال بالنت وجرب تاني.';
+          nn.style.display = '';
+        } else if (d && d.ok) {
+          nn.textContent = '';
+          nn.style.display = 'none';
+        }
+      }
+      return;
+    }
     if (ev === 'net:create') {
       // the same rule as the family screen: ok without a family id is not a family
       var madeFam = (d && typeof d.fam === 'string') ? d.fam : '';

@@ -605,6 +605,22 @@
     if (ev === 'perm:changed') { paintPerms(); paintSelfCheck(); paintNsfw(); paintBgAlerts(); return; }
     var d = {};
     try { d = JSON.parse(json); } catch (e) { }
+    if (ev === 'net:signin') {
+      // A failed sign-in used to leave the first screen looking exactly like a working app: the
+      // person waits for something that will never happen. Say it once, in one line, and only on
+      // a failure - while the answer is still on its way there is no event and nothing to say.
+      var sn = document.getElementById('role-net-note');
+      if (sn) {
+        if (d && d.ok === false) {
+          sn.textContent = 'مش قادرين نسجل الدخول. شوف الاتصال بالنت وجرب تاني.';
+          sn.style.display = '';
+        } else if (d && d.ok) {
+          sn.textContent = '';
+          sn.style.display = 'none';
+        }
+      }
+      return;
+    }
     if (ev === 'net:pushSwitches') { window.__amanPush(json); return; }
     if (ev === 'net:nsfwDownload') {
       var nd = document.getElementById('nsfw-note');
