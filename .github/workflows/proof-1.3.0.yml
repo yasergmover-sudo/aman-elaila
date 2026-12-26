@@ -1,0 +1,54 @@
+name: proof-1.3.0
+
+# Proves, on a clean emulator and against the published 1.3.0 APK, the two things that used to be
+# "needs a second phone": an alert that arrives while the app is closed, and the app's own runtime
+# permission prompts. Not part of build-and-test: it talks to the real Firebase project and takes
+# about ten minutes, so it runs when it is asked for.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The published APK, on an Android 13 image
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: sh tests/device/proof.sh
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: proof
+          path: build/proof/
+          if-no-files-found: warn
+      - name: Put the pictures where a link can reach them
+        if: always()
+        run: |
+          set -e
+          ls -l build/proof/ || true
+          git config user.name "Aman CI"
+          git config user.email "ci@aman.invalid"
+          git checkout -B proof/1.3.0
+          git add -f build/proof
+          git commit -m "proof: 1.3.0 device evidence" || echo "nothing to commit"
+          git push -f origin proof/1.3.0
