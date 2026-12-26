@@ -38,6 +38,12 @@ async function test(area, name, fn) {
 /** Controls whose job is to open a system screen; the assertion is that one really opens. */
 const OPENS_SYSTEM_SCREEN = new Set(['data-perm', 'data-prot-admin']);
 
+/** Controls that only answer a press and hold. The mic listens on pointerdown/pointerup, not on
+ *  click, so a click reaches no handler at all and the screen stays exactly as it was - which the
+ *  sweep used to read as a dead control. The assertion is what a person would see: press, hold
+ *  until the app says it is recording, let go, and read what it says then. */
+const HOLD = new Set(['data-chat-mic']);
+
 /** Controls that redraw the screen from the state it already holds. With nothing new to show,
  *  a correct refresh changes nothing, so the assertion is that it runs cleanly and leaves the
  *  screen intact - not that something moved. (Whether it should say "بيتحدّث…" is a separate
@@ -90,6 +96,11 @@ async function main() {
 
   // ---- boot ----
   clearApp();
+  // The mic asks Android for RECORD_AUDIO the first time it is pressed. While that grant is
+  // pending, the phone shows a system dialog and the page changes nothing, so a sweep that never
+  // grants it cannot tell a working mic from a dead one. clearApp() wipes runtime grants, so the
+  // grant has to sit after it.
+  adb(['shell', 'pm', 'grant', PKG, 'android.permission.RECORD_AUDIO'], { allowFail: true });
   let page = await Page.attach();
 
   await test('boot', 'first launch shows the role picker', async () => {
@@ -317,6 +328,7 @@ async function main() {
         if (sel === '[data-chat-send]') {
           await page.js(`(function(){var i=document.getElementById('chat-input');if(i&&!i.value){i.value='اختبار';i.dispatchEvent(new Event('input',{bubbles:true}));}return 1;})()`).catch(() => null);
         }
+        const isHold = HOLD.has(c.attr);
         const clicked = await page.js(`(function(){
           var e = document.querySelector(${JSON.stringify(sel)});
           if (!e) return 'missing';
@@ -330,11 +342,29 @@ async function main() {
             e.dispatchEvent(new Event('change', { bubbles: true }));
             return 'typed';
           }
+          if (${isHold ? 'true' : 'false'}) {
+            // press and hold: the release is dispatched below, after the app has answered
+            e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+            return 'holding';
+          }
           e.click();
           return 'ok';
         })()`);
         if (clicked === 'missing') throw new Error('control not found: ' + sel);
         if (clicked === 'hidden') return 'hidden in this state, nothing to tap';
+        if (clicked === 'holding') {
+          const said = 'function(){var s=document.getElementById("chat-status");return s?(s.textContent||"").trim():"";}';
+          // Let go the moment the app says anything, not on a stopwatch: the clip's length is
+          // counted from when the recorder starts, so releasing one poll after that keeps it
+          // under the app's own 700ms floor and nothing is ever uploaded.
+          const during = await waitFor(async () => (await page.js('(' + said + ')()')) || false,
+            'the mic to say it is recording', 4000).catch(() => '');
+          await page.js(`(function(){var e=document.querySelector(${JSON.stringify(sel)});if(e)e.dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));return 1;})()`);
+          await sleep(400);
+          const after = await page.js('(' + said + ')()');
+          if (!during && !after) throw new Error('the hold left the screen silent: the mic said nothing');
+          return 'held: ' + (during || '(silent)') + ' -> ' + (after || '(silent)');
+        }
         if (c.attr === 'data-wipe') {
           // first tap asks, second confirms; the call only happens on the confirmation
           await page.js(`(function(){var e=document.querySelector(${JSON.stringify(sel)});if(e)e.click();return 1;})()`);
