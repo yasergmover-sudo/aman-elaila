@@ -76,7 +76,7 @@ function familyBody(uid, code, name) {
   // page's answer, instead of waiting for a network call that may never be made
   let p = null;
   for (let i = 0; i < 40 && !p; i++) {
-    const ans = await page.js("(function(){try{return window.Aman.signin ? String(window.Aman.signin()) : 'no signin'}catch(e){return 'threw'}})()").catch(() => 'page');
+    const ans = await page.js("(function(){try{return window.Aman.net ? (window.Aman.net('signin','{}'), 'asked') : 'no bridge'}catch(e){return 'threw'}})()").catch(() => 'page');
     if (i % 5 === 0) say('signin attempt ' + (i + 1) + ': ' + String(ans).slice(0, 120));
     await sleep(3000);
     const q = readPrefs();

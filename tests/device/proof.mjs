@@ -171,7 +171,7 @@ function grantState(perm) {
       for (let i = 0; i < 30; i++) {
         const q = readPrefs();
         if (q.uid) break;
-        await page.js("(function(){try{return window.Aman.signin ? String(window.Aman.signin()) : 'no signin'}catch(e){return 'threw'}})()").catch(() => '');
+        await page.js("(function(){try{return window.Aman.net ? (window.Aman.net('signin','{}'), 'asked') : 'no bridge'}catch(e){return 'threw'}})()").catch(() => '');
         await sleep(3000);
       }
       await waitFor(() => { const p = readPrefs(); return p.uid ? p : false; }, 'the app to sign in', 20000, 1500);
