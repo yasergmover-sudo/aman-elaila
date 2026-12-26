@@ -52,10 +52,13 @@ function systemText(xml) {
   return out;
 }
 
-function netOn() {
-  // the emulator's route to the internet, on or off, as the phone itself sees it
+function netState() {
+  // The airplane switch the phone itself reports, plus ping as a note only: these images block
+  // ICMP even when the data path is fine, so a failed ping on its own proves nothing.
+  const sw = adb(['shell', 'cmd', 'connectivity', 'airplane-mode'], { allowFail: true }).trim();
   const r = spawnSync('adb', ['shell', 'ping', '-c', '1', '-W', '3', '8.8.8.8'], { encoding: 'utf8', timeout: 20000 });
-  return r.status === 0 && /1 packets transmitted, 1 (packets )?received|1 received/.test(r.stdout || '');
+  const ping = r.status === 0;
+  return { airplane: /enabled/i.test(sw) ? 'enabled' : (/disabled/i.test(sw) ? 'disabled' : sw || 'unknown'), ping: ping };
 }
 
 function network(off) {
@@ -108,18 +111,19 @@ const EXCUSES = /مش|مقدرناش|ماحصلش|جرب|جرّب|تاني|ات�
     adb(['root'], { allowFail: true });
     await sleep(2000);
     adb(['wait-for-device'], { allowFail: true });
-    say('network before: ' + (netOn() ? 'up' : 'down'));
+    say('before: ' + JSON.stringify(netState()));
 
     network(true);
     await sleep(4000);
-    const off = netOn();
-    say('network after airplane mode: ' + (off ? 'STILL UP (the switch did not take)' : 'down'));
+    const off = netState();
+    say('after airplane mode: ' + JSON.stringify(off));
+    if (off.airplane !== 'enabled') finding('airplane mode did not take on the emulator (it reads ' + off.airplane + '), so this run is not a no-network run');
 
     clearApp();
     await sleep(1500);
     page = await Page.attach();
     await page.waitPage('00-role.html', 30000);
-    const first = JSON.parse(await page.js(SCREEN));
+    const first = await page.js(SCREEN);
     say('first screen [' + first.page + ']: ' + first.text);
     shot('signin-fail-1-first-screen');
     const xml1 = uiDump('signin-fail-1-first-screen');
@@ -135,7 +139,7 @@ const EXCUSES = /مش|مقدرناش|ماحصلش|جرب|جرّب|تاني|ات�
     if (!log.length) finding('with no network the bridge answered the sign-in with nothing at all - no ok and no error reached the page');
     else if (log.every(s => /"ok":true/.test(s))) finding('with no network the bridge still answered the sign-in with ok:true');
 
-    const after = JSON.parse(await page.js(SCREEN));
+    const after = await page.js(SCREEN);
     say('the same screen after the failure [' + after.page + ']: ' + after.text);
     shot('signin-fail-2-after-failure');
     const xml2 = uiDump('signin-fail-2-after-failure');
@@ -155,7 +159,7 @@ const EXCUSES = /مش|مقدرناش|ماحصلش|جرب|جرّب|تاني|ات�
       await page.js("(function(){var e=document.querySelector('[data-role=\"parent\"]');if(e)e.click();return 'ok'})()");
       await page.waitPage('19-wizard.html', 15000);
       await sleep(3000);
-      const wz = JSON.parse(await page.js(SCREEN));
+      const wz = await page.js(SCREEN);
       say('the wizard while sign-in is failing [' + wz.page + ']: ' + wz.text);
       shot('signin-fail-3-wizard');
       if (!EXCUSES.test(wz.text)) {
@@ -168,9 +172,9 @@ const EXCUSES = /مش|مقدرناش|ماحصلش|جرب|جرّب|تاني|ات�
     head('the same path with the network back');
     network(false);
     await sleep(8000);
-    const back = netOn();
-    say('network restored: ' + (back ? 'up' : 'STILL DOWN'));
-    if (!back) {
+    const back = netState();
+    say('network restored: ' + JSON.stringify(back));
+    if (back.airplane === 'enabled') {
       finding('the network did not come back on the emulator, so the control half of this proof did not run');
     } else {
       clearApp();
@@ -187,7 +191,7 @@ const EXCUSES = /مش|مقدرناش|ماحصلش|جرب|جرّب|تاني|ات�
       }
       prefs = readPrefs();
       say('with the network up the app identity is: ' + (prefs.uid || '(none)'));
-      const on = JSON.parse(await page.js(SCREEN));
+      const on = await page.js(SCREEN);
       say('the screen with the network up [' + on.page + ']: ' + on.text);
       shot('signin-fail-4-network-up');
       if (!prefs.uid) finding('with the network up the app still did not sign in within 90s - the same flakiness that stopped the earlier runs, so this half proves nothing either way');
