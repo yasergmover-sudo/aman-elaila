@@ -100,6 +100,11 @@ jobs:
       - name: A waiting phone keeps asking until a parent approves
         run: node tests/web/join-wait.mjs
 
+      # The map puts a pin on a place, and a wrong pin is worse than no map: the arithmetic and
+      # the "how old is this" wording are checked here, without a phone.
+      - name: The map's arithmetic and its staleness wording
+        run: node tests/web/map.mjs
+
       - name: The updater must ask for the name the release publishes
         run: node scripts/check-release-names.mjs
 
@@ -127,6 +132,12 @@ jobs:
       # rules file in the Firestore emulator and asserts the refusals, not just the allows.
       - name: Exercise the rules against the Firestore emulator
         run: npx --yes firebase-tools@13 emulators:exec --only firestore --project aman-rules-test "node tests/rules/run.mjs"
+
+      # The parent's phone asks for "everything newer than my watermark" on alerts and messages.
+      # That shape has to be allowed for a parent, refused for a child, and return exactly what is
+      # newer - which a text check of the rules cannot tell.
+      - name: The background-alert queries against the real rules
+        run: npx --yes firebase-tools@13 emulators:exec --only firestore --project aman-rules-test "node tests/rules/notify.mjs"
 
   emulator:
     needs: build
