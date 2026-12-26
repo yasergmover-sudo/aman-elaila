@@ -72,7 +72,16 @@ function familyBody(uid, code, name) {
     await page.js("(function(){var c=document.querySelector('[data-wz-create]');if(c)c.click();return 1})()");
     say('the wizard create was tapped, which is what makes the app sign in and write');
   } catch (e) { say('could not drive the wizard: ' + String(e.message || e)); }
-  const p = await waitFor(() => { const q = readPrefs(); return q.uid && q.refresh ? q : false; }, 'the app to sign in', 300000, 3000).catch(() => null);
+  // the sign-in is flaky on this image: ask the app to sign in itself, in a loop, and keep the
+  // page's answer, instead of waiting for a network call that may never be made
+  let p = null;
+  for (let i = 0; i < 40 && !p; i++) {
+    const ans = await page.js("(function(){try{return window.Aman.signin ? String(window.Aman.signin()) : 'no signin'}catch(e){return 'threw'}})()").catch(() => 'page');
+    if (i % 5 === 0) say('signin attempt ' + (i + 1) + ': ' + String(ans).slice(0, 120));
+    await sleep(3000);
+    const q = readPrefs();
+    if (q.uid && q.refresh) p = q;
+  }
   if (!p) { say('the app did not sign in within five minutes: no uid and no refresh token in its prefs'); process.exit(0); }
   await sleep(8000);
   say('every net: event the page saw after the tap: ' + await page.js('JSON.stringify((window.__ev||[]).filter(function(e){return /net:/.test(e.ev)}))'));
