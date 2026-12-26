@@ -689,18 +689,27 @@
       return;
     }
     if (ev === 'net:create') {
-      if (d.ok) famShow('العيلة اتعملت', 'الكود تحت، ادّيه لموبايل الطفل. الكود هو المفتاح الوحيد للعيلة.', window.__amanCode || '');
-      else famShow('مقدرناش نعمل العيلة', 'حاول تاني. لو المشكلة كملت قول لماما تشوف الاتصال بالنت.', null);
+      // ok alone is not proof. The family exists only if the answer names it: a bridge that
+      // answered ok with no id (a refused write, a half-written family) used to read as success
+      // here, and the screen told a parent his family was made when nothing said it was.
+      var madeFam = (d && typeof d.fam === 'string') ? d.fam : '';
+      if (d && d.ok && madeFam) famShow('العيلة اتعملت', 'الكود تحت، ادّيه لموبايل الطفل. الكود هو المفتاح الوحيد للعيلة.', window.__amanCode || '');
+      else famShow('مقدرناش نعمل العيلة', 'حاول تاني. لو المشكلة كملت شوف الاتصال بالنت، وبعدين جرّب تاني.', null);
       return;
     }
     if (ev === 'net:join') {
-      if (d.ok && d.pending) {
+      // «انضميت» is only true once the app has read its own member row back, and only for the
+      // family the answer names. A status code on its own is not a membership.
+      var joinFam = (d && typeof d.fam === 'string') ? d.fam : '';
+      if (d && d.ok && joinFam && d.pending) {
         famShow('طلبك وصل', 'الجهاز ده مستني موافقة ولي الأمر. أول ما يوافق، التطبيق هيشتغل لوحده.', null);
         waitForApproval();
-      } else if (d.ok) {
+      } else if (d && d.ok && joinFam && d.joined === true) {
         famShow('انضميت للعيلة', 'دلوقتي ولي الأمر يقدر يشوف موقعك ويتحكم في الجهاز.', null);
-      } else {
+      } else if (d && d.error === 'codeRefused') {
         famShow('الكود مش صح', 'اتأكد من الكود واكتبه تاني. لو الكود صح وبرضه مش راضي، كلم الشخص المسؤول.', null);
+      } else {
+        famShow('مش عارفين نأكد إنك انضميت', 'جرب تاني. لو المشكلة كملت شوف الاتصال بالنت.', null);
       }
       return;
     }

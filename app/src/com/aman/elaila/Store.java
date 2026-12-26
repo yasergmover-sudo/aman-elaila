@@ -169,6 +169,13 @@ public final class Store {
                     new JSONObject().put("fam", str(f))
                             .put("until", num(System.currentTimeMillis() + CODE_DAYS * 24L * 3600L * 1000L)));
             if (!idx.ok()) return err("createFamilyIndex", idx);
+            // A family that was written but has no id is a bug in this method, and it must not
+            // reach the screen as success: the page refuses an ok without a fam, and this is the
+            // other half of that - the handler never emits one.
+            if (f == null || f.trim().isEmpty() || joinCode == null || joinCode.trim().isEmpty()) {
+                p.put("last_error", "createFamilyNoId");
+                return err("createFamilyNoId", null);
+            }
             p.put("fam", f);
             p.put("code", joinCode);
             JSONObject res = new JSONObject(ok());
@@ -230,7 +237,9 @@ public final class Store {
                 if (approvedAlready) {
                     // already in the family: that is not a wrong code
                     JSONObject in = new JSONObject(ok());
+                    in.put("fam", f);
                     in.put("approved", true);
+                    in.put("joined", true);
                     return in.toString();
                 }
                 if (waiting) {
@@ -246,10 +255,16 @@ public final class Store {
                 if (r.code == 403) return "{\"ok\":false,\"error\":\"codeRefused\"}";
                 return err("joinFamily", r);
             }
+            // A status code is not a membership. Read the row back and only then tell the phone
+            // it is in the family: «انضميت» on a write that did not land is the same lie as
+            // «العيلة اتعملت» on a family that was never written.
+            Net.Res back = read(p, "families/" + f + "/members/" + uid(p));
+            if (!back.ok()) return err("joinNotStored", back);
             p.put("fam", f);
             p.put("code", joinCode);
             p.put("pending", "1");
             JSONObject res = new JSONObject(ok());
+            res.put("fam", f);
             res.put("pending", true);
             return res.toString();
         } catch (Exception ex) { return err("joinFamily", r); }

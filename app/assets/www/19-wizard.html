@@ -164,13 +164,16 @@
     try { d = JSON.parse(json); } catch (e) { }
     var s = document.getElementById('wz-fam-status');
     if (ev === 'net:create') {
-      if (s) s.textContent = d.ok ? 'العيلة اتعملت. الكود اللي فوق ده اللي هتديه للأجهزة التانية.' : 'ماحصلش، جرب تاني.';
+      // the same rule as the family screen: ok without a family id is not a family
+      var madeFam = (d && typeof d.fam === 'string') ? d.fam : '';
+      if (s) s.textContent = (d && d.ok && madeFam) ? 'العيلة اتعملت. الكود اللي فوق ده اللي هتديه للأجهزة التانية.' : 'ماحصلش، جرب تاني.';
       return;
     }
     if (ev === 'net:join') {
-      if (d.ok && d.pending) { joined = false; if (s) s.textContent = 'طلبك وصل. بنستنى موافقة ولي الأمر، والشاشة هتتحدث لوحدها أول ما يوافق.'; }
-      else if (d.ok) { joined = true; if (s) s.textContent = 'انضميت للعيلة.'; }
-      else if (s) s.textContent = 'الكود مش صح. اتأكد منه.';
+      var joinFam = (d && typeof d.fam === 'string') ? d.fam : '';
+      if (d && d.ok && joinFam && d.pending) { joined = false; if (s) s.textContent = 'طلبك وصل. بنستنى موافقة ولي الأمر، والشاشة هتتحدث لوحدها أول ما يوافق.'; }
+      else if (d && d.ok && joinFam && d.joined === true) { joined = true; if (s) s.textContent = 'انضميت للعيلة.'; }
+      else if (s) s.textContent = (d && d.error === 'codeRefused') ? 'الكود مش صح. اتأكد منه.' : 'مش عارفين نأكد إنك انضميت. جرب تاني.';
       return;
     }
   };
