@@ -165,6 +165,9 @@ function grantState(perm) {
     if (root) {
       adb(['shell', 'am', 'force-stop', PKG], { allowFail: true });
       await sleep(1500);
+      // the uid is written when the app first signs in, a network round trip after the first
+      // screen: give it a moment instead of reading an empty file and giving up
+      await waitFor(() => { const p = readPrefs(); return p.uid ? p : false; }, 'the app to sign in', 40000, 1500);
       const dir = adb(['shell', 'ls', '/data/data/' + PKG + '/shared_prefs/'], { allowFail: true });
       say('prefs dir: ' + dir.replace(/\s+/g, ' ').trim());
       // two files live here: the WebView's own preferences and the app's. Take the app's.

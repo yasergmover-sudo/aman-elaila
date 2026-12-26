@@ -85,13 +85,12 @@ async function afterRestart(page) {
   head('create: «اعمل عيلة جديدة»');
   try {
     let page = await freshApp();
-    const codeShown = await page.js("(document.getElementById('wz-code-val')||{}).textContent||''");
     await page.click('[data-wz-create]');
     await sleep(3000);
-    const calls = await page.js('JSON.stringify(window.__calls||[])');
-    say('bridge calls from the wizard: ' + calls);
-    const m = /"code"\s*:\s*"([A-Z0-9]{6,12})"/.exec(calls || '');
-    const generated = m ? m[1] : '';
+    const codeShown = (await page.js("(document.getElementById('wz-code-val')||{}).textContent||''")).trim();
+    const amanCode = (await page.js('window.__amanCode||""')).trim();
+    say('the code on the screen after the tap: ' + JSON.stringify(codeShown) + '  window.__amanCode: ' + JSON.stringify(amanCode));
+    const generated = amanCode || (codeShown === '\u2014' ? '' : codeShown);
     const wording = await waitFor(async () => {
       const t = await page.js("((document.getElementById('wz-fam-status')||{}).textContent||'').trim()");
       return t && !/بنعمل/.test(t) ? t : false;
@@ -138,6 +137,12 @@ async function afterRestart(page) {
       name: { stringValue: 'دياج' }, created: { integerValue: String(now) }
     }));
     await put('codes/' + code, { fam: { stringValue: fam }, until: { integerValue: String(now + 30 * 24 * 3600 * 1000) } });
+    // without this row the owner is not a member and cannot read anything: the first run asked a
+    // family that had no parent in it and read the refusal as "no rows"
+    say('owner member row: ' + await put('families/' + fam + '/members/' + owner.uid, {
+      role: { stringValue: 'parent' }, name: { stringValue: 'دياج' },
+      approved: { booleanValue: true }, joined: { integerValue: String(now) }
+    }));
     let page = await freshApp();
     await page.js(`(function(){
       var i = document.getElementById('wz-code-in');
