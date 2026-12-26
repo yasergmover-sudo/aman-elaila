@@ -1,0 +1,20 @@
+
+== the image ==
+flavor: sdk_gphone_x86_64-userdebug
+product: sdk_gphone_x86_64
+fingerprint: google/sdk_gphone_x86_64/generic_x86_64_arm64:11/RSR1.240422.006/12134477:userdebug/dev-keys
+Google Play services (com.google.android.gms): present
+Play Store (com.android.vending): present
+
+== the app signs in ==
+the wizard create was tapped, which is what makes the app sign in and write
+signin attempt 1: asked
+every net: event the page saw after the tap: [{"ev":"net:signin","json":"{\"ok\":true}"},{"ev":"net:create","json":"{\"ok\":true}"}]
+familyInfo after the create: {"ok":true,"code":"","fam":"","role":"parent"}
+the wizard status line: "العيلة اتعملت. الكود اللي فوق ده اللي هتديه للأجهزة التانية."
+logcat, the app and its network:
+
+uid: ZgtzcfZ1hfQCk9sI9TN3FVYlhYg1  refresh token length: 183
+token mint failed: {"error":{"code":403,"message":"Permission denied on the service.","status":"PERMISSION_DENIED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"ACCESS_DENIED","domain":"google
+minted id token length: 0
+stopping: no token to write with

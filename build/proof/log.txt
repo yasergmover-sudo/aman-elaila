@@ -1,0 +1,56 @@
+
+== sign-in with no network: what the screen says ==
+before: {"airplane":"disabled","ping":true}
+after airplane mode: {"airplane":"enabled","ping":false}
+first screen [00-role.html]: أمان تطبيق واحد للعيلة كلها. اختار الجهاز ده إيه — ولي أمر بيتحكم، ولا جهاز بيتتحكم فيه — والاختيار بيتحفظ وممكن تغيّره بعدين. ده جهاز ولي الأمر بتتابع منه العيلة وتتحكم في كل مفتاح ده جهاز الطفل بيشارك الموقع ويبعت «أنا بخير» وSOS مفيش حاجة بتشتغل من غير موافقة واضحة على جهاز الطفل، وكل حاجة مقفولة بتفضل مقفولة.
+shot signin-fail-1-first-screen.png (77381 bytes)
+system text on the first screen: []
+hook: hooked
+asked to sign in: asked
+the bridge answered: ["net:signin"]
+the same screen after the failure [00-role.html]: أمان تطبيق واحد للعيلة كلها. اختار الجهاز ده إيه — ولي أمر بيتحكم، ولا جهاز بيتتحكم فيه — والاختيار بيتحفظ وممكن تغيّره بعدين. ده جهاز ولي الأمر بتتابع منه العيلة وتتحكم في كل مفتاح ده جهاز الطفل بيشارك الموقع ويبعت «أنا بخير» وSOS مفيش حاجة بتشتغل من غير موافقة واضحة على جهاز الطفل، وكل حاجة مقفولة بتفضل مقفولة.
+shot signin-fail-2-after-failure.png (77381 bytes)
+system text after the failure: ["أمان","أمان","تطبيق واحد للعيلة كلها. اختار الجهاز ده إيه — ولي أمر بيتحكم، ولا جهاز بيتتحكم فيه — والاختيار بيتحفظ وممكن تغيّره بعدين.","ده جهاز ولي الأمر","بتتابع منه العيلة وتتحكم في كل مفتاح","ده جهاز الطفل","بيشارك الموقع ويبعت «أنا بخير» وSOS","مفيش حاجة بتشتغل من غير موافقة واضحة على جهاز الطفل، وكل حاجة مقفولة بتفضل مقفولة."]
+the screen changed after the failed sign-in: false
+the screen says something about the failure: true
+the wizard while sign-in is failing [19-wizard.html]: إعداد أمان خطوة ١ من ٤ الجهاز ده إيه؟ تطبيق واحد للعيلة كلها. ولي الأمر بيتحكم، وجهاز الطفل بيتتحكم فيه — وتقدر تغيّر بعدين. ده جهاز ولي أمر ده جهاز طفل تخطّي الإعداد
+shot signin-fail-3-wizard.png (41419 bytes)
+FINDING: the setup wizard looks normal while the phone cannot sign in: it shows no line about the missing connection
+
+== the same path with the network back ==
+network restored: {"airplane":"disabled","ping":true}
+with the network up the app identity is: sriKVGNWvofZaund95D5VELhouF2
+the screen with the network up [00-role.html]: أمان تطبيق واحد للعيلة كلها. اختار الجهاز ده إيه — ولي أمر بيتحكم، ولا جهاز بيتتحكم فيه — والاختيار بيتحفظ وممكن تغيّره بعدين. ده جهاز ولي الأمر بتتابع منه العيلة وتتحكم في كل مفتاح ده جهاز الطفل بيشارك الموقع ويبعت «أنا بخير» وSOS مفيش حاجة بتشتغل من غير موافقة واضحة على جهاز الطفل، وكل حاجة مقفولة بتفضل مقفولة.
+shot signin-fail-4-network-up.png (77261 bytes)
+control: sign-in succeeds when the phone has a network (sriKVG…)
+
+== summary ==
+FINDING: the setup wizard looks normal while the phone cannot sign in: it shows no line about the missing connection
+
+== device ==
+android 11 sdk 30
+
+== the parent phone: a family, and the app brought into it ==
+RECORD_AUDIO after clear: android.permission.RECORD_AUDIO
+wrote families/fPROOF4238: 200
+wrote members/05g9sDN8KZZTEU7SFOIfNGtqSGT2: 200
+wrote codes/PROOF4238: 200
+family ready: fPROOF4238 code PROOF4238
+shell after adb root: uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid) context=u:r:su:s0
+FINDING: could not put the parent into a family: timed out waiting for the app to sign in (last: false)
+
+== the notification permission prompt ==
+abi list: x86_64,x86,arm64-v8a,armeabi-v7a,armeabi
+sdk 30: no POST_NOTIFICATIONS grant exists here, so there is no prompt to prove
+
+== the microphone prompt ==
+RECORD_AUDIO before the press: android.permission.RECORD_AUDIO
+FINDING: the microphone step failed: the page did not answer Runtime.evaluate within 20s
+
+== an alert while the app is closed ==
+FINDING: the closed-app alert step failed: no family to write into
+
+== summary ==
+FINDING: could not put the parent into a family: timed out waiting for the app to sign in (last: false)
+FINDING: the microphone step failed: the page did not answer Runtime.evaluate within 20s
+FINDING: the closed-app alert step failed: no family to write into
