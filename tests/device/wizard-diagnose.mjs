@@ -59,6 +59,9 @@ async function freshApp() {
   await waitFor(async () => await page.js("!!document.querySelector('[data-wz-create]')"), 'the wizard', 8000);
   await page.js("(function(){var r=document.querySelector('[data-wz-role=\"parent\"]');if(r)r.click();return 1;})()");
   await sleep(800);
+  // keep every bridge call the page makes: the code the wizard generates is inside it, and the
+  // screen was showing a dash where that code belongs
+  await page.js("(function(){window.__calls=[];var b=window.Aman;if(!b||!b.net)return 'no bridge';var o=b.net;b.net=function(a,j){try{window.__calls.push({a:a,j:String(j).slice(0,200)})}catch(e){};return o.apply(b,arguments)};return 'tapped'})()");
   return page;
 }
 
@@ -84,6 +87,11 @@ async function afterRestart(page) {
     let page = await freshApp();
     const codeShown = await page.js("(document.getElementById('wz-code-val')||{}).textContent||''");
     await page.click('[data-wz-create]');
+    await sleep(3000);
+    const calls = await page.js('JSON.stringify(window.__calls||[])');
+    say('bridge calls from the wizard: ' + calls);
+    const m = /"code"\s*:\s*"([A-Z0-9]{6,12})"/.exec(calls || '');
+    const generated = m ? m[1] : '';
     const wording = await waitFor(async () => {
       const t = await page.js("((document.getElementById('wz-fam-status')||{}).textContent||'').trim()");
       return t && !/بنعمل/.test(t) ? t : false;
@@ -95,23 +103,19 @@ async function afterRestart(page) {
     say('familyInfo, fresh process: ' + await page.js('window.Aman.familyInfo()'));
     const p1 = readPrefs();
     say('prefs: fam=' + (p1.fam || '(none)') + ' code=' + (p1.code || '(none)') + ' uid=' + (p1.uid || '(none)'));
-    if (p1.refresh && codeShown) {
+    if (p1.refresh) {
       const tok = await tokenFor(p1.refresh);
-      const path = 'families/f' + String(codeShown).toUpperCase();
+      const path = 'families/f' + String(generated || codeShown).toUpperCase();
       const fam = await fsGet(path, tok);
       say('Firestore ' + path + ' as the app itself: ' + fam.code);
       if (fam.code !== 200) say('  answer: ' + fam.text);
       const mem = await fsGet(path + '/members/' + p1.uid, tok);
       say('Firestore member row for the app uid: ' + mem.code);
       if (mem.code !== 200) say('  answer: ' + mem.text);
-      // and whether any family names this uid as owner, in case the id differs from the code
-      const q = await fetch('https://firestore.googleapis.com/v1/projects/aman-elaila/databases/(default)/documents:runQuery', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
-        body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'families' }], where: { fieldFilter: { field: { fieldPath: 'owner' }, op: 'EQUAL', value: { stringValue: p1.uid } } }, limit: 5 } })
-      });
-      const qj = await q.json().catch(() => []);
-      const found = (Array.isArray(qj) ? qj : []).filter(x => x.document).map(x => x.document.name.split('/').pop());
-      say('families owned by the app uid: ' + (found.length ? found.join(',') : 'none'));
+      // a listing is denied by the rules, so the index document is the honest probe: the create
+      // writes codes/<code> last, and if that one is there the family was really made
+      const idx = await fsGet('codes/' + String(generated || codeShown).toUpperCase(), tok);
+      say('Firestore codes/' + String(generated || codeShown).toUpperCase() + ' as the app: ' + idx.code);
     }
   } catch (e) {
     say('create path failed: ' + String(e.message || e));
@@ -156,9 +160,12 @@ async function afterRestart(page) {
     say('prefs: fam=' + (p2.fam || '(none)') + ' code=' + (p2.code || '(none)') + ' uid=' + (p2.uid || '(none)'));
     if (p2.uid) {
       const mem = await fsGet('families/' + fam + '/members/' + p2.uid, owner.token);
-      say('Firestore member row for the app uid in ' + fam + ': ' + mem.code);
+      say('as the owner, the member row for the app uid in ' + fam + ': ' + mem.code);
       if (mem.code !== 200) say('  answer: ' + mem.text);
     }
+    const rows = await fetch(FS + 'families/' + fam + '/members?pageSize=20', { headers: { Authorization: 'Bearer ' + owner.token } });
+    const rj = await rows.json().catch(() => ({}));
+    say('as the owner, the rows that exist: ' + ((rj.documents || []).map(d => d.name.split('/').pop()).join(',') || 'none'));
   } catch (e) {
     say('join path failed: ' + String(e.message || e));
   }
