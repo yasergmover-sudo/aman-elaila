@@ -173,6 +173,9 @@ function grantState(perm) {
       if (!file) throw new Error('the app has no prefs file to point at the family');
       adb(['pull', '/data/data/' + PKG + '/shared_prefs/' + file, '/tmp/aman.xml'], { allowFail: true });
       let xml = fs.readFileSync('/tmp/aman.xml', 'utf8');
+      const appUid = (xml.match(/<string name="uid">([^<]*)<\/string>/) || [])[1] || '';
+      say('the app identity: ' + appUid);
+      if (!appUid) throw new Error('the app has no uid in its prefs');
       xml = xml.replace(/\s*<string name="fam">[^<]*<\/string>/g, '').replace(/\s*<string name="code">[^<]*<\/string>/g, '');
       xml = xml.replace('</map>', '    <string name="fam">' + fam + '</string>\n    <string name="code">' + code + '</string>\n</map>');
       fs.writeFileSync('/tmp/aman.xml', xml);
@@ -182,6 +185,18 @@ function grantState(perm) {
       adb(['shell', 'su', '0', 'chmod', '660', '/data/data/' + PKG + '/shared_prefs/' + file], { allowFail: true });
       adb(['shell', 'su', '0', 'rm', '-f', '/data/data/' + PKG + '/shared_prefs/' + file + '.bak'], { allowFail: true });
       say('wrote fam and code into ' + file);
+      // the family has to know this phone: a member row, approved, as a parent. Without it every
+      // read the service makes is refused, which is exactly what a phone that is not in the family
+      // gets - so the row is the difference between "the alert did not arrive" and "the phone was
+      // never in the family".
+      const row = await fsCall('PATCH', 'families/' + fam + '/members/' + appUid, owner.token, {
+        fields: {
+          role: { stringValue: 'parent' }, name: { stringValue: 'موبايل ولي الأمر' },
+          approved: { booleanValue: true }, joined: { integerValue: String(Date.now()) }
+        }
+      });
+      say('the app is a member of the family: ' + row.code + (row.code === 200 ? '' : ' ' + row.text));
+      if (row.code !== 200) throw new Error('the app could not be made a member: ' + row.text);
       if (page) page.close();
       page = await Page.attach();
       await page.waitPage('01-home.html', 25000);
